@@ -1404,7 +1404,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     <div class="row between items-center mb-4 period-controls">
       <div>
         <h2 class="text-2xl font-bold m-0">Resumo do período</h2>
-        <p class="muted text-sm mt-1 mb-0">Soma apenas das despesas lançadas no período selecionado.</p>
+        <p class="muted text-sm mt-1 mb-0">Receitas, despesas e saldo do período selecionado.</p>
       </div>
       <div class="row gap-2 no-print">
         <div class="month-nav" role="group" aria-label="Período">
@@ -2087,8 +2087,8 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       saldoEl.className = "text-2xl font-bold mt-2 " + (saldo < 0 ? "expense" : "income");
     }
     $("#mode-note").textContent = summaryMode === "competencia"
-      ? "Competência: compras parceladas somadas uma vez, no mês da compra." + (legacyExcluded ? ` ${legacyExcluded} compra(s) parcelada(s) sem metadados completos não puderam ser consolidadas por competência; valores de parcela foram mantidos e sinalizados.` : "")
-      : "Caixa: parcelas somadas no mês em que vencem.";
+      ? "Competência: compras parceladas somadas uma vez, no mês da compra. Receitas contam no mês da data." + (legacyExcluded ? ` ${legacyExcluded} compra(s) parcelada(s) sem metadados completos não puderam ser consolidadas por competência; valores de parcela foram mantidos e sinalizados.` : "")
+      : "Caixa: parcelas somadas no mês em que vencem. Receitas contam no mês da data.";
 
     const box = $("#expense-by-cat");
     box.replaceChildren();
@@ -2140,87 +2140,136 @@ body { background: var(--ui-bg); color: var(--ui-text); }
   // Análise local com regras transparentes. Sem IA e sem chamadas externas.
   // Ponto de extensão futuro: um backend seguro poderia receber o resumo abaixo
   // (sem chaves no navegador) e devolver observações adicionais.
-  function buildAnalysis(ym) {
-    const exp = summaryExpenses(ym);
-    const total = exp.reduce((s, l) => s + Number(l.cents), 0);
+  function prevMonthOf(ym) {
     const [y, m] = ym.split("-").map(Number);
     const pd = new Date(y, m - 2, 1);
-    const prev = pd.getFullYear() + "-" + String(pd.getMonth() + 1).padStart(2, "0");
-    const expPrev = summaryExpenses(prev);
-    const totalPrev = expPrev.reduce((s, l) => s + Number(l.cents), 0);
-    const catName = (id) => { const c = db.categorias.find(x => x.id === id); return c ? c.nome : "Categoria removida"; };
-    const sumByCat = (list) => {
+    return pd.getFullYear() + "-" + String(pd.getMonth() + 1).padStart(2, "0");
+  }
+  // Totais de um mês no regime escolhido (Caixa ou Competência).
+  // Receitas não têm parcelas: nos dois regimes contam no mês da data.
+  // Resgate de investimento (movimentação de capital) fica fora dos totais.
+  function monthFigures(ym) {
+    const exp = summaryExpenses(ym);
+    const inc = summaryIncomes(ym);
+    const totalExp = exp.reduce((s, l) => s + Number(l.cents), 0);
+    const totalInc = inc.reduce((s, l) => s + Number(l.cents), 0);
+    const capital = db.lancamentos.filter(l => l.tipo === "receita" && normDateMonth(l.data) === ym && isMovCapital(l));
+    return { exp, inc, totalExp, totalInc, saldo: totalInc - totalExp,
+      capitalTotal: capital.reduce((s, l) => s + Number(l.cents), 0), capitalCount: capital.length };
+  }
+  function buildAnalysis(ym) {
+    const prev = prevMonthOf(ym);
+    const cur = monthFigures(ym), old = monthFigures(prev);
+    const expCatName = (id) => { const c = db.categorias.find(x => x.id === id); return c ? c.nome : "Categoria removida"; };
+    const incCatName = (l) => { const c = recCatOf(l); return c ? c.nome : (l.categoria || "Sem categoria"); };
+    const sumBy = (list, keyFn) => {
       const map = {};
-      list.forEach(l => { map[l.catId] = (map[l.catId] || 0) + Number(l.cents); });
+      list.forEach(l => { const k = keyFn(l); map[k] = (map[k] || 0) + Number(l.cents); });
       return map;
     };
-    const cur = sumByCat(exp), old = sumByCat(expPrev);
-    const cats = Object.keys(cur).map(id => ({ id, nome: catName(id), total: cur[id] })).sort((a, b) => b.total - a.total);
-    const top = sortByDateDesc(exp).slice().sort((a, b) => Number(b.cents) - Number(a.cents)).slice(0, 5);
+    const expCur = sumBy(cur.exp, l => expCatName(l.catId)), expOld = sumBy(old.exp, l => expCatName(l.catId));
+    const incCur = sumBy(cur.inc, incCatName), incOld = sumBy(old.inc, incCatName);
+    const toList = (map) => Object.keys(map).map(nome => ({ nome, total: map[nome] })).sort((a, b) => b.total - a.total);
+    const variacoes = (a, b) => Object.keys(Object.assign({}, a, b))
+      .map(nome => ({ nome, cur: a[nome] || 0, old: b[nome] || 0, diff: (a[nome] || 0) - (b[nome] || 0) }))
+      .filter(x => x.diff !== 0).sort((x, y) => Math.abs(y.diff) - Math.abs(x.diff)).slice(0, 3);
+    const top = cur.exp.slice().sort((a, b) => Number(b.cents) - Number(a.cents)).slice(0, 5);
+    const hasCur = cur.exp.length + cur.inc.length > 0;
+    const hasPrev = old.exp.length + old.inc.length > 0;
+
     const obs = [];
-    if (!exp.length) {
-      obs.push({ texto: "Não há despesas registradas neste período, portanto não há dados para analisar.", fonte: "Total do período: " + fmtBRL(0) });
+    if (!hasCur) {
+      obs.push({ texto: "Não há receitas nem despesas registradas neste mês, portanto não há dados para analisar.", fonte: `Receitas: ${fmtBRL(0)} · Despesas: ${fmtBRL(0)}` });
     } else {
-      const topCat = cats[0];
-      obs.push({
-        texto: `A categoria com maior gasto é ${topCat.nome}, com ${fmtBRL(topCat.total)} (${Math.round(topCat.total / total * 100)}% do total).`,
-        fonte: `${topCat.nome}: ${fmtBRL(topCat.total)} de ${fmtBRL(total)}`
-      });
-      obs.push({
-        texto: `O período tem ${exp.length} lançamento(s) de despesa somando ${fmtBRL(total)}.`,
-        fonte: `Total do período: ${fmtBRL(total)}`
-      });
+      if (cur.saldo < 0) {
+        obs.push({ texto: `As despesas superaram as receitas em ${fmtBRL(-cur.saldo)}. O saldo do mês ficou negativo.`, fonte: `Receitas ${fmtBRL(cur.totalInc)} − Despesas ${fmtBRL(cur.totalExp)}` });
+      } else if (cur.totalInc > 0) {
+        obs.push({ texto: `Sobraram ${fmtBRL(cur.saldo)}, ou ${Math.round(cur.saldo / cur.totalInc * 100)}% das receitas do mês.`, fonte: `Receitas ${fmtBRL(cur.totalInc)} − Despesas ${fmtBRL(cur.totalExp)}` });
+      }
+      if (cur.totalInc > 0 && cur.totalExp > 0) {
+        obs.push({ texto: `As despesas consumiram ${Math.round(cur.totalExp / cur.totalInc * 100)}% das receitas.`, fonte: `${fmtBRL(cur.totalExp)} de ${fmtBRL(cur.totalInc)}` });
+      }
+      if (!cur.inc.length) {
+        obs.push({ texto: "Não há receitas registradas neste mês, então o saldo mostra só as saídas.", fonte: `Despesas: ${fmtBRL(cur.totalExp)}` });
+      }
+      const topExp = toList(expCur)[0];
+      if (topExp) obs.push({ texto: `A categoria com maior gasto é ${topExp.nome}, com ${fmtBRL(topExp.total)} (${Math.round(topExp.total / cur.totalExp * 100)}% das despesas).`, fonte: `${topExp.nome}: ${fmtBRL(topExp.total)} de ${fmtBRL(cur.totalExp)}` });
+      const topInc = toList(incCur)[0];
+      if (topInc) obs.push({ texto: `A maior fonte de receita é ${topInc.nome}, com ${fmtBRL(topInc.total)} (${Math.round(topInc.total / cur.totalInc * 100)}% das receitas).`, fonte: `${topInc.nome}: ${fmtBRL(topInc.total)} de ${fmtBRL(cur.totalInc)}` });
     }
-    let comparacao;
-    if (!expPrev.length) {
-      comparacao = { disponivel: false, texto: `Não há despesas registradas em ${monthLabel(prev)}, então não é possível comparar com o mês anterior.` };
-    } else {
-      const diff = total - totalPrev;
-      const pct = totalPrev ? Math.round(diff / totalPrev * 100) : null;
-      const dir = diff === 0 ? "ficou igual a" : (diff > 0 ? "subiu" : "caiu");
-      comparacao = {
-        disponivel: true,
-        texto: diff === 0
-          ? `O total de despesas ficou igual ao de ${monthLabel(prev)}.`
-          : `O total de despesas ${dir} ${fmtBRL(Math.abs(diff))} em relação a ${monthLabel(prev)}${pct !== null ? ` (${pct > 0 ? "+" : ""}${pct}%)` : ""}.`,
-        fonte: `${monthLabel(prev)}: ${fmtBRL(totalPrev)} · ${monthLabel(ym)}: ${fmtBRL(total)}`,
-        catVar: Object.keys(Object.assign({}, cur, old)).map(id => ({ nome: catName(id), diff: (cur[id] || 0) - (old[id] || 0), cur: cur[id] || 0, old: old[id] || 0 }))
-          .filter(x => x.diff !== 0).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).slice(0, 3)
-      };
+    if (cur.capitalCount) {
+      obs.push({ texto: `${cur.capitalCount} resgate(s) de investimento somando ${fmtBRL(cur.capitalTotal)} ficaram fora das receitas, porque são movimentação de capital.`, fonte: "Categorias marcadas como movimentação de capital" });
     }
-    return { ym, prev, total, totalPrev, count: exp.length, cats, top, obs, comparacao, hasPrev: expPrev.length > 0 };
+    return { ym, prev, cur, old, hasCur, hasPrev, top, obs,
+      expCats: toList(expCur), incCats: toList(incCur),
+      expVar: variacoes(expCur, expOld), incVar: variacoes(incCur, incOld) };
   }
   function renderAnalysis(ym) {
     const a = buildAnalysis(ym);
+    const { cur, old } = a;
     $("#analise-title").textContent = "Análise do mês — " + monthLabel(ym);
     $("#analise-sub").textContent = (summaryMode === "competencia" ? "Regime: Competência" : "Regime: Caixa") + ". Observações geradas por regras locais a partir dos lançamentos salvos neste navegador.";
     const body = $("#analise-body");
     body.replaceChildren();
     const section = (title, ...kids) => el("div", "stack gap-2", el("h3", "text-sm font-semibold m-0", title), ...kids);
-    if (!a.count) {
-      body.append(el("div", "empty-state", el("strong", "", "Sem despesas neste período"), "Registre lançamentos para gerar a análise."));
+    const signed = (v) => (v > 0 ? "+ " : v < 0 ? "− " : "") + fmtBRL(Math.abs(v));
+    const pctTxt = (diff, base) => (base ? ` (${diff > 0 ? "+" : ""}${Math.round(diff / Math.abs(base) * 100)}%)` : "");
+    if (!a.hasCur) {
+      body.append(el("div", "empty-state", el("strong", "", "Sem lançamentos neste mês"), "Registre receitas e despesas para gerar a análise."));
     }
-    body.append(section("Síntese por categoria",
-      a.cats.length
-        ? el("ul", "analise-list", ...a.cats.map(c => el("li", "", el("div", "analise-row", el("span", "", c.nome), el("span", "", fmtBRL(c.total))),
-            el("span", "analise-fonte", `${Math.round(c.total / a.total * 100)}% do total de ${fmtBRL(a.total)}`))))
-        : el("p", "text-sm m-0", "Nenhuma categoria com despesas neste mês.")));
+
+    // 1. Visão geral: receitas, despesas e saldo
+    const linhas = [
+      { nome: "Receitas", v: cur.totalInc, p: old.totalInc, cls: "income", n: cur.inc.length },
+      { nome: "Despesas", v: cur.totalExp, p: old.totalExp, cls: "expense", n: cur.exp.length },
+      { nome: "Saldo", v: cur.saldo, p: old.saldo, cls: cur.saldo < 0 ? "expense" : "income", n: null }
+    ];
+    body.append(section("Visão geral",
+      el("ul", "analise-list", ...linhas.map(x => el("li", "",
+        el("div", "analise-row", el("strong", "", x.nome), el("strong", x.cls, (x.nome === "Saldo" && x.v < 0 ? "− " : "") + fmtBRL(Math.abs(x.v)))),
+        el("span", "analise-fonte", x.n === null ? "Receitas menos despesas" : `${x.n} lançamento(s)`))))));
+
+    // 2. Comparação com o mês anterior
+    const comp = [];
+    if (!a.hasPrev) {
+      comp.push(el("p", "text-sm m-0", `Não há receitas nem despesas registradas em ${monthLabel(a.prev)}, então não é possível comparar com o mês anterior.`));
+    } else {
+      const frase = (nome, d, base) => d === 0
+        ? `${nome} ficou igual ao de ${monthLabel(a.prev)}.`
+        : `${nome} ${d > 0 ? "subiu" : "caiu"} ${fmtBRL(Math.abs(d))}${pctTxt(d, base)}.`;
+      comp.push(el("ul", "analise-list", ...linhas.map(x => {
+        const d = x.v - x.p;
+        const txt = x.nome === "Saldo"
+          ? (d === 0 ? `O saldo ficou igual ao de ${monthLabel(a.prev)}.` : `O saldo ${d > 0 ? "melhorou" : "piorou"} ${fmtBRL(Math.abs(d))}.`)
+          : frase(x.nome === "Receitas" ? "O total de receitas" : "O total de despesas", d, x.p);
+        return el("li", "",
+          el("div", "analise-row", el("span", "", x.nome), el("span", "", signed(d))),
+          el("span", "analise-fonte", `${txt} ${monthLabel(a.prev)}: ${x.nome === "Saldo" && x.p < 0 ? "− " : ""}${fmtBRL(Math.abs(x.p))} · ${monthLabel(ym)}: ${x.nome === "Saldo" && x.v < 0 ? "− " : ""}${fmtBRL(Math.abs(x.v))}`));
+      })));
+      const varList = (titulo, list) => list.length ? [el("h4", "text-xs font-semibold m-0 mt-2", titulo),
+        el("ul", "analise-list", ...list.map(v => el("li", "", el("div", "analise-row", el("span", "", v.nome), el("span", "", signed(v.diff))),
+          el("span", "analise-fonte", `${monthLabel(a.prev)}: ${fmtBRL(v.old)} · ${monthLabel(ym)}: ${fmtBRL(v.cur)}`)))) ] : [];
+      comp.push(...varList("Despesas que mais mudaram", a.expVar), ...varList("Receitas que mais mudaram", a.incVar));
+    }
+    body.append(section("Comparação com o mês anterior", ...comp));
+
+    // 3. Categorias
+    const catList = (list, total, vazio) => list.length
+      ? el("ul", "analise-list", ...list.map(c => el("li", "", el("div", "analise-row", el("span", "", c.nome), el("span", "", fmtBRL(c.total))),
+          el("span", "analise-fonte", `${Math.round(c.total / total * 100)}% do total de ${fmtBRL(total)}`))))
+      : el("p", "text-sm m-0", vazio);
+    body.append(section("Receitas por categoria", catList(a.incCats, cur.totalInc, "Nenhuma receita neste mês.")));
+    body.append(section("Despesas por categoria", catList(a.expCats, cur.totalExp, "Nenhuma despesa neste mês.")));
     body.append(section("Maiores despesas",
       a.top.length
         ? el("ul", "analise-list", ...a.top.map(l => el("li", "", el("div", "analise-row", el("span", "", (l.desc || "Sem descrição") + " · " + fmtDate(l.data)), el("span", "", fmtBRL(Number(l.cents)))),
             el("span", "analise-fonte", (db.categorias.find(c => c.id === l.catId) || { nome: "Categoria removida" }).nome))))
         : el("p", "text-sm m-0", "Nenhuma despesa para listar.")));
-    const compBlock = [el("p", "text-sm m-0", a.comparacao.texto)];
-    if (a.comparacao.disponivel) {
-      compBlock.push(el("span", "analise-fonte", a.comparacao.fonte));
-      if (a.comparacao.catVar.length) {
-        compBlock.push(el("ul", "analise-list", ...a.comparacao.catVar.map(v => el("li", "", el("div", "analise-row", el("span", "", v.nome), el("span", "", (v.diff > 0 ? "+ " : "− ") + fmtBRL(Math.abs(v.diff)))),
-          el("span", "analise-fonte", `${monthLabel(a.prev)}: ${fmtBRL(v.old)} · ${monthLabel(ym)}: ${fmtBRL(v.cur)}`)))));
-      }
-    }
-    body.append(section("Comparação com o mês anterior", ...compBlock));
     body.append(section("Observações objetivas", el("ul", "analise-list", ...a.obs.map(o => el("li", "", o.texto, el("span", "analise-fonte", "Base: " + o.fonte))))));
-    body.append(el("p", "mode-note", "Regras: ordenação dos valores somados dos lançamentos; comparação somente quando há despesas nos dois meses. Nenhuma inferência externa é feita."));
+    body.append(el("p", "mode-note", (summaryMode === "competencia"
+      ? "Competência: compras parceladas contam uma vez, no mês da compra. "
+      : "Caixa: parcelas contam no mês em que vencem. ")
+      + "Receitas não têm parcelas e contam no mês da data nos dois regimes. Resgate de investimento não entra nas receitas. Nenhuma inferência externa é feita."));
     $("#dlg-analise").showModal();
   }
   $("#btn-analisar-mes").addEventListener("click", () => renderAnalysis($("#resumo-mes").value || currentMonth));
