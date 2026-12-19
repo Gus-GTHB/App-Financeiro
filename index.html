@@ -1406,6 +1406,13 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
 .conta-card .saldo { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
 .conta-card .linha { display: flex; justify-content: space-between; gap: .5rem; font-size: .8rem; }
 .contas-total-valor { font-size: 2.2rem; font-weight: 700; line-height: 1.05; }
+/* Virada do ano */
+.vir-item { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: .25rem .75rem; align-items: start; padding-top: .75rem; border-top: 1px solid var(--ui-border); }
+.vir-item:first-child { border-top: 0; padding-top: 0; }
+.vir-item input[type="checkbox"] { width: 1.15rem; height: 1.15rem; margin-top: .15rem; }
+.vir-item.feito .vir-titulo { text-decoration: line-through; color: var(--ui-muted); }
+.vir-saldo { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .35rem; }
+.vir-saldo .input { width: 9rem; height: 2.25rem; }
 /* Patrimônio */
 .pat-linhas { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .35rem 1rem; font-size: .9rem; max-width: 34rem; }
 .pat-linhas .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -1458,6 +1465,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       <button class="nav-tab" data-view="patrimonio">Patrimônio</button>
       <button class="nav-tab" data-view="categorias">Categorias</button>
       <button class="nav-tab" data-view="metas">Metas</button>
+      <button class="nav-tab" data-view="virada">Virada do ano</button>
       <button class="nav-tab" id="btn-export-backup" type="button">Exportar backup</button>
       <button class="nav-tab" id="btn-import-backup" type="button">Importar backup</button>
       <input type="file" id="input-import-backup" accept="application/json,.json" hidden>
@@ -1685,6 +1693,18 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     <div id="faturas-list" class="panel p-4 mt-4" hidden></div>
     <div id="imp-hist" class="panel p-4 mt-4" hidden></div>
     <p class="muted text-xs mt-4" id="contas-nota">Saldo hoje = saldo inicial + receitas − despesas da conta, da data do saldo inicial até hoje. Despesas no crédito não mexem no saldo da conta. Previsto inclui lançamentos com data futura, como parcelas.</p>
+  </section>
+
+  <!-- VIRADA DO ANO -->
+  <section class="view" id="view-virada" aria-label="Virada do ano">
+    <div class="row between items-center mb-4 metas-head">
+      <div>
+        <h2 class="text-2xl font-bold m-0" id="virada-titulo">Virada do ano</h2>
+        <p class="muted text-sm mt-1 mb-0" id="virada-sub"></p>
+      </div>
+    </div>
+    <div class="panel p-4 mb-4" id="virada-progresso"></div>
+    <div class="panel p-4 stack gap-3" id="virada-lista"></div>
   </section>
 
   <!-- PATRIMÔNIO -->
@@ -5811,6 +5831,125 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     save(); aplicarCores(); renderCoresDlg(); renderAll();
     toast("Cores padrão restauradas.");
   });
+
+  // ---------- Virada do ano: passo a passo para fechar um ano e abrir o próximo ----------
+  // db.config.virada[ano] = { feitos: {chave: true}, saldos: {contaId: centavos no banco em 31/12} }
+  function anoVirada() { const d = new Date(); return d.getMonth() >= 9 ? d.getFullYear() : d.getFullYear() - 1; }
+  function viradaDados() {
+    const ano = String(anoVirada());
+    const v = (db.config && db.config.virada) || {};
+    const a = v[ano] || {};
+    return { ano, feitos: a.feitos || {}, saldos: a.saldos || {} };
+  }
+  function salvarVirada(fn) {
+    const antes = db.config;
+    const { ano, feitos, saldos } = viradaDados();
+    const novo = { feitos: Object.assign({}, feitos), saldos: Object.assign({}, saldos) };
+    fn(novo);
+    db.config = Object.assign({}, antes, { virada: Object.assign({}, (antes && antes.virada) || {}, { [ano]: novo }) });
+    if (!save()) { db.config = antes; toast("Não foi possível salvar. Tente novamente.", "error"); return false; }
+    return true;
+  }
+  function irPara(view, depois) { showView(view); if (depois) setTimeout(depois, 50); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  function irFatura(valorSel, ym) {
+    irPara("contas", () => {
+      const sel = $("#fat-cartao");
+      if (sel && [...sel.options].some(o => o.value === valorSel)) { sel.value = valorSel; sel.dispatchEvent(new Event("change")); }
+      $("#fat-mes").value = ym; $("#fat-mes").dispatchEvent(new Event("change"));
+      $("#fatura-edit").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+  function itensVirada() {
+    const { ano, saldos } = viradaDados();
+    const prox = String(Number(ano) + 1), fim = ano + "-12-31", dez = ano + "-12";
+    const hoje = todayISO();
+    const itens = [];
+    const foras = db.contas.filter(c => c.foraTotais);
+    itens.push({ k: "trabalho", t: "Configurar as contas do trabalho",
+      d: foras.length ? `${foras.length} conta(s) fora dos totais: ${foras.map(c => c.nome + (c.repasses ? ` (repasses: ${c.repasses})` : "")).join(", ")}.` : "Cadastre as contas do trabalho com \"Não contar nos meus totais\" e, na que recebe as devoluções, as palavras dos repasses (ex.: artesofas).",
+      ir: ["Abrir Contas", () => irPara("contas")] });
+    db.contas.filter(c => !c.foraTotais).forEach(c => {
+      const ehInv = c.tipo === "investimento";
+      const app = ehInv ? valorInvest(c, fim) : contaSaldo(c, fim);
+      const imps = (db.importacoes || []).filter(h => h.contaId === c.id).map(h => h.ate).filter(Boolean).sort();
+      const ultImp = imps[imps.length - 1];
+      itens.push({ k: "conta:" + c.id, conta: c, app, banco: saldos[c.id],
+        t: `${c.nome}: ${ehInv ? "saldo atualizado" : "extratos importados"} até 31/12 e saldo conferido`,
+        d: (c.prev ? "Previdência: use Atualizar saldo com o valor do app da instituição em 31/12." : ehInv ? "Atualize o saldo com o valor do app do banco em 31/12." : ultImp ? `Último extrato importado vai até ${fmtDate(ultImp)}.` : "Nenhum extrato importado ainda nesta conta.")
+          + (fim > hoje ? " Faça depois do dia 31." : ""),
+        ir: ehInv ? ["Atualizar saldo", () => irPara("contas", () => abrirValor("conta", c.id))] : ["Importar extrato", () => irPara("contas", () => openImport(c.id))],
+        ir2: ehInv ? null : ["Ver extrato de dezembro", () => irFatura("conta:" + c.id, dez)] });
+    });
+    db.cartoes.forEach(k => {
+      const n = db.lancamentos.filter(l => l.pagamento === "credito" && l.cartaoId === k.id && normDateMonth(l.data) === dez).length;
+      itens.push({ k: "fatura:" + k.id, t: `Fatura ${k.nome} de dezembro importada e revisada`, d: `${n} compra(s) no crédito em dezembro.`,
+        ir: ["Revisar fatura", () => irFatura("cartao:" + k.id, dez)] });
+    });
+    const pul = (db.pulados || []).length;
+    itens.push({ k: "pulados", t: "Linhas \"Não importados\" revisadas", d: pul ? `${pul} linha(s) guardadas em Não importados. Adicione as que forem suas ou deixe de lado.` : "Nenhuma linha em Não importados.",
+      ir: ["Abrir Contas", () => irPara("contas", () => $("#fatura-edit").scrollIntoView({ behavior: "smooth" }))] });
+    const bensV = (db.bens || []).filter(b => !b.dataVenda), dvs = db.dividas || [];
+    const datas = bensV.map(b => (ultimoValor(b.valores, hoje) || {}).data).concat(dvs.map(d => (ultimoValor(d.valores, hoje) || {}).data)).filter(Boolean).sort();
+    itens.push({ k: "patrimonio", t: "Bens e dívidas atualizados no Patrimônio",
+      d: bensV.length || dvs.length ? `${bensV.length} bem(ns) e ${dvs.length} dívida(s). Atualização mais antiga: ${datas.length ? fmtDate(datas[0]) : "nenhuma"}.` : "Nenhum bem ou dívida cadastrado. Cadastre o carro, imóveis e financiamentos.",
+      ir: ["Abrir Patrimônio", () => irPara("patrimonio")] });
+    const pes = (db.pessoas || []).filter(p => pessoaSaldo(p, fim, "data") !== 0);
+    if ((db.pessoas || []).length) itens.push({ k: "pessoas", t: "Acertos com pessoas conferidos", d: pes.length ? `${pes.length} pessoa(s) com saldo em aberto em 31/12.` : "Tudo acertado em 31/12.",
+      ir: ["Abrir Contas", () => irPara("contas", () => $("#pessoas-panel").scrollIntoView({ behavior: "smooth" }))] });
+    const metas = db.categorias.filter(c => c.tipo === "despesa" && c.meta).length;
+    itens.push({ k: "metas", t: `Metas de ${prox} definidas`, d: metas ? `${metas} categoria(s) com meta. Confira se valem para ${prox}.` : "Nenhuma meta ainda. O app sugere valores pela média dos últimos meses.",
+      ir: ["Abrir Metas", () => { setResumoMonth(prox + "-01"); irPara("metas"); }] });
+    itens.push({ k: "backup", t: "Backup com senha exportado", d: "Guarde o arquivo e a senha em lugares diferentes.",
+      ir: ["Exportar backup", () => exportBackup()] });
+    return itens;
+  }
+  function renderVirada() {
+    const lista = $("#virada-lista");
+    if (!lista) return;
+    const { ano, feitos } = viradaDados();
+    const prox = Number(ano) + 1;
+    $("#virada-titulo").textContent = `Virada ${ano} → ${prox}`;
+    $("#virada-sub").textContent = `Passo a passo para fechar ${ano} e começar ${prox} com todas as contas detalhadas. Marque cada item quando terminar; fica salvo.`;
+    const itens = itensVirada();
+    const feitosN = itens.filter(i => feitos[i.k]).length;
+    const prog = $("#virada-progresso");
+    const bar = el("div", "cat-bar mt-2", el("span"));
+    bar.firstChild.style.width = Math.round(feitosN / itens.length * 100) + "%";
+    prog.replaceChildren(el("div", "row between items-center", el("span", "font-semibold", `${feitosN} de ${itens.length} itens concluídos`),
+      el("span", "text-sm muted", feitosN === itens.length ? `Tudo pronto para ${prox}!` : "")), bar);
+    lista.replaceChildren();
+    itens.forEach(i => {
+      const ck = el("input"); ck.type = "checkbox"; ck.checked = !!feitos[i.k]; ck.id = "vir-" + i.k.replace(/[^a-z0-9]/gi, "-");
+      ck.addEventListener("change", () => { if (salvarVirada(v => { if (ck.checked) v.feitos[i.k] = true; else delete v.feitos[i.k]; })) renderVirada(); });
+      const lab = el("label", "vir-titulo font-medium", i.t); lab.htmlFor = ck.id;
+      const corpo = el("div", "", lab, el("div", "text-xs muted mt-1", i.d));
+      if (i.conta) {
+        const inp = el("input", "input"); inp.type = "text"; inp.inputMode = "decimal"; inp.placeholder = "Saldo no banco";
+        inp.setAttribute("aria-label", `Saldo de ${i.conta.nome} no banco em 31/12`);
+        if (i.banco != null) inp.value = (i.banco < 0 ? "-" : "") + centsToInput(Math.abs(i.banco));
+        const res = el("span", "text-sm");
+        const mostra = (b) => {
+          res.className = "text-sm";
+          if (b == null) { res.textContent = `App em 31/12: ${fmtSigned(i.app)}`; return; }
+          const dif = i.app - b;
+          res.textContent = `App: ${fmtSigned(i.app)} · diferença: ${fmtSigned(dif)}` + (dif === 0 ? " ✓ bate" : dif > 0 ? " (o app tem a mais)" : " (o app tem a menos)");
+          res.classList.add(dif === 0 ? "income" : "expense");
+        };
+        mostra(i.banco);
+        inp.addEventListener("change", () => {
+          const raw = inp.value.trim();
+          const v = raw ? parseSignedCents(raw) : null;
+          if (raw && v === null) { res.textContent = "Valor inválido. Exemplo: 1.234,56"; res.className = "text-sm expense"; return; }
+          if (salvarVirada(x => { if (v == null) delete x.saldos[i.conta.id]; else x.saldos[i.conta.id] = v; })) { i.banco = v; mostra(v); }
+        });
+        corpo.append(el("div", "vir-saldo", el("span", "text-xs muted", "Saldo no banco em 31/12:"), inp, res));
+      }
+      const acoes = el("div", "row gap-1");
+      [i.ir, i.ir2].filter(Boolean).forEach(([txt, fn]) => acoes.append(btnPat(txt, "outline", fn)));
+      lista.append(el("div", "vir-item" + (feitos[i.k] ? " feito" : ""), ck, corpo, acoes));
+    });
+  }
+
   // ---------- Investimentos: saldo informado e previdência ----------
   // conta.valores [{data, cents}] = saldo que a pessoa informou (com rendimento). Depois dele, somam-se aplicações e resgates.
   function valorInvest(c, d) {
@@ -6562,6 +6701,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     renderCats();
     renderMetas();
     renderPatrimonio();
+    renderVirada();
   }
 
   // ---------- Metas de orçamento ----------
