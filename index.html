@@ -2133,6 +2133,11 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           <label class="row gap-2 text-sm font-medium" for="conta-fora"><input type="checkbox" id="conta-fora"> Não contar nos meus totais</label>
           <span class="text-xs muted">Para contas que não são suas no dia a dia, como a do trabalho. Ela fica fora do Disponível e do Patrimônio. O que vai do BB para ela sai do saldo do BB sem virar despesa (use "Transferência para" esta conta), e o que vem dela entra sem virar receita.</span>
         </div>
+        <div class="field" id="conta-repasses-wrap" hidden>
+          <label for="conta-repasses" class="text-sm font-medium">Repasses do trabalho (opcional)</label>
+          <input class="input" id="conta-repasses" type="text" maxlength="120" placeholder="Ex.: artesofas" autocomplete="off">
+          <span class="text-xs muted">Palavras da descrição de entradas que não são suas e que você devolve para esta conta, separadas por vírgula. Na importação, a entrada e a saída de mesmo valor para esta conta viram repasse: nenhuma conta como receita ou despesa.</span>
+        </div>
         <div class="field">
           <label for="conta-saldo" class="text-sm font-medium">Saldo inicial (R$)</label>
           <input class="input" id="conta-saldo" type="text" inputmode="decimal" placeholder="0,00">
@@ -4566,6 +4571,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     $("#conta-data").value = c ? c.dataSaldo : todayISO();
     $("#conta-tipo").value = c && c.tipo === "investimento" ? "investimento" : "corrente";
     $("#conta-fora").checked = !!(c && c.foraTotais);
+    $("#conta-repasses").value = c && c.repasses ? c.repasses : "";
+    $("#conta-repasses-wrap").hidden = !$("#conta-fora").checked;
     clearErrors(["err-conta-nome", "err-conta-saldo", "err-conta-data"]);
     $("#dlg-conta").showModal();
     setTimeout(() => $("#conta-nome").focus(), 30);
@@ -4578,7 +4585,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const data = $("#conta-data").value;
     const tipoConta = $("#conta-tipo").value === "investimento" ? "investimento" : "corrente";
     const fora = $("#conta-fora").checked;
-    const comFora = (o) => { if (fora) o.foraTotais = true; else delete o.foraTotais; return o; };
+    const repasses = fora ? $("#conta-repasses").value.split(",").map(x => x.trim()).filter(Boolean).join(", ") : "";
+    const comFora = (o) => { if (fora) o.foraTotais = true; else delete o.foraTotais; if (repasses) o.repasses = repasses; else delete o.repasses; return o; };
     let ok = true;
     if (!nome) { $("#err-conta-nome").textContent = "Informe o nome da conta."; ok = false; }
     else if (/\d{5,}/.test(nome.replace(/[\s.\-\/]/g, ""))) { $("#err-conta-nome").textContent = "Não use o número da conta. Use só um apelido."; ok = false; }
@@ -4597,6 +4605,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     $("#dlg-conta").close();
     renderAll();
   });
+  $("#conta-fora").addEventListener("change", () => { $("#conta-repasses-wrap").hidden = !$("#conta-fora").checked; });
   function confirmDeleteConta(id) {
     const c = contaOf(id);
     if (!c) return;
@@ -5424,7 +5433,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       if (importId) vistos.add(importId);
       const sug = sugerir(desc, tipo, historico);
       if (status === "investimento" && tipo === "receita") { const mc = db.categorias.find(c => c.tipo === "receita" && c.movimentacaoCapital); if (mc) sug.catId = mc.id; }
-      let fatura = false, especial = "";
+      let fatura = false, especial = "", dica = "";
       if (!cartaoId && tipo === "despesa" && ehPagFatura(x.desc)) { fatura = true; sug.catId = "fatura:" + cartaoDaFatura(x.desc); }
       else if (contaId && status !== "investimento") {
         const nd = impNorm(x.desc);
@@ -5432,7 +5441,12 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         const outras = db.contas.filter(c => c.tipo !== "investimento" && c.id !== contaId);
         if (tipo === "despesa" && IMP_APLIC.test(nd)) { especial = "apl"; sug.catId = "apl:" + invId; }
         else if (tipo === "receita" && IMP_RESG.test(nd)) { especial = "res"; sug.catId = "res:" + invId; }
-        else if (ehMeuNome(x.desc)) { especial = "trf"; sug.catId = "trf:" + (outras.length === 1 ? outras[0].id : ""); }
+        else if (ehMeuNome(x.desc)) {
+          especial = "trf";
+          const temFora = outras.some(c => c.foraTotais);
+          sug.catId = temFora ? "" : "trf:" + (outras.length === 1 ? outras[0].id : "");
+          if (temFora) dica = tipo === "receita" ? "Pix seu: escolha de qual conta veio" : "Pix seu: escolha para qual conta foi";
+        }
         if (especial && status === "duplicada") status = "nova";
         if (especial && importId && db.transfs.some(t => t.importId === importId && (t.origem === contaId || t.destino === contaId))) status = "importada";
       }
@@ -5452,9 +5466,41 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         if (l) { especial = "trf"; status = "nova"; parLanc = l.id; usadosL.add(l.id); sug.catId = "trf:" + l.contaId; parInfo = contaOf(l.contaId).nome; }
       }
       if (cartaoId) sug.pagamento = "credito";
-      return { i, data: x.data, desc, cents, tipo, importId, status, fatura, especial, sel: status === "nova", catId: sug.catId, pagamento: sug.pagamento, parTransf, parLanc, parInfo };
+      return { i, data: x.data, desc, cents, tipo, importId, status, fatura, especial, sel: status === "nova", catId: sug.catId, pagamento: sug.pagamento, parTransf, parLanc, parInfo, dica };
     });
+    if (contaId) marcarRepasses(imp.rows, contaId);
     renderImpPreview();
+  }
+  // Repasses: entrada com palavra da regra de uma conta fora dos totais (ex.: "artesofas") e a saída de mesmo valor para ela.
+  function marcarRepasses(rows, contaId) {
+    const foras = db.contas.filter(c => c.foraTotais && c.id !== contaId && c.repasses);
+    if (!foras.length) return;
+    const regra = (desc) => { const n = impNorm(desc); return foras.find(c => c.repasses.split(",").map(w => impNorm(w)).filter(Boolean).some(w => n.includes(w))); };
+    const livre = (r) => (r.status === "nova" || r.status === "duplicada") && !r.parTransf && !r.parLanc && !r.fatura;
+    const dias = (a, b) => Math.abs(new Date(a + "T12:00:00") - new Date(b + "T12:00:00")) / 86400000;
+    // Entradas de repasse: neste arquivo e as que já estão no app (vindas da conta do trabalho), ainda sem a devolução.
+    const entradas = [];
+    rows.forEach(r => {
+      if (r.tipo !== "receita" || !livre(r)) return;
+      const c = regra(r.desc);
+      if (!c) return;
+      r.especial = "trf"; r.catId = "trf:" + c.id; r.status = "nova"; r.sel = true;
+      r.dica = `Repasse do trabalho (${c.nome}): não é receita`;
+      entradas.push({ cents: r.cents, data: r.data, conta: c, usada: false });
+    });
+    const devolvidos = new Set(db.transfs.filter(t => contaOf(t.destino) && contaOf(t.destino).foraTotais && t.origem === contaId).map(t => t.id));
+    db.transfs.filter(t => t.destino === contaId && contaOf(t.origem) && contaOf(t.origem).foraTotais && contaOf(t.origem).repasses).forEach(t => {
+      const jaDevolvido = db.transfs.some(d => devolvidos.has(d.id) && d.destino === t.origem && Number(d.cents) === Number(t.cents) && d.data >= t.data && dias(d.data, t.data) <= 31);
+      if (!jaDevolvido) entradas.push({ cents: Number(t.cents), data: t.data, conta: contaOf(t.origem), usada: false });
+    });
+    // Saídas de mesmo valor até 31 dias depois: devolução do repasse.
+    rows.filter(r => r.tipo === "despesa" && livre(r)).sort((a, b) => a.data.localeCompare(b.data)).forEach(r => {
+      const e = entradas.find(x => !x.usada && x.cents === r.cents && r.data >= x.data && dias(r.data, x.data) <= 31);
+      if (!e) return;
+      e.usada = true;
+      r.especial = "trf"; r.catId = "trf:" + e.conta.id; r.status = "nova"; r.sel = true;
+      r.dica = `Devolve o repasse de ${fmtDate(e.data)} (${e.conta.nome}): não é despesa`;
+    });
   }
   $("#imp-conta").addEventListener("change", () => { if (imp && imp.linhas) montarLinhas(); });
   $("#imp-meunome").addEventListener("change", () => {
@@ -5545,7 +5591,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         pg.value = r.pagamento;
         pg.addEventListener("change", () => { r.pagamento = pg.value; });
       }
-      const tag = r.status === "transfja" ? el("span", "imp-tag dup", "Já registrada como transferência" + (r.parInfo ? (r.tipo === "receita" ? " · veio de " : " · foi para ") + r.parInfo : ""))
+      const tag = r.status === "nova" && r.dica ? el("span", "imp-tag nova", r.dica)
+        : r.status === "transfja" ? el("span", "imp-tag dup", "Já registrada como transferência" + (r.parInfo ? (r.tipo === "receita" ? " · veio de " : " · foi para ") + r.parInfo : ""))
         : r.status === "nova" && r.parLanc ? el("span", "imp-tag nova", `⇄ Transferência · junta com o lançamento de ${r.parInfo}`)
         : r.status === "nova" && r.especial === "apl" ? el("span", "imp-tag inv", "↓ Aplicação")
         : r.status === "nova" && r.especial === "res" ? el("span", "imp-tag res", "↑ Resgate")
