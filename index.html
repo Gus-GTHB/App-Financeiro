@@ -1406,6 +1406,24 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
 .conta-card .saldo { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
 .conta-card .linha { display: flex; justify-content: space-between; gap: .5rem; font-size: .8rem; }
 .contas-total-valor { font-size: 2.2rem; font-weight: 700; line-height: 1.05; }
+/* Patrimônio */
+.pat-linhas { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .35rem 1rem; font-size: .9rem; max-width: 34rem; }
+.pat-linhas .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pat-linhas .sep { grid-column: 1 / -1; border-top: 1px solid var(--ui-border); margin: .2rem 0; }
+.pat-chart { display: flex; align-items: stretch; gap: .35rem; height: 190px; }
+.pat-col { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: .25rem; min-width: 0; }
+.pat-col .area { flex: 1; width: 100%; display: flex; flex-direction: column; }
+.pat-col .pos, .pat-col .neg { flex: 1; display: flex; width: 100%; }
+.pat-col .pos { align-items: flex-end; } .pat-col .neg { align-items: flex-start; }
+.pat-col .barra { width: 100%; border-radius: 4px 4px 0 0; background: var(--accent); min-height: 2px; }
+.pat-col .neg .barra { border-radius: 0 0 4px 4px; background: var(--ui-expense); }
+.pat-col .rot { font-size: 11px; color: var(--ui-muted); white-space: nowrap; }
+.pat-col .val { font-size: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pat-zero { border-top: 1px solid var(--ui-border); }
+@media (max-width: 600px) { .pat-col .val { display: none; } }
+.bem-card .valor { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+.bem-card .linha, .divida-linha .linha { display: flex; justify-content: space-between; gap: .5rem; font-size: .8rem; }
+.fipe-msg a { color: var(--accent-text); }
 /* Filtros de Lançamentos: rótulos e campos na mesma linha, todos da mesma altura */
 .filtros-lanc { align-items: start; }
 .filtros-lanc .input { height: 2.5rem; box-sizing: border-box; }
@@ -1437,6 +1455,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       <button class="nav-tab" data-view="resumo" aria-current="page">Resumo</button>
       <button class="nav-tab" data-view="lancamentos">Lançamentos</button>
       <button class="nav-tab" data-view="contas">Contas</button>
+      <button class="nav-tab" data-view="patrimonio">Patrimônio</button>
       <button class="nav-tab" data-view="categorias">Categorias</button>
       <button class="nav-tab" data-view="metas">Metas</button>
       <button class="nav-tab" id="btn-export-backup" type="button">Exportar backup</button>
@@ -1657,6 +1676,32 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     <p class="muted text-xs mt-4" id="contas-nota">Saldo hoje = saldo inicial + receitas − despesas da conta, da data do saldo inicial até hoje. Despesas no crédito não mexem no saldo da conta. Previsto inclui lançamentos com data futura, como parcelas.</p>
   </section>
 
+  <!-- PATRIMÔNIO -->
+  <section class="view" id="view-patrimonio" aria-label="Patrimônio">
+    <div class="row between items-center mb-4 metas-head">
+      <div>
+        <h2 class="text-2xl font-bold m-0">Patrimônio</h2>
+        <p class="muted text-sm mt-1 mb-0">Uma foto de tudo o que você tem (dinheiro, investimentos e bens) menos o que você deve.</p>
+      </div>
+      <div class="row gap-2 no-print">
+        <button class="btn" data-variant="outline" id="btn-new-divida">Nova dívida</button>
+        <button class="btn" id="btn-new-bem">Novo bem</button>
+      </div>
+    </div>
+    <div class="panel p-4 mb-4" id="pat-total"></div>
+    <div class="panel p-4 mb-4">
+      <div class="font-semibold">Patrimônio líquido mês a mês</div>
+      <p class="text-xs muted m-0 mt-1">Valor no fim de cada mês. O mês atual vai até hoje.</p>
+      <div id="pat-chart" class="mt-3"></div>
+    </div>
+    <h3 class="text-base font-semibold m-0 mb-2">Bens</h3>
+    <div id="bens-list" class="shell-grid cols-3 gap-4"></div>
+    <div id="bem-ficha" class="panel p-4 mt-4 stack gap-3" hidden></div>
+    <h3 class="text-base font-semibold m-0 mt-6 mb-2">Dívidas</h3>
+    <div id="dividas-list" class="panel p-4 stack gap-3"></div>
+    <p class="muted text-xs mt-4">Dinheiro e investimentos vêm da aba Contas. Bens valem o último valor informado (ou o da FIPE), com a correção anual se você escolheu uma. Dívidas valem o último saldo informado; com parcela mensal, o app estima a queda mês a mês até você atualizar. Cartão = compras no crédito do mês mais as parcelas futuras já lançadas.</p>
+  </section>
+
   <!-- METAS -->
   <section class="view" id="view-metas" aria-label="Metas de orçamento">
     <div class="row between items-center mb-4">
@@ -1852,6 +1897,11 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
             <select class="input" id="lanc-cartao"></select>
             <span class="field-error" id="err-lanc-cartao"></span>
             <div class="row"><button type="button" class="btn" data-variant="link" data-size="sm" id="btn-lanc-novo-cartao">Cadastrar cartão</button></div>
+          </div>
+          <div class="field" id="lanc-bem-wrap" hidden>
+            <label for="lanc-bem" class="text-sm font-medium">Bem (opcional)</label>
+            <select class="input" id="lanc-bem"></select>
+            <span class="text-xs muted">Ex.: IPVA, seguro e revisão do carro. Entra no custo do bem.</span>
           </div>
         </div>
         <div class="field">
@@ -2089,6 +2139,172 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   </div>
 </dialog>
 
+<!-- Dialog: bem -->
+<dialog class="dialog" id="dlg-bem">
+  <div>
+    <header>
+      <h2 id="dlg-bem-title">Novo bem</h2>
+      <p class="muted text-sm">Carro, moto, imóvel ou outro bem de valor. Use um apelido, como "Carro" ou "Apartamento". Não precisa de placa nem documento.</p>
+    </header>
+    <form id="form-bem" novalidate>
+      <section class="stack gap-3 mt-3">
+        <div class="field">
+          <label for="bem-nome" class="text-sm font-medium">Nome</label>
+          <input class="input" id="bem-nome" type="text" maxlength="40" placeholder="Ex.: Carro" autocomplete="off" required>
+          <span class="field-error" id="err-bem-nome"></span>
+        </div>
+        <div class="field">
+          <label for="bem-tipo" class="text-sm font-medium">Tipo</label>
+          <select class="input" id="bem-tipo">
+            <option value="veiculo">Veículo (carro, moto, caminhão)</option>
+            <option value="imovel">Imóvel</option>
+            <option value="outro">Outro</option>
+          </select>
+        </div>
+        <div class="panel p-3 stack gap-2" id="bem-fipe-wrap">
+          <div class="text-sm font-medium">Tabela FIPE (opcional)</div>
+          <p class="text-xs muted m-0">Escolha marca, modelo e ano uma vez. O app guarda o código FIPE e usa ele para atualizar o valor.</p>
+          <div class="row gap-2 items-end">
+            <div class="field"><label for="bem-fipe-tipo" class="text-xs font-medium">Tipo de veículo</label>
+              <select class="input" id="bem-fipe-tipo"><option value="cars">Carro</option><option value="motorcycles">Moto</option><option value="trucks">Caminhão</option></select></div>
+            <button type="button" class="btn" data-variant="outline" data-size="sm" id="btn-fipe-buscar">Buscar na FIPE</button>
+          </div>
+          <div class="field" id="bem-fipe-marca-wrap" hidden><label for="bem-fipe-marca" class="text-xs font-medium">Marca</label><select class="input" id="bem-fipe-marca"></select></div>
+          <div class="field" id="bem-fipe-modelo-wrap" hidden><label for="bem-fipe-modelo" class="text-xs font-medium">Modelo</label><select class="input" id="bem-fipe-modelo"></select></div>
+          <div class="field" id="bem-fipe-ano-wrap" hidden><label for="bem-fipe-ano" class="text-xs font-medium">Ano</label><select class="input" id="bem-fipe-ano"></select></div>
+          <div class="field">
+            <label for="bem-fipe-codigo" class="text-xs font-medium">Código FIPE</label>
+            <input class="input" id="bem-fipe-codigo" type="text" maxlength="12" placeholder="Ex.: 001234-5" autocomplete="off">
+            <span class="text-xs muted">Preenchido pela busca, ou digite o código que aparece no site da FIPE.</span>
+          </div>
+          <p class="text-xs m-0 fipe-msg" id="bem-fipe-msg" aria-live="polite"></p>
+        </div>
+        <div class="shell-grid cols-2 gap-3 pag-grid">
+          <div class="field">
+            <label for="bem-compra-data" class="text-sm font-medium">Data da compra</label>
+            <input class="input" id="bem-compra-data" type="date">
+          </div>
+          <div class="field">
+            <label for="bem-compra-valor" class="text-sm font-medium">Valor de compra (R$)</label>
+            <input class="input" id="bem-compra-valor" type="text" inputmode="decimal" placeholder="0,00">
+            <span class="field-error" id="err-bem-compra"></span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="bem-atual-valor" class="text-sm font-medium">Valor atual (R$)</label>
+          <input class="input" id="bem-atual-valor" type="text" inputmode="decimal" placeholder="0,00">
+          <span class="text-xs muted" id="bem-atual-hint">Quanto o bem vale hoje. Deixe vazio para usar o valor de compra.</span>
+          <span class="field-error" id="err-bem-atual"></span>
+        </div>
+        <div class="field" id="bem-correcao-wrap">
+          <label for="bem-correcao" class="text-sm font-medium">Corrigir o valor todo ano em (%)</label>
+          <input class="input" id="bem-correcao" type="text" inputmode="decimal" placeholder="Ex.: 4,5">
+          <span class="text-xs muted">Opcional. Por exemplo, o IPCA acumulado em 12 meses. O app aplica a partir do último valor informado. Use − para bens que perdem valor.</span>
+          <span class="field-error" id="err-bem-correcao"></span>
+        </div>
+        <div class="panel p-3 stack gap-2" id="bem-pago-wrap">
+          <div class="text-sm font-medium">Compra de bem (opcional)</div>
+          <p class="text-xs muted m-0">Registra o que saiu da conta para comprar o bem. Esse dinheiro muda de forma: sai da conta e entra no patrimônio, sem contar como despesa. Se financiou, coloque aqui só a entrada e cadastre o resto em Nova dívida.</p>
+          <div class="shell-grid cols-2 gap-3 pag-grid">
+            <div class="field"><label for="bem-pago-conta" class="text-xs font-medium">Saiu da conta</label><select class="input" id="bem-pago-conta"></select></div>
+            <div class="field"><label for="bem-pago-valor" class="text-xs font-medium">Valor pago (R$)</label>
+              <input class="input" id="bem-pago-valor" type="text" inputmode="decimal" placeholder="0,00"><span class="field-error" id="err-bem-pago"></span></div>
+          </div>
+        </div>
+        <div class="field" id="bem-venda-wrap">
+          <label for="bem-venda" class="text-sm font-medium">Vendido em</label>
+          <input class="input" id="bem-venda" type="date">
+          <span class="text-xs muted">Preencha só se vendeu. A partir desta data o bem sai do patrimônio. Para registrar o dinheiro que entrou, use "Venda de bem" no extrato da conta.</span>
+        </div>
+        <p class="field-error m-0" id="err-bem-geral" role="alert"></p>
+      </section>
+      <footer class="row justify-end gap-2 mt-4">
+        <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
+        <button type="submit" class="btn">Salvar bem</button>
+      </footer>
+    </form>
+  </div>
+</dialog>
+
+<!-- Dialog: dívida -->
+<dialog class="dialog" id="dlg-divida">
+  <div>
+    <header>
+      <h2 id="dlg-divida-title">Nova dívida</h2>
+      <p class="muted text-sm">Financiamento, empréstimo ou outra dívida. O cartão de crédito entra sozinho, pelas compras no crédito.</p>
+    </header>
+    <form id="form-divida" novalidate>
+      <section class="stack gap-3 mt-3">
+        <div class="field">
+          <label for="divida-nome" class="text-sm font-medium">Nome</label>
+          <input class="input" id="divida-nome" type="text" maxlength="40" placeholder="Ex.: Financiamento do carro" autocomplete="off" required>
+          <span class="field-error" id="err-divida-nome"></span>
+        </div>
+        <div class="field">
+          <label for="divida-bem" class="text-sm font-medium">Ligada ao bem (opcional)</label>
+          <select class="input" id="divida-bem"></select>
+        </div>
+        <div class="shell-grid cols-2 gap-3 pag-grid">
+          <div class="field">
+            <label for="divida-saldo" class="text-sm font-medium">Saldo devedor (R$)</label>
+            <input class="input" id="divida-saldo" type="text" inputmode="decimal" placeholder="0,00">
+            <span class="text-xs muted">Quanto falta pagar na data ao lado.</span>
+            <span class="field-error" id="err-divida-saldo"></span>
+          </div>
+          <div class="field">
+            <label for="divida-data" class="text-sm font-medium">Na data</label>
+            <input class="input" id="divida-data" type="date">
+            <span class="field-error" id="err-divida-data"></span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="divida-parcela" class="text-sm font-medium">Parcela mensal (R$, opcional)</label>
+          <input class="input" id="divida-parcela" type="text" inputmode="decimal" placeholder="0,00">
+          <span class="text-xs muted">Com a parcela, o app estima o saldo caindo mês a mês até você atualizar. Os juros não entram na estimativa.</span>
+          <span class="field-error" id="err-divida-parcela"></span>
+        </div>
+        <div class="field">
+          <label for="divida-inicio" class="text-sm font-medium">Começou em (opcional)</label>
+          <input class="input" id="divida-inicio" type="date">
+          <span class="text-xs muted">Antes desta data a dívida não conta no gráfico.</span>
+        </div>
+      </section>
+      <footer class="row justify-end gap-2 mt-4">
+        <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
+        <button type="submit" class="btn">Salvar dívida</button>
+      </footer>
+    </form>
+  </div>
+</dialog>
+
+<!-- Dialog: atualizar valor de bem ou saldo de dívida -->
+<dialog class="dialog" id="dlg-valor">
+  <div>
+    <header>
+      <h2 id="dlg-valor-title">Atualizar valor</h2>
+      <p class="muted text-sm" id="dlg-valor-msg"></p>
+    </header>
+    <form id="form-valor" novalidate>
+      <section class="shell-grid cols-2 gap-3 pag-grid mt-3">
+        <div class="field">
+          <label for="valor-cents" class="text-sm font-medium" id="valor-cents-label">Valor (R$)</label>
+          <input class="input" id="valor-cents" type="text" inputmode="decimal" placeholder="0,00">
+          <span class="field-error" id="err-valor-cents"></span>
+        </div>
+        <div class="field">
+          <label for="valor-data" class="text-sm font-medium">Data</label>
+          <input class="input" id="valor-data" type="date">
+          <span class="field-error" id="err-valor-data"></span>
+        </div>
+      </section>
+      <footer class="row justify-end gap-2 mt-4">
+        <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
+        <button type="submit" class="btn">Salvar</button>
+      </footer>
+    </form>
+  </div>
+</dialog>
+
 <!-- Dialog: cartão -->
 <dialog class="dialog" id="dlg-cartao">
   <div>
@@ -2318,12 +2534,14 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         db.importacoes = Array.isArray(db.importacoes) ? db.importacoes : [];
         db.pulados = Array.isArray(db.pulados) ? db.pulados : [];
         db.transfs = Array.isArray(db.transfs) ? db.transfs : [];
+        db.bens = Array.isArray(db.bens) ? db.bens : [];
+        db.dividas = Array.isArray(db.dividas) ? db.dividas : [];
         db.config = db.config && typeof db.config === "object" ? db.config : {};
         loadReceitaCats();
         migrar();
   }
   function novoDb() {
-    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], pulados: [], transfs: [], config: {}, migracoes: { avulsas: true, classeRec: true } };
+    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], pulados: [], transfs: [], bens: [], dividas: [], config: {}, migracoes: { avulsas: true, classeRec: true } };
     loadBudgetStructure();
     loadReceitaCats();
     aplicarClasseRecPadrao();
@@ -4037,20 +4255,24 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     $("#lanc-pag").value = l && l.pagamento && PAG_LABELS[l.pagamento] ? l.pagamento : "";
     fillCartaoSelect($("#lanc-cartao"), l ? l.cartaoId : "");
     fillContaSelect($("#lanc-conta"), l ? l.contaId : (db.contas.length === 1 ? db.contas[0].id : ""));
+    fillBemSelect($("#lanc-bem"), l ? l.bemId : "", "Nenhum");
+    $("#lanc-bem-wrap").hidden = !(db.bens || []).length;
     $("#err-lanc-cartao").textContent = "";
     syncPagFields();
   }
   // Lê o meio de pagamento do formulário; devolve null se faltar o cartão.
   function readPagFields() {
     const pagamento = $("#lanc-pag").value;
-    if (pagamento !== "credito") return { pagamento: pagamento || undefined, cartaoId: undefined };
+    const bemId = $("#lanc-bem").value || undefined;
+    if (pagamento !== "credito") return { pagamento: pagamento || undefined, cartaoId: undefined, bemId };
     const cartaoId = $("#lanc-cartao").value;
     if (!cartaoId) { $("#err-lanc-cartao").textContent = "Escolha o cartão ou cadastre um."; return null; }
-    return { pagamento, cartaoId };
+    return { pagamento, cartaoId, bemId };
   }
   function applyPag(obj, pag) {
     if (pag.pagamento) obj.pagamento = pag.pagamento; else delete obj.pagamento;
     if (pag.cartaoId) obj.cartaoId = pag.cartaoId; else delete obj.cartaoId;
+    if (pag.bemId && bemOf(pag.bemId)) obj.bemId = pag.bemId; else delete obj.bemId;
     return obj;
   }
   let editingCartaoId = null;
@@ -4202,11 +4424,19 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   // Aplicação, resgate e transferência entre contas: mudam o dinheiro de lugar, sem ser receita nem despesa.
   const contaEhInv = (id) => { const c = contaOf(id); return !!(c && c.tipo === "investimento"); };
   function transfKind(t) {
+    if (String(t.destino || "").startsWith("bem:")) return "compra";
+    if (String(t.origem || "").startsWith("bem:")) return "venda";
     const o = contaEhInv(t.origem), d = contaEhInv(t.destino);
     return d && !o ? "aplicacao" : o && !d ? "resgate" : "transferencia";
   }
-  const TRANSF_LABEL = { aplicacao: "↓ Aplicado", resgate: "↑ Resgatado", transferencia: "⇄ Transferência" };
-  const TRANSF_CLS = { aplicacao: "invest", resgate: "resgate", transferencia: "muted" };
+  const TRANSF_LABEL = { aplicacao: "↓ Aplicado", resgate: "↑ Resgatado", transferencia: "⇄ Transferência", compra: "◆ Compra de bem", venda: "◆ Venda de bem" };
+  const TRANSF_CLS = { aplicacao: "invest", resgate: "resgate", transferencia: "muted", compra: "font-semibold", venda: "font-semibold" };
+  // Nome de uma conta ou de um bem ("bem:<id>").
+  function nomeLocal(id) {
+    if (String(id || "").startsWith("bem:")) { const b = bemOf(String(id).slice(4)); return b ? b.nome : "bem excluído"; }
+    const c = contaOf(id);
+    return c ? c.nome : "outra conta";
+  }
   function contaTransfs(c) {
     return db.transfs.filter(t => (t.origem === c.id || t.destino === c.id) && t.data >= (c.dataSaldo || "0000-00-00"));
   }
@@ -4231,9 +4461,10 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     return c.id;
   }
   // Opções especiais na categoria: "fatura:cartão", "apl:conta", "res:conta", "trf:conta".
-  const ehEspecial = (catId) => /^(fatura|apl|res|trf):/.test(String(catId || ""));
+  const ehEspecial = (catId) => /^(fatura|apl|res|trf|bem):/.test(String(catId || ""));
   function transfDe(catId, tipo, contaId, nomeNova, data) {
     const [pre, alvo0] = [String(catId).split(":")[0], String(catId).split(":").slice(1).join(":")];
+    if (pre === "bem") return tipo === "despesa" ? { origem: contaId, destino: "bem:" + alvo0 } : { origem: "bem:" + alvo0, destino: contaId };
     const alvo = alvo0 === "novo" ? garantirContaInv(nomeNova, data) : alvo0;
     return tipo === "despesa" ? { origem: contaId, destino: alvo } : { origem: alvo, destino: contaId };
   }
@@ -4464,8 +4695,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           const cart = cartaoOf(r.cartaoId);
           cs = el("span", "text-sm", "Pagamento de fatura" + (cart ? " · " + cart.nome : ""));
         } else if (r.kind === "transf") {
-          const outra = contaOf(r.outra);
-          cs = el("span", "text-sm " + TRANSF_CLS[r.tkind], TRANSF_LABEL[r.tkind] + " · " + (outra ? outra.nome : "outra conta"));
+          cs = el("span", "text-sm " + TRANSF_CLS[r.tkind], TRANSF_LABEL[r.tkind] + " · " + nomeLocal(r.outra));
         } else {
           cs = el("select", "input"); catOptions(cs, r.tipo, r.catId, r.tipo === "despesa" && !dest.cartaoId, dest.cartaoId ? "" : dest.contaId); cs.setAttribute("aria-label", "Categoria");
           cs.addEventListener("change", () => { r.catId = cs.value; marcaSujo(); });
@@ -4517,11 +4747,11 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       table);
   }
   function atualizarTotalFat() {
-    const vivos = fatDraft.rows.filter(r => !r.removida && r.kind !== "transf" && !/^(apl|res|trf):/.test(String(r.catId)));
+    const vivos = fatDraft.rows.filter(r => !r.removida && r.kind !== "transf" && !/^(apl|res|trf|bem):/.test(String(r.catId)));
     const soma = (t) => vivos.filter(r => r.tipo === t).reduce((s, r) => s + (parseCents(r.valor) || 0), 0);
     const ent = soma("receita"), sai = soma("despesa");
-    const trv = fatDraft.rows.filter(r => !r.removida && (r.kind === "transf" || /^(apl|res|trf):/.test(String(r.catId))));
-    const movTxt = trv.length ? ` · Investimentos e transferências: ${trv.length}` : "";
+    const trv = fatDraft.rows.filter(r => !r.removida && (r.kind === "transf" || /^(apl|res|trf|bem):/.test(String(r.catId))));
+    const movTxt = trv.length ? ` · Investimentos, bens e transferências: ${trv.length}` : "";
     $("#fat-total").textContent = (fatDestino().cartaoId ? `Total: ${fmtBRL(sai)}` : `Entradas ${fmtBRL(ent)} · Saídas ${fmtBRL(sai)}${movTxt}`)
       + (fatDraft.dirty ? " · alterações não salvas" : "");
     $("#fat-salvar").disabled = !fatDraft.dirty;
@@ -4554,7 +4784,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     }
     // Saídas marcadas como "Pagamento de fatura" saem dos lançamentos e viram pagamento de fatura.
     const paraFatura = ativos.filter(r => r.kind === "lanc" && String(r.catId).startsWith("fatura:"));
-    const paraTransf = ativos.filter(r => r.kind === "lanc" && /^(apl|res|trf):/.test(String(r.catId)));
+    const paraTransf = ativos.filter(r => r.kind === "lanc" && /^(apl|res|trf|bem):/.test(String(r.catId)));
     const convertidos = paraFatura.concat(paraTransf);
     const remover = new Set(fatDraft.rows.filter(r => r.removida && r.id).map(r => r.id).concat(convertidos.filter(r => r.id).map(r => r.id)));
     const porId = new Map(ativos.filter(r => r.id && !convertidos.includes(r)).map(r => [r.id, r]));
@@ -5117,13 +5347,15 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       db.categorias.filter(c => c.tipo === "receita").forEach(c => { const o = el("option", "", c.nome); o.value = c.id; sel.append(o); });
     }
     if (contaId) {
-      const og = el("optgroup"); og.label = "Investimento ou transferência (não é " + (tipo === "despesa" ? "despesa" : "receita") + ")";
+      const og = el("optgroup"); og.label = "Investimento, bem ou transferência (não é " + (tipo === "despesa" ? "despesa" : "receita") + ")";
       const add = (v, t) => { const o = el("option", "", t); o.value = v; og.append(o); };
       const invs = db.contas.filter(c => c.tipo === "investimento" && c.id !== contaId);
       if (tipo === "despesa") { invs.forEach(c => add("apl:" + c.id, "↓ Aplicação · " + c.nome)); add("apl:novo", "↓ Aplicação · nova conta de investimentos"); }
       else { invs.forEach(c => add("res:" + c.id, "↑ Resgate · " + c.nome)); add("res:novo", "↑ Resgate · nova conta de investimentos"); }
       db.contas.filter(c => c.tipo !== "investimento" && c.id !== contaId).forEach(c => add("trf:" + c.id, (tipo === "despesa" ? "⇄ Transferência para " : "⇄ Transferência de ") + c.nome));
       add("trf:", "⇄ Transferência entre minhas contas (outra conta)");
+      (db.bens || []).filter(b => tipo === "despesa" ? !b.dataVenda : true)
+        .forEach(b => add("bem:" + b.id, (tipo === "despesa" ? "◆ Compra de bem · " : "◆ Venda de bem · ") + b.nome));
       sel.append(og);
     }
     if (comFatura) {
@@ -5238,7 +5470,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       return;
     }
     const ehFat = (r) => String(r.catId).startsWith("fatura:");
-    const ehTr = (r) => /^(apl|res|trf):/.test(String(r.catId));
+    const ehTr = (r) => /^(apl|res|trf|bem):/.test(String(r.catId));
     const antesC = db.contas;
     const nomeInv = "Investimentos " + (imp.banco ? imp.banco.replace(/^Banco /, "") : (conta ? conta.nome : ""));
     const datasTr = sel.filter(ehTr).map(r => r.data).sort();
@@ -5342,6 +5574,524 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     save(); aplicarCores(); renderCoresDlg(); renderAll();
     toast("Cores padrão restauradas.");
   });
+  // ---------- Patrimônio: bens, dívidas e patrimônio líquido ----------
+  // db.bens [{id, nome, tipo: veiculo|imovel|outro, dataCompra, valorCompra, valores:[{data, cents, fonte, ref}], correcao, fipe:{tipo, codigo, ano, nome}, dataVenda}]
+  // db.dividas [{id, nome, bemId, valores:[{data, cents}], parcelaCents, dataInicio}]
+  // Compra/venda de bem: em db.transfs, com origem ou destino "bem:<id>". Não é despesa nem receita.
+  const bemOf = (id) => (db.bens || []).find(b => b.id === id) || null;
+  const dividaOf = (id) => (db.dividas || []).find(d => d.id === id) || null;
+  const BEM_TIPO = { veiculo: "Veículo", imovel: "Imóvel", outro: "Outro" };
+  const novoIdPat = (p) => p + Date.now() + Math.floor(Math.random() * 1000);
+  const porData = (a, b) => String(a.data).localeCompare(String(b.data));
+  const fimDoMes = (ym) => { const [y, m] = ym.split("-").map(Number); return ym + "-" + String(new Date(y, m, 0).getDate()).padStart(2, "0"); };
+  const anosEntre = (a, b) => (new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / (365.25 * 86400000);
+  const mesesEntre = (a, b) => { const [ya, ma] = a.split("-").map(Number), [yb, mb] = b.split("-").map(Number); return Math.max(0, (yb - ya) * 12 + (mb - ma)); };
+  const parsePct = (raw) => {
+    const t = String(raw || "").trim().replace(/%/g, "").replace(/[\u2212\u2013]/g, "-").replace(",", ".");
+    if (!t) return 0;
+    if (!/^-?\d+(\.\d+)?$/.test(t)) return null;
+    const v = parseFloat(t);
+    return v > -100 && v <= 100 ? v : null;
+  };
+  // Último valor informado até a data (ou null).
+  function ultimoValor(lista, d) {
+    const vs = (lista || []).filter(v => v.data <= d).sort(porData);
+    return vs.length ? vs[vs.length - 1] : null;
+  }
+  // Quanto o bem vale na data d (0 antes da compra e depois da venda).
+  function bemValor(b, d) {
+    if (b.dataCompra && d < b.dataCompra) return 0;
+    if (b.dataVenda && d >= b.dataVenda) return 0;
+    let base = ultimoValor(b.valores, d), cents, desde;
+    if (base) { cents = Number(base.cents) || 0; desde = base.data; }
+    else if (Number(b.valorCompra) > 0) { cents = Number(b.valorCompra); desde = b.dataCompra || d; }
+    else { const todos = (b.valores || []).slice().sort(porData); if (!todos.length) return 0; cents = Number(todos[0].cents) || 0; desde = d; }
+    const r = Number(b.correcao) || 0;
+    if (r && (!base || base.fonte !== "fipe")) {
+      const anos = anosEntre(desde, d);
+      if (anos > 0) cents = Math.round(cents * Math.pow(1 + r / 100, anos));
+    }
+    return Math.max(0, cents);
+  }
+  // Saldo devedor na data d; com parcela mensal, estima a queda desde o último saldo informado.
+  function dividaValor(dv, d) {
+    if (dv.dataInicio && d < dv.dataInicio) return 0;
+    let base = ultimoValor(dv.valores, d);
+    if (!base) { const todos = (dv.valores || []).slice().sort(porData); if (!todos.length) return 0; return Number(todos[0].cents) || 0; }
+    let cents = Number(base.cents) || 0;
+    const parc = Number(dv.parcelaCents) || 0;
+    if (parc) cents -= parc * mesesEntre(base.data.slice(0, 7), d.slice(0, 7));
+    return Math.max(0, cents);
+  }
+  const dividaEstimada = (dv, d) => { const b = ultimoValor(dv.valores, d); return !!(b && Number(dv.parcelaCents) && mesesEntre(b.data.slice(0, 7), d.slice(0, 7)) > 0); };
+  // Cartão: compras no crédito do mês de d (fatura ainda a pagar) e parcelas futuras de compras feitas até d.
+  function cartaoAberto(d) {
+    const ini = d.slice(0, 7) + "-01";
+    return db.lancamentos.filter(l => l.tipo === "despesa" && l.pagamento === "credito" && l.data >= ini &&
+      ((l.parcela && l.parcela.dataCompra) || l.data) <= d).reduce((s, l) => s + (Number(l.cents) || 0), 0);
+  }
+  function patrimonioEm(d) {
+    const ativas = db.contas.filter(c => (c.dataSaldo || "0000-00-00") <= d);
+    const dinheiro = ativas.filter(c => c.tipo !== "investimento").reduce((s, c) => s + contaSaldo(c, d), 0);
+    const investido = ativas.filter(c => c.tipo === "investimento").reduce((s, c) => s + contaSaldo(c, d), 0);
+    const bens = (db.bens || []).reduce((s, b) => s + bemValor(b, d), 0);
+    const dividas = (db.dividas || []).reduce((s, dv) => s + dividaValor(dv, d), 0);
+    const cartao = cartaoAberto(d);
+    const tem = dinheiro + investido + bens, deve = dividas + cartao;
+    return { dinheiro, investido, bens, dividas, cartao, tem, deve, liquido: tem - deve, temDados: ativas.length > 0 || bens > 0 || deve > 0 };
+  }
+  // Despesas ligadas ao bem.
+  const bemLancs = (id) => db.lancamentos.filter(l => l.tipo === "despesa" && l.bemId === id);
+  const bemMovs = (id) => db.transfs.filter(t => t.destino === "bem:" + id || t.origem === "bem:" + id);
+  function bemCustos(b, ym) {
+    const ls = bemLancs(b.id);
+    const ultimos = []; for (let i = 11; i >= 0; i--) ultimos.push(shiftMonth(ym, -i));
+    const porMes = ultimos.map(m => ls.filter(l => normDateMonth(l.data) === m).reduce((s, l) => s + Number(l.cents), 0));
+    const doze = porMes.reduce((s, v) => s + v, 0);
+    const desde = ls.length ? ls.map(l => l.data).sort()[0].slice(0, 7) : ym;
+    const nMeses = Math.max(1, Math.min(12, mesesEntre(desde, ym) + 1));
+    const ano = ls.filter(l => l.data.slice(0, 4) === ym.slice(0, 4) && l.data.slice(0, 7) <= ym).reduce((s, l) => s + Number(l.cents), 0);
+    const mes = porMes[11];
+    const porCat = new Map();
+    ls.filter(l => ultimos.includes(normDateMonth(l.data))).forEach(l => {
+      const c = db.categorias.find(x => x.id === l.catId);
+      const k = c ? c.nome : "Sem categoria";
+      porCat.set(k, (porCat.get(k) || 0) + Number(l.cents));
+    });
+    return { mes, ano, doze, media: Math.round(doze / nMeses), porMes, ultimos, porCat, qtd: ls.length };
+  }
+  function fillBemSelect(sel, selected, vazio) {
+    sel.replaceChildren();
+    const o0 = el("option", "", vazio || "Nenhum"); o0.value = ""; sel.append(o0);
+    (db.bens || []).filter(b => !b.dataVenda || b.id === selected).forEach(b => { const o = el("option", "", b.nome); o.value = b.id; sel.append(o); });
+    sel.value = selected && bemOf(selected) ? selected : "";
+  }
+  const btnPat = (txt, variant, fn) => { const b = el("button", "btn", txt); b.type = "button"; if (variant) b.dataset.variant = variant; b.dataset.size = "sm"; b.addEventListener("click", fn); return b; };
+  let bemFichaId = null;
+
+  function renderPatrimonio() {
+    const tot = $("#pat-total");
+    if (!tot) return;
+    const hoje = todayISO();
+    const ym = $("#resumo-mes").value || currentMonth;
+    const p = patrimonioEm(hoje);
+    const antes = patrimonioEm(fimDoMes(shiftMonth(currentMonth, -1)));
+    const varMes = p.liquido - antes.liquido;
+    const linha = (rot, v, cls) => [el("span", "", rot), el("span", "num " + (cls || ""), fmtSigned(v))];
+    tot.replaceChildren(
+      el("div", "text-xs muted font-semibold", "Patrimônio líquido hoje"),
+      el("div", "contas-total-valor mt-1 " + (p.liquido < 0 ? "expense" : ""), fmtSigned(p.liquido)),
+      antes.temDados ? el("p", "text-sm m-0 mt-1 " + (varMes < 0 ? "expense" : "income"), `${varMes < 0 ? "▼" : "▲"} ${fmtBRL(Math.abs(varMes))} desde o fim de ${monthLabel(shiftMonth(currentMonth, -1))}`) : "",
+      el("div", "pat-linhas mt-3",
+        ...linha("Dinheiro em contas", p.dinheiro), ...linha("Investimentos (aplicado)", p.investido, "invest"), ...linha("Bens", p.bens),
+        el("span", "font-semibold", "O que você tem"), el("span", "num font-semibold", fmtSigned(p.tem)),
+        el("span", "sep"),
+        ...linha("Dívidas", -p.dividas, p.dividas ? "expense" : ""), ...linha("Cartão (fatura do mês e parcelas futuras)", -p.cartao, p.cartao ? "expense" : ""),
+        el("span", "font-semibold", "O que você deve"), el("span", "num font-semibold " + (p.deve ? "expense" : ""), fmtSigned(-p.deve))));
+    desenharGraficoPat();
+    // Bens
+    const list = $("#bens-list");
+    list.replaceChildren();
+    if (!db.bens.length) list.append(el("div", "panel p-4 text-sm muted", "Nenhum bem cadastrado. Clique em Novo bem para lançar o carro, um imóvel ou outro bem."));
+    db.bens.forEach(b => {
+      const v = bemValor(b, hoje);
+      const ult = ultimoValor(b.valores, hoje);
+      const varC = Number(b.valorCompra) > 0 && !b.dataVenda ? v - Number(b.valorCompra) : null;
+      const custos = bemCustos(b, ym);
+      const fonte = b.dataVenda && b.dataVenda <= hoje ? `Vendido em ${fmtDate(b.dataVenda)}`
+        : ult ? (ult.fonte === "fipe" ? `FIPE${ult.ref ? " de " + ult.ref : ""}, consultada em ${fmtDate(ult.data)}` : `Valor informado em ${fmtDate(ult.data)}`)
+        : Number(b.valorCompra) > 0 ? "Valor de compra" : "Sem valor";
+      const acoes = [btnPat("Atualizar valor", "outline", () => abrirValor("bem", b.id))];
+      if (b.fipe && b.fipe.codigo && b.fipe.ano) acoes.push(btnPat("Atualizar pela FIPE", "outline", () => atualizarFipe(b.id)));
+      acoes.push(btnPat("Ficha", "outline", () => { bemFichaId = bemFichaId === b.id ? null : b.id; renderPatrimonio(); if (bemFichaId) $("#bem-ficha").scrollIntoView({ behavior: "smooth", block: "nearest" }); }),
+        btnPat("Editar", "ghost", () => openBem(b.id)), btnPat("Excluir", "ghost", () => confirmDeleteBem(b.id)));
+      list.append(el("div", "panel p-4 bem-card stack gap-2",
+        el("div", "row between items-center", el("div", "font-semibold", b.nome), el("span", "imp-tag nova", BEM_TIPO[b.tipo] || "Outro")),
+        el("div", "valor", fmtBRL(v)),
+        el("div", "text-xs muted", fonte + (Number(b.correcao) ? ` · corrige ${String(b.correcao).replace(".", ",")}% ao ano` : "")),
+        b.fipe && (b.fipe.nome || b.fipe.codigo) ? el("div", "text-xs muted", [b.fipe.nome, b.fipe.codigo ? "código FIPE " + b.fipe.codigo : ""].filter(Boolean).join(" · ")) : "",
+        Number(b.valorCompra) > 0 ? el("div", "linha", el("span", "muted", b.dataCompra ? `Comprado em ${fmtDate(b.dataCompra)}` : "Valor de compra"), el("span", "", fmtBRL(Number(b.valorCompra)))) : "",
+        varC !== null ? el("div", "linha", el("span", "muted", "Desde a compra"), el("span", varC < 0 ? "expense" : "income", `${fmtSigned(varC)} (${Math.round(varC / Number(b.valorCompra) * 100)}%)`)) : "",
+        el("div", "linha", el("span", "muted", `Custo em ${monthLabel(ym)}`), el("span", "", fmtBRL(custos.mes))),
+        el("div", "linha", el("span", "muted", "Custo médio por mês"), el("span", "", fmtBRL(custos.media))),
+        el("div", "row gap-1 mt-1", ...acoes.slice(0, 2)),
+        el("div", "row gap-1", ...acoes.slice(2))));
+    });
+    renderBemFicha(ym);
+    renderDividas(hoje);
+  }
+  function desenharGraficoPat() {
+    const box = $("#pat-chart");
+    box.replaceChildren();
+    const meses = []; for (let i = 11; i >= 0; i--) meses.push(shiftMonth(currentMonth, -i));
+    let pts = meses.map(m => { const d = m === currentMonth ? todayISO() : fimDoMes(m); return Object.assign({ m }, patrimonioEm(d)); });
+    const primeiro = pts.findIndex(x => x.temDados);
+    if (primeiro < 0) { box.append(el("p", "text-sm muted m-0", "Cadastre contas, bens ou dívidas para ver o gráfico.")); return; }
+    pts = pts.slice(primeiro);
+    const maxPos = Math.max(0, ...pts.map(x => x.liquido)), maxNeg = Math.max(0, ...pts.map(x => -x.liquido));
+    const total = Math.max(1, maxPos + maxNeg);
+    const graf = el("div", "pat-chart");
+    graf.setAttribute("role", "img");
+    graf.setAttribute("aria-label", "Patrimônio líquido no fim de cada mês: " + pts.map(x => `${monthShort(x.m)} ${fmtSigned(x.liquido)}`).join("; "));
+    pts.forEach(x => {
+      const pos = el("div", "pos"), neg = el("div", "neg");
+      pos.style.flex = String(maxPos / total || 0.0001); neg.style.flex = String(maxNeg / total || 0.0001);
+      if (maxNeg) neg.classList.add("pat-zero"); else pos.style.borderBottom = "1px solid var(--ui-border)";
+      const barra = el("div", "barra");
+      barra.title = `${monthLabel(x.m)}: ${fmtSigned(x.liquido)}`;
+      if (x.liquido >= 0) { barra.style.height = (maxPos ? x.liquido / maxPos * 100 : 0) + "%"; pos.append(barra); }
+      else { barra.style.height = (-x.liquido / maxNeg * 100) + "%"; neg.append(barra); }
+      const curto = (c) => { const a = Math.abs(c) / 100; return (c < 0 ? "−" : "") + (a >= 1e6 ? (a / 1e6).toFixed(1).replace(".", ",") + " mi" : a >= 1e3 ? Math.round(a / 1e3) + " mil" : Math.round(a)); };
+      graf.append(el("div", "pat-col", el("span", "val " + (x.liquido < 0 ? "expense" : ""), curto(x.liquido)), el("div", "area", pos, neg), el("span", "rot", monthShort(x.m))));
+    });
+    box.append(graf);
+  }
+  function renderBemFicha(ym) {
+    const box = $("#bem-ficha");
+    const b = bemFichaId ? bemOf(bemFichaId) : null;
+    box.hidden = !b;
+    box.replaceChildren();
+    if (!b) { bemFichaId = null; return; }
+    const c = bemCustos(b, ym);
+    const max = Math.max(1, ...c.porMes);
+    const barras = el("div", "mov-bars");
+    c.ultimos.forEach((m, i) => {
+      const bar = el("div", "cat-bar", el("span")); bar.firstChild.style.width = Math.round(c.porMes[i] / max * 100) + "%";
+      barras.append(el("span", "text-sm", monthShort(m)), bar, el("span", "text-sm num", fmtBRL(c.porMes[i])));
+    });
+    const cats = [...c.porCat.entries()].sort((a, b2) => b2[1] - a[1]);
+    const movs = bemMovs(b.id).slice().sort(porData);
+    const dvs = db.dividas.filter(d => d.bemId === b.id);
+    const hoje = todayISO();
+    box.append(
+      el("div", "row between items-center metas-head", el("div", "", el("div", "font-semibold", `Ficha: ${b.nome}`),
+        el("p", "text-xs muted m-0 mt-1", "Despesas marcadas com este bem (campo Bem na despesa), até o mês escolhido no Resumo.")),
+        btnPat("Fechar", "ghost", () => { bemFichaId = null; renderPatrimonio(); })),
+      el("div", "pat-linhas",
+        el("span", "", `Custo em ${monthLabel(ym)}`), el("span", "num", fmtBRL(c.mes)),
+        el("span", "", `Custo em ${ym.slice(0, 4)} (até ${monthLabel(ym)})`), el("span", "num", fmtBRL(c.ano)),
+        el("span", "", "Últimos 12 meses"), el("span", "num", fmtBRL(c.doze)),
+        el("span", "font-semibold", "Custo médio por mês"), el("span", "num font-semibold", fmtBRL(c.media))),
+      c.qtd ? el("div", "stack gap-1", el("div", "text-sm font-medium", "Por mês"), barras) : el("p", "text-sm muted m-0", "Nenhuma despesa ligada a este bem ainda. Ao lançar IPVA, seguro, revisão ou combustível, escolha este bem no campo Bem."),
+      cats.length ? el("div", "stack gap-1", el("div", "text-sm font-medium", "Por categoria (últimos 12 meses)"),
+        el("div", "pat-linhas", ...cats.flatMap(([n, v]) => [el("span", "", n), el("span", "num", fmtBRL(v))]))) : "",
+      movs.length ? el("div", "stack gap-1", el("div", "text-sm font-medium", "Compra e venda (não são despesa nem receita)"),
+        el("div", "pat-linhas", ...movs.flatMap(t => [el("span", "", `${fmtDate(t.data)} · ${TRANSF_LABEL[transfKind(t)]} · ${transfKind(t) === "compra" ? "saiu de " + nomeLocal(t.origem) : "entrou em " + nomeLocal(t.destino)}`),
+          el("span", "num", fmtBRL(Number(t.cents)))]))) : "",
+      dvs.length ? el("div", "stack gap-1", el("div", "text-sm font-medium", "Dívidas deste bem"),
+        el("div", "pat-linhas", ...dvs.flatMap(d => [el("span", "", d.nome), el("span", "num expense", fmtBRL(dividaValor(d, hoje)))]))) : "",
+      (b.valores || []).length ? el("div", "stack gap-1", el("div", "text-sm font-medium", "Histórico de valores"),
+        el("div", "pat-linhas", ...(b.valores || []).slice().sort(porData).reverse().flatMap(v => [el("span", "", `${fmtDate(v.data)} · ${v.fonte === "fipe" ? "FIPE" + (v.ref ? " " + v.ref : "") : "informado"}`), el("span", "num", fmtBRL(Number(v.cents)))]))) : "");
+  }
+  function renderDividas(hoje) {
+    const box = $("#dividas-list");
+    box.replaceChildren();
+    const cart = cartaoAberto(hoje);
+    box.append(el("div", "divida-linha stack gap-1",
+      el("div", "linha", el("span", "font-semibold", "Cartão de crédito"), el("span", cart ? "expense font-semibold" : "", fmtBRL(cart))),
+      el("div", "text-xs muted", "Automático: compras no crédito deste mês e parcelas futuras já lançadas.")));
+    if (!db.dividas.length) box.append(el("p", "text-sm muted m-0", "Nenhuma outra dívida. Use Nova dívida para financiamento ou empréstimo."));
+    db.dividas.forEach(d => {
+      const v = dividaValor(d, hoje), ult = ultimoValor(d.valores, hoje), bem = d.bemId ? bemOf(d.bemId) : null;
+      const parc = Number(d.parcelaCents) || 0;
+      const fim = parc && v ? shiftMonth(currentMonth, Math.ceil(v / parc)) : "";
+      box.append(el("div", "divida-linha stack gap-1", el("div", "sep pat-zero"),
+        el("div", "linha", el("span", "font-semibold", d.nome + (bem ? ` · ${bem.nome}` : "")), el("span", "expense font-semibold", fmtBRL(v))),
+        el("div", "text-xs muted", [ult ? `Saldo informado em ${fmtDate(ult.data)}` : "", dividaEstimada(d, hoje) ? "estimado pela parcela" : "",
+          parc ? `parcela ${fmtBRL(parc)}` : "", fim ? `termina por volta de ${monthLabel(fim)}` : ""].filter(Boolean).join(" · ")),
+        el("div", "row gap-1", btnPat("Atualizar saldo", "outline", () => abrirValor("divida", d.id)), btnPat("Editar", "ghost", () => openDivida(d.id)), btnPat("Excluir", "ghost", () => confirmDeleteDivida(d.id)))));
+    });
+  }
+
+  // ---------- Formulário de bem ----------
+  let editingBemId = null, fipeSel = null;
+  const centsOuVazio = (c) => (Number(c) > 0 ? centsToInput(c) : "");
+  function syncBemTipo() {
+    const t = $("#bem-tipo").value;
+    $("#bem-fipe-wrap").hidden = t !== "veiculo";
+    $("#bem-correcao-wrap").hidden = false;
+  }
+  $("#bem-tipo").addEventListener("change", syncBemTipo);
+  function openBem(id) {
+    const b = id ? bemOf(id) : null;
+    editingBemId = b ? b.id : null;
+    fipeSel = b && b.fipe ? Object.assign({}, b.fipe) : null;
+    $("#dlg-bem-title").textContent = b ? "Editar bem" : "Novo bem";
+    $("#bem-nome").value = b ? b.nome : "";
+    $("#bem-tipo").value = b ? b.tipo : "veiculo";
+    $("#bem-compra-data").value = b ? (b.dataCompra || "") : "";
+    $("#bem-compra-valor").value = b ? centsOuVazio(b.valorCompra) : "";
+    const ult = b ? ultimoValor(b.valores, "9999-12-31") : null;
+    $("#bem-atual-valor").value = ult ? centsToInput(ult.cents) : "";
+    $("#bem-atual-hint").textContent = b ? "Mudou o valor? Ele entra no histórico com a data de hoje. Para outra data, use Atualizar valor." : "Quanto o bem vale hoje. Deixe vazio para usar o valor de compra.";
+    $("#bem-correcao").value = b && Number(b.correcao) ? String(b.correcao).replace(".", ",") : "";
+    $("#bem-fipe-tipo").value = fipeSel && fipeSel.tipo ? fipeSel.tipo : "cars";
+    $("#bem-fipe-codigo").value = fipeSel && fipeSel.codigo ? fipeSel.codigo : "";
+    ["marca", "modelo", "ano"].forEach(k => { $(`#bem-fipe-${k}-wrap`).hidden = true; $(`#bem-fipe-${k}`).replaceChildren(); });
+    $("#bem-fipe-msg").textContent = fipeSel && fipeSel.nome ? `Guardado: ${fipeSel.nome}.` : "";
+    $("#bem-pago-wrap").hidden = !!b;
+    fillContaSelect($("#bem-pago-conta"), "");
+    $("#bem-pago-conta").options[0].textContent = "Não registrar";
+    $("#bem-pago-valor").value = "";
+    $("#bem-venda-wrap").hidden = !b;
+    $("#bem-venda").value = b ? (b.dataVenda || "") : "";
+    clearErrors(["err-bem-nome", "err-bem-compra", "err-bem-atual", "err-bem-correcao", "err-bem-pago", "err-bem-geral"]);
+    syncBemTipo();
+    $("#dlg-bem").showModal();
+    setTimeout(() => $("#bem-nome").focus(), 30);
+  }
+  $("#btn-new-bem").addEventListener("click", () => openBem(null));
+  $("#bem-compra-valor").addEventListener("input", () => { if (!editingBemId) $("#bem-pago-valor").placeholder = $("#bem-compra-valor").value || "0,00"; });
+  $("#form-bem").addEventListener("submit", (e) => {
+    e.preventDefault();
+    clearErrors(["err-bem-nome", "err-bem-compra", "err-bem-atual", "err-bem-correcao", "err-bem-pago", "err-bem-geral"]);
+    const nome = $("#bem-nome").value.trim(), tipo = $("#bem-tipo").value;
+    const rawC = $("#bem-compra-valor").value.trim(), rawA = $("#bem-atual-valor").value.trim(), rawP = $("#bem-pago-valor").value.trim();
+    const valorCompra = rawC ? parseCents(rawC) : 0, atual = rawA ? parseCents(rawA) : 0;
+    const correcao = parsePct($("#bem-correcao").value);
+    const dataCompra = $("#bem-compra-data").value, hoje = todayISO();
+    const contaPag = !editingBemId ? $("#bem-pago-conta").value : "";
+    const pago = contaPag ? (rawP ? parseCents(rawP) : valorCompra) : 0;
+    let ok = true;
+    if (!nome) { $("#err-bem-nome").textContent = "Informe o nome do bem."; ok = false; }
+    else if (db.bens.some(b => b.id !== editingBemId && normName(b.nome) === normName(nome))) { $("#err-bem-nome").textContent = "Já existe um bem com este nome."; ok = false; }
+    if (valorCompra === null) { $("#err-bem-compra").textContent = "Valor inválido. Exemplo: 45.000,00."; ok = false; }
+    if (atual === null) { $("#err-bem-atual").textContent = "Valor inválido. Exemplo: 42.000,00."; ok = false; }
+    if (correcao === null) { $("#err-bem-correcao").textContent = "Use um número entre −99 e 100, como 4,5."; ok = false; }
+    if (ok && !valorCompra && !atual) { $("#err-bem-atual").textContent = "Informe o valor de compra ou o valor atual."; ok = false; }
+    if (contaPag && !pago) { $("#err-bem-pago").textContent = "Informe o valor que saiu da conta."; ok = false; }
+    if (!ok) return;
+    const fipeCod = $("#bem-fipe-codigo").value.trim();
+    let fipe = tipo === "veiculo" && (fipeCod || (fipeSel && fipeSel.ano)) ? Object.assign({}, fipeSel || {}, { tipo: $("#bem-fipe-tipo").value, codigo: fipeCod || (fipeSel && fipeSel.codigo) || "" }) : null;
+    if (fipe && fipeSel && fipeSel.codigo && fipe.codigo !== fipeSel.codigo) fipe = { tipo: fipe.tipo, codigo: fipe.codigo };
+    const antesB = db.bens, antesT = db.transfs;
+    const orig = editingBemId ? bemOf(editingBemId) : null;
+    const b = Object.assign({}, orig || { id: novoIdPat("b"), valores: [] }, { nome, tipo, dataCompra: dataCompra || undefined, valorCompra: valorCompra || undefined,
+      correcao: correcao || undefined, fipe: fipe || undefined, dataVenda: orig ? ($("#bem-venda").value || undefined) : undefined });
+    b.valores = (b.valores || []).slice();
+    const ult = ultimoValor(b.valores, "9999-12-31");
+    if (atual && (!ult || Number(ult.cents) !== atual)) {
+      const novo = { data: hoje, cents: atual, fonte: fipeSel && fipeSel.precoCents === atual ? "fipe" : "manual" };
+      if (novo.fonte === "fipe" && fipeSel.ref) novo.ref = fipeSel.ref;
+      b.valores = b.valores.filter(v => v.data !== hoje).concat(novo);
+    }
+    if (b.fipe) { delete b.fipe.precoCents; delete b.fipe.ref; }
+    Object.keys(b).forEach(k => b[k] === undefined && delete b[k]);
+    db.bens = orig ? antesB.map(x => (x.id === orig.id ? b : x)) : antesB.concat(b);
+    if (contaPag) db.transfs = antesT.concat({ id: novoIdPat("t"), origem: contaPag, destino: "bem:" + b.id, cents: pago, data: dataCompra || hoje, desc: "Compra de " + nome });
+    if (!save()) { db.bens = antesB; db.transfs = antesT; $("#err-bem-geral").textContent = "Não foi possível salvar o bem. Tente novamente."; return; }
+    $("#dlg-bem").close();
+    toast(orig ? "Bem atualizado." : contaPag ? "Bem criado e compra registrada na conta." : "Bem criado.");
+    renderAll();
+  });
+  function confirmDeleteBem(id) {
+    const b = bemOf(id);
+    if (!b) return;
+    const movs = bemMovs(id).length;
+    if (movs) {
+      askConfirm("Não é possível excluir", `O bem "${b.nome}" tem ${movs} compra(s) ou venda(s) registradas nas contas. Exclua esses movimentos no extrato da conta antes (aba Contas, Editar extrato).`, () => {});
+      $("#confirm-ok").style.display = "none";
+      $("#dlg-confirm").addEventListener("close", () => { $("#confirm-ok").style.display = ""; }, { once: true });
+      return;
+    }
+    const nL = bemLancs(id).length, nD = db.dividas.filter(d => d.bemId === id).length;
+    askConfirm("Excluir bem?", `O bem "${b.nome}" será removido do patrimônio.` + (nL ? ` ${nL} despesa(s) continuam lançadas, só deixam de apontar para ele.` : "") + (nD ? ` ${nD} dívida(s) ficam sem bem ligado.` : ""), () => {
+      const aB = db.bens, aL = db.lancamentos, aD = db.dividas;
+      db.bens = aB.filter(x => x.id !== id);
+      db.lancamentos = aL.map(l => { if (l.bemId !== id) return l; const n = Object.assign({}, l); delete n.bemId; return n; });
+      db.dividas = aD.map(d => { if (d.bemId !== id) return d; const n = Object.assign({}, d); delete n.bemId; return n; });
+      if (!save()) { db.bens = aB; db.lancamentos = aL; db.dividas = aD; return false; }
+      if (bemFichaId === id) bemFichaId = null;
+      toast("Bem excluído."); renderAll();
+    }, { errorMsg: "Não foi possível excluir o bem. Tente novamente." });
+  }
+
+  // ---------- Tabela FIPE ----------
+  // API pública (fipe.parallelum.com.br). Dentro do Claude, o app não pode acessar sites de fora,
+  // então a busca falha e o valor é informado à mão.
+  const FIPE_API = "https://fipe.parallelum.com.br/api/v2";
+  async function fipeGet(path) {
+    const ctl = typeof AbortController === "function" ? new AbortController() : null;
+    const t = setTimeout(() => ctl && ctl.abort(), 9000);
+    try {
+      const r = await fetch(FIPE_API + path, ctl ? { signal: ctl.signal } : {});
+      if (!r.ok) throw new Error("http " + r.status);
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+  const lista = (r, ...chaves) => (Array.isArray(r) ? r : (chaves.map(k => r && r[k]).find(Array.isArray) || []));
+  function msgFipe(box, texto, comLink) {
+    box.replaceChildren(texto);
+    if (comLink) {
+      const a = el("a", "", "veiculos.fipe.org.br"); a.href = "https://veiculos.fipe.org.br/"; a.target = "_blank"; a.rel = "noopener noreferrer";
+      box.append(" Consulte em ", a, " e informe o valor.");
+    }
+  }
+  const FIPE_SEM = "Não consegui acessar a tabela FIPE daqui. Dentro do Claude, o app não pode consultar sites de fora.";
+  function preencherSelect(sel, itens, primeiro) {
+    sel.replaceChildren();
+    const o0 = el("option", "", primeiro); o0.value = ""; sel.append(o0);
+    itens.forEach(it => { const o = el("option", "", String(it.name != null ? it.name : it.nome)); o.value = String(it.code != null ? it.code : it.codigo); sel.append(o); });
+  }
+  $("#btn-fipe-buscar").addEventListener("click", async () => {
+    const msg = $("#bem-fipe-msg"), tp = $("#bem-fipe-tipo").value;
+    msgFipe(msg, "Buscando marcas…");
+    try {
+      const marcas = lista(await fipeGet(`/${tp}/brands`), "brands", "marcas");
+      if (!marcas.length) throw new Error("vazio");
+      preencherSelect($("#bem-fipe-marca"), marcas, "Escolha a marca…");
+      $("#bem-fipe-marca-wrap").hidden = false; $("#bem-fipe-modelo-wrap").hidden = true; $("#bem-fipe-ano-wrap").hidden = true;
+      msgFipe(msg, "Escolha a marca, o modelo e o ano.");
+    } catch (e) { msgFipe(msg, FIPE_SEM, true); }
+  });
+  $("#bem-fipe-marca").addEventListener("change", async () => {
+    const msg = $("#bem-fipe-msg"), tp = $("#bem-fipe-tipo").value, m = $("#bem-fipe-marca").value;
+    $("#bem-fipe-modelo-wrap").hidden = true; $("#bem-fipe-ano-wrap").hidden = true;
+    if (!m) return;
+    msgFipe(msg, "Buscando modelos…");
+    try {
+      preencherSelect($("#bem-fipe-modelo"), lista(await fipeGet(`/${tp}/brands/${encodeURIComponent(m)}/models`), "models", "modelos"), "Escolha o modelo…");
+      $("#bem-fipe-modelo-wrap").hidden = false; msgFipe(msg, "");
+    } catch (e) { msgFipe(msg, FIPE_SEM, true); }
+  });
+  $("#bem-fipe-modelo").addEventListener("change", async () => {
+    const msg = $("#bem-fipe-msg"), tp = $("#bem-fipe-tipo").value, m = $("#bem-fipe-marca").value, mo = $("#bem-fipe-modelo").value;
+    $("#bem-fipe-ano-wrap").hidden = true;
+    if (!mo) return;
+    msgFipe(msg, "Buscando anos…");
+    try {
+      preencherSelect($("#bem-fipe-ano"), lista(await fipeGet(`/${tp}/brands/${encodeURIComponent(m)}/models/${encodeURIComponent(mo)}/years`), "years", "anos"), "Escolha o ano…");
+      $("#bem-fipe-ano-wrap").hidden = false; msgFipe(msg, "");
+    } catch (e) { msgFipe(msg, FIPE_SEM, true); }
+  });
+  const precoFipe = (r) => parseSignedCents(String((r && (r.price || r.Valor)) || ""));
+  $("#bem-fipe-ano").addEventListener("change", async () => {
+    const msg = $("#bem-fipe-msg"), tp = $("#bem-fipe-tipo").value, m = $("#bem-fipe-marca").value, mo = $("#bem-fipe-modelo").value, a = $("#bem-fipe-ano").value;
+    if (!a) return;
+    msgFipe(msg, "Buscando o valor…");
+    try {
+      const r = await fipeGet(`/${tp}/brands/${encodeURIComponent(m)}/models/${encodeURIComponent(mo)}/years/${encodeURIComponent(a)}`);
+      const cents = precoFipe(r);
+      if (!cents || cents <= 0) throw new Error("sem preço");
+      const codigo = String(r.codeFipe || r.CodigoFipe || "");
+      const nomeV = [r.brand || r.Marca, r.model || r.Modelo, r.modelYear || r.AnoModelo].filter(Boolean).join(" ");
+      fipeSel = { tipo: tp, codigo, ano: a, nome: nomeV, precoCents: cents, ref: String(r.referenceMonth || r.MesReferencia || "").trim() };
+      $("#bem-fipe-codigo").value = codigo;
+      $("#bem-atual-valor").value = centsToInput(cents);
+      if (!$("#bem-nome").value.trim()) $("#bem-nome").value = String(r.model || r.Modelo || "").slice(0, 40);
+      msgFipe(msg, `${nomeV}: ${fmtBRL(cents)} (FIPE${fipeSel.ref ? " de " + fipeSel.ref : ""}). Valor atual preenchido.`);
+    } catch (e) { msgFipe(msg, FIPE_SEM, true); }
+  });
+  async function atualizarFipe(id) {
+    const b = bemOf(id);
+    if (!b || !b.fipe) return;
+    try {
+      const r = await fipeGet(`/${b.fipe.tipo || "cars"}/${encodeURIComponent(b.fipe.codigo)}/years/${encodeURIComponent(b.fipe.ano)}`);
+      const cents = precoFipe(r);
+      if (!cents || cents <= 0) throw new Error("sem preço");
+      const hoje = todayISO(), antesB = db.bens;
+      const ref = String(r.referenceMonth || r.MesReferencia || "").trim();
+      const novo = Object.assign({}, b, { valores: (b.valores || []).filter(v => v.data !== hoje).concat(Object.assign({ data: hoje, cents, fonte: "fipe" }, ref ? { ref } : {})) });
+      db.bens = antesB.map(x => (x.id === id ? novo : x));
+      if (!save()) { db.bens = antesB; toast("Não foi possível salvar o valor. Tente novamente.", "error"); return; }
+      toast(`${b.nome}: ${fmtBRL(cents)} pela FIPE.`);
+      renderAll();
+    } catch (e) {
+      abrirValor("bem", id, FIPE_SEM);
+    }
+  }
+
+  // ---------- Atualizar valor (bem) ou saldo (dívida) ----------
+  let valorAlvo = null;
+  function abrirValor(tipo, id, aviso) {
+    const alvo = tipo === "bem" ? bemOf(id) : dividaOf(id);
+    if (!alvo) return;
+    valorAlvo = { tipo, id };
+    $("#dlg-valor-title").textContent = tipo === "bem" ? `Atualizar valor: ${alvo.nome}` : `Atualizar saldo: ${alvo.nome}`;
+    const msg = $("#dlg-valor-msg");
+    if (aviso) msgFipe(msg, aviso, true);
+    else msg.textContent = tipo === "bem" ? "Quanto o bem vale na data abaixo. O valor entra no histórico e vale até a próxima atualização." : "Quanto falta pagar na data abaixo (veja no app do banco ou no boleto).";
+    $("#valor-cents-label").textContent = tipo === "bem" ? "Valor (R$)" : "Saldo devedor (R$)";
+    const hoje = todayISO();
+    $("#valor-cents").value = centsToInput(tipo === "bem" ? bemValor(alvo, hoje) : dividaValor(alvo, hoje));
+    $("#valor-data").value = hoje;
+    clearErrors(["err-valor-cents", "err-valor-data"]);
+    $("#dlg-valor").showModal();
+    setTimeout(() => $("#valor-cents").select(), 30);
+  }
+  $("#form-valor").addEventListener("submit", (e) => {
+    e.preventDefault();
+    clearErrors(["err-valor-cents", "err-valor-data"]);
+    const raw = $("#valor-cents").value.trim(), data = $("#valor-data").value;
+    const cents = /^0+([.,]0+)?$/.test(raw) && valorAlvo.tipo === "divida" ? 0 : parseCents(raw);
+    let ok = true;
+    if (cents === null) { $("#err-valor-cents").textContent = valorAlvo.tipo === "divida" ? "Valor inválido. Use 0 se a dívida foi quitada." : "Valor inválido. Exemplo: 42.000,00."; ok = false; }
+    if (!data) { $("#err-valor-data").textContent = "Informe a data."; ok = false; }
+    if (!ok) return;
+    const chave = valorAlvo.tipo === "bem" ? "bens" : "dividas", antes = db[chave];
+    db[chave] = antes.map(x => {
+      if (x.id !== valorAlvo.id) return x;
+      const v = Object.assign({ data, cents }, valorAlvo.tipo === "bem" ? { fonte: "manual" } : {});
+      return Object.assign({}, x, { valores: (x.valores || []).filter(y => y.data !== data).concat(v) });
+    });
+    if (!save()) { db[chave] = antes; $("#err-valor-cents").textContent = "Não foi possível salvar. Tente novamente."; return; }
+    $("#dlg-valor").close();
+    toast(valorAlvo.tipo === "bem" ? "Valor do bem atualizado." : "Saldo da dívida atualizado.");
+    renderAll();
+  });
+
+  // ---------- Formulário de dívida ----------
+  let editingDividaId = null;
+  function openDivida(id) {
+    const d = id ? dividaOf(id) : null;
+    editingDividaId = d ? d.id : null;
+    $("#dlg-divida-title").textContent = d ? "Editar dívida" : "Nova dívida";
+    $("#divida-nome").value = d ? d.nome : "";
+    fillBemSelect($("#divida-bem"), d ? d.bemId : "", "Nenhum");
+    const ult = d ? ultimoValor(d.valores, "9999-12-31") : null;
+    $("#divida-saldo").value = ult ? centsToInput(ult.cents) : "";
+    $("#divida-data").value = ult ? ult.data : todayISO();
+    $("#divida-parcela").value = d ? centsOuVazio(d.parcelaCents) : "";
+    $("#divida-inicio").value = d ? (d.dataInicio || "") : "";
+    clearErrors(["err-divida-nome", "err-divida-saldo", "err-divida-data", "err-divida-parcela"]);
+    $("#dlg-divida").showModal();
+    setTimeout(() => $("#divida-nome").focus(), 30);
+  }
+  $("#btn-new-divida").addEventListener("click", () => openDivida(null));
+  $("#form-divida").addEventListener("submit", (e) => {
+    e.preventDefault();
+    clearErrors(["err-divida-nome", "err-divida-saldo", "err-divida-data", "err-divida-parcela"]);
+    const nome = $("#divida-nome").value.trim(), data = $("#divida-data").value;
+    const rawS = $("#divida-saldo").value.trim(), rawP = $("#divida-parcela").value.trim();
+    const saldo = /^0+([.,]0+)?$/.test(rawS) ? 0 : parseCents(rawS), parcela = rawP ? parseCents(rawP) : 0;
+    let ok = true;
+    if (!nome) { $("#err-divida-nome").textContent = "Informe o nome da dívida."; ok = false; }
+    if (saldo === null) { $("#err-divida-saldo").textContent = "Informe o saldo devedor, por exemplo 30.000,00."; ok = false; }
+    if (!data) { $("#err-divida-data").textContent = "Informe a data do saldo."; ok = false; }
+    if (parcela === null) { $("#err-divida-parcela").textContent = "Valor inválido. Exemplo: 1.250,00."; ok = false; }
+    if (!ok) return;
+    const antes = db.dividas, orig = editingDividaId ? dividaOf(editingDividaId) : null;
+    const d = Object.assign({}, orig || { id: novoIdPat("d"), valores: [] }, { nome, bemId: $("#divida-bem").value || undefined,
+      parcelaCents: parcela || undefined, dataInicio: $("#divida-inicio").value || undefined });
+    d.valores = (d.valores || []).filter(v => v.data !== data).concat({ data, cents: saldo });
+    Object.keys(d).forEach(k => d[k] === undefined && delete d[k]);
+    db.dividas = orig ? antes.map(x => (x.id === orig.id ? d : x)) : antes.concat(d);
+    if (!save()) { db.dividas = antes; $("#err-divida-saldo").textContent = "Não foi possível salvar a dívida. Tente novamente."; return; }
+    $("#dlg-divida").close();
+    toast(orig ? "Dívida atualizada." : "Dívida criada.");
+    renderAll();
+  });
+  function confirmDeleteDivida(id) {
+    const d = dividaOf(id);
+    if (!d) return;
+    askConfirm("Excluir dívida?", `A dívida "${d.nome}" e o histórico de saldos serão removidos. Se ela foi quitada, prefira Atualizar saldo com 0.`, () => {
+      const antes = db.dividas;
+      db.dividas = antes.filter(x => x.id !== id);
+      if (!save()) { db.dividas = antes; return false; }
+      toast("Dívida excluída."); renderAll();
+    }, { errorMsg: "Não foi possível excluir a dívida. Tente novamente." });
+  }
+
   function renderAll() {
     db = db || { grupos: [], categorias: [], lancamentos: [] };
     if (!Array.isArray(db.cartoes)) db.cartoes = [];
@@ -5350,6 +6100,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (!Array.isArray(db.importacoes)) db.importacoes = [];
     if (!Array.isArray(db.pulados)) db.pulados = [];
     if (!Array.isArray(db.transfs)) db.transfs = [];
+    if (!Array.isArray(db.bens)) db.bens = [];
+    if (!Array.isArray(db.dividas)) db.dividas = [];
     if (!db.config || typeof db.config !== "object") db.config = {};
     aplicarCores();
     renderContas();
@@ -5360,6 +6112,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     renderLancList();
     renderCats();
     renderMetas();
+    renderPatrimonio();
   }
 
   // ---------- Metas de orçamento ----------
@@ -5686,7 +6439,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       raw = JSON.stringify(db || { grupos: [], categorias: [], lancamentos: [] });
       data = JSON.parse(raw);
       if (!data || typeof data !== "object") throw new Error("estado inválido");
-      const colecoes = ["grupos", "categorias", "lancamentos", "cartoes", "contas", "faturas", "importacoes", "pulados", "transfs"];
+      const colecoes = ["grupos", "categorias", "lancamentos", "cartoes", "contas", "faturas", "importacoes", "pulados", "transfs", "bens", "dividas"];
       colecoes.forEach(c => { if (!Array.isArray(data[c])) data[c] = []; });
       const now = new Date();
       const pad = (n) => String(n).padStart(2, "0");
@@ -5709,7 +6462,9 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           faturas: data.faturas,
           importacoes: data.importacoes,
           pulados: data.pulados,
-          transfs: data.transfs
+          transfs: data.transfs,
+          bens: data.bens,
+          dividas: data.dividas
         },
         contagens: {
           grupos: data.grupos.length,
@@ -5720,7 +6475,9 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           faturas: data.faturas.length,
           importacoes: data.importacoes.length,
           pulados: data.pulados.length,
-          transfs: data.transfs.length
+          transfs: data.transfs.length,
+          bens: data.bens.length,
+          dividas: data.dividas.length
         }
       };
       const json = JSON.stringify(backup, null, 2);
@@ -5729,7 +6486,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         Array.isArray(reparsed.colecoes[c]) &&
         reparsed.colecoes[c].length === data[c].length &&
         reparsed.contagens[c] === data[c].length
-      ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos, cartoes: data.cartoes, contas: data.contas, faturas: data.faturas, importacoes: data.importacoes, pulados: data.pulados, transfs: data.transfs });
+      ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos, cartoes: data.cartoes, contas: data.contas, faturas: data.faturas, importacoes: data.importacoes, pulados: data.pulados, transfs: data.transfs, bens: data.bens, dividas: data.dividas });
       if (!ok) throw new Error("validação falhou");
       const senha = await pedirSenha({ titulo: "Proteger o backup com senha",
         msg: "O arquivo sai criptografado: sem a senha, ninguém consegue ler. Guarde a senha num lugar seguro, porque sem ela não dá para recuperar o backup.", confirmar: true });
@@ -5765,7 +6522,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         throw new Error("O backup parece corrompido (as contagens não batem).");
     });
     // Backups antigos não têm cartões: nesse caso os cartões atuais ficam como estão.
-    ["cartoes", "contas", "faturas", "importacoes", "pulados", "transfs"].forEach(k => {
+    ["cartoes", "contas", "faturas", "importacoes", "pulados", "transfs", "bens", "dividas"].forEach(k => {
       if (col[k] !== undefined && (!Array.isArray(col[k]) || !col[k].every(it => it && typeof it === "object" && !Array.isArray(it))))
         throw new Error(`O backup tem itens inválidos em "${k}".`);
     });
@@ -5776,6 +6533,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (Array.isArray(col.importacoes)) dados.importacoes = col.importacoes;
     if (Array.isArray(col.pulados)) dados.pulados = col.pulados;
     if (Array.isArray(col.transfs)) dados.transfs = col.transfs;
+    if (Array.isArray(col.bens)) dados.bens = col.bens;
+    if (Array.isArray(col.dividas)) dados.dividas = col.dividas;
     if (b.cores && typeof b.cores === "object") dados.config = Object.assign({}, db.config, { cores: b.cores });
     return { backup: b, dados };
   }
