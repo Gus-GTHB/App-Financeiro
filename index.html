@@ -1690,7 +1690,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     <form id="form-lanc" novalidate>
       <section class="stack gap-3 mt-3">
         <div class="field">
-          <label for="lanc-data" class="text-sm font-medium">Data</label>
+          <label for="lanc-data" class="text-sm font-medium" id="lanc-data-label">Data</label>
           <input class="input" id="lanc-data" type="date" required>
           <span class="field-error" id="err-lanc-data"></span>
         </div>
@@ -1711,6 +1711,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
         </div>
         <div class="field">
           <label class="row gap-2 text-sm font-medium" for="lanc-parcelado"><input type="checkbox" id="lanc-parcelado"> Gasto parcelado</label>
+          <p class="text-xs muted m-0" id="lanc-group-note" hidden></p>
         </div>
         <div class="stack gap-3" id="lanc-parc-wrap" hidden>
           <div class="field">
@@ -3007,9 +3008,19 @@ body { background: var(--ui-bg); color: var(--ui-text); }
   });
   $("#lanc-parc-n").addEventListener("change", updateInstallmentPreview);
 
+  // Parcelas de uma mesma compra, da 1ª à última.
+  function groupMembers(grupo) {
+    return db.lancamentos.filter(x => x.parcela && x.parcela.grupo === grupo)
+      .sort((a, b) => Number(a.parcela.n) - Number(b.parcela.n));
+  }
+  let editingGroupId = null;
   function openLanc(id) {
     editingLancId = id || null;
     const l = id ? db.lancamentos.find(x => x.id === id) : null;
+    editingGroupId = l && l.parcela && l.parcela.grupo ? l.parcela.grupo : null;
+    $("#lanc-group-note").hidden = true;
+    $("#lanc-data-label").textContent = "Data";
+    if (editingGroupId) { openGroupEdit(l); return; }
     $("#dlg-lanc-title").textContent = l ? "Editar despesa" : "Nova despesa";
     fillInstallmentOptions();
     $("#lanc-parc-total").value = "";
@@ -3027,6 +3038,33 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     if (typeof $("#dlg-lanc").showModal === "function") $("#dlg-lanc").showModal();
     else $("#dlg-lanc").setAttribute("open", "");
     setTimeout(() => $("#lanc-data").focus(), 30);
+  }
+  // Editar uma compra parcelada inteira: valor total, número de parcelas,
+  // data da compra, categoria e observação valem para todas as parcelas.
+  function openGroupEdit(l) {
+    const members = groupMembers(editingGroupId);
+    const first = members[0] || l;
+    const p = first.parcela || {};
+    const total = Number(p.valorTotal) > 0 ? Number(p.valorTotal) : members.reduce((s, x) => s + Number(x.cents), 0);
+    const n = Number(p.total) >= 2 ? Number(p.total) : Math.max(2, members.length);
+    $("#dlg-lanc-title").textContent = "Editar compra parcelada";
+    fillInstallmentOptions();
+    $("#lanc-valor").value = "";
+    $("#lanc-parc-total").value = (total / 100).toFixed(2).replace(".", ",");
+    $("#lanc-parc-n").value = String(Math.min(60, n));
+    setParcelado(true);
+    $("#lanc-parcelado").disabled = true;
+    $("#lanc-data-label").textContent = "Data da compra (1ª parcela)";
+    $("#lanc-data").value = normDateMonth(p.dataCompra) ? p.dataCompra : first.data;
+    $("#lanc-desc").value = first.desc || "";
+    buildCatOptionsSimple(first.catId || "");
+    updateAutoFields();
+    const note = $("#lanc-group-note");
+    note.textContent = `As mudanças valem para todas as ${members.length} parcela(s) desta compra. As parcelas são refeitas a partir da data da compra.`;
+    note.hidden = false;
+    clearErrors(["err-lanc-valor", "err-lanc-data", "err-lanc-cat", "err-lanc-parc-total", "err-lanc-parc-n"]);
+    $("#dlg-lanc").showModal();
+    setTimeout(() => $("#lanc-parc-total").focus(), 30);
   }
   $("#lanc-cat").addEventListener("change", updateAutoFields);
 
@@ -3084,7 +3122,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
   $("#form-lanc").addEventListener("submit", (e) => {
     e.preventDefault();
     clearErrors(["err-lanc-valor", "err-lanc-data", "err-lanc-cat", "err-lanc-parc-total", "err-lanc-parc-n"]);
-    const parcelado = $("#lanc-parcelado").checked && !editingLancId;
+    const parcelado = $("#lanc-parcelado").checked && (!editingLancId || !!editingGroupId);
     const data = $("#lanc-data").value;
     const catId = $("#lanc-cat").value;
     const cat = db.categorias.find(c => c.id === catId);
@@ -3101,19 +3139,24 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       if (total === null) { $("#err-lanc-parc-total").textContent = "Informe um valor total positivo, por exemplo 600,00."; ok = false; }
       if (!n || n < 2) { $("#err-lanc-parc-n").textContent = "Escolha o número de parcelas."; ok = false; }
       if (!ok) return;
-    const parts = splitInstallments(total, n);
-    const groupId = "p" + Date.now() + Math.floor(Math.random() * 1000);
-    $("#lanc-valor").value = $("#lanc-valor").value;
-    const novas = parts.map((cents, i) => ({
-      id: "l" + Date.now() + "_" + i + Math.floor(Math.random() * 1000),
-      tipo: "despesa", cents, data: addMonthsKeepDay(data, i), catId, desc, budget,
-parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: total, dataCompra: data }
-    }));
+      const parts = splitInstallments(total, n);
+      const grupoEditado = editingGroupId;
+      const antigas = grupoEditado ? groupMembers(grupoEditado) : [];
+      const groupId = grupoEditado || "p" + Date.now() + Math.floor(Math.random() * 1000);
+      const novas = parts.map((cents, i) => ({
+        id: antigas[i] ? antigas[i].id : "l" + Date.now() + "_" + i + Math.floor(Math.random() * 1000),
+        tipo: "despesa", cents, data: addMonthsKeepDay(data, i), catId, desc, budget,
+        parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: total, dataCompra: data }
+      }));
       const prevLancs = db.lancamentos.slice();
-      db.lancamentos = db.lancamentos.concat(novas);
+      db.lancamentos = (grupoEditado
+        ? prevLancs.filter(x => !(x.parcela && x.parcela.grupo === grupoEditado))
+        : prevLancs).concat(novas);
       if (!save()) {
         db.lancamentos = prevLancs;
-        $("#err-lanc-parc-total").textContent = "Não foi possível gravar as parcelas. Nenhuma parcela foi criada. Tente novamente.";
+        $("#err-lanc-parc-total").textContent = grupoEditado
+          ? "Não foi possível salvar a compra parcelada. Nada foi alterado. Tente novamente."
+          : "Não foi possível gravar as parcelas. Nenhuma parcela foi criada. Tente novamente.";
         return;
       }
       const ym = normDateMonth(data);
@@ -3121,7 +3164,9 @@ parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: total, dataCompra: da
       $("#filtro-mes").value = ym;
       $("#dlg-lanc").close();
       renderAll();
-      toast(`${n} parcelas registradas com sucesso.`);
+      toast(grupoEditado ? `Compra parcelada atualizada: ${n} parcelas.` : `${n} parcelas registradas com sucesso.`);
+      editingGroupId = null;
+      editingLancId = null;
       return;
     }
 
@@ -3132,7 +3177,8 @@ parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: total, dataCompra: da
     if (editingLancId) {
       const l = db.lancamentos.find(x => x.id === editingLancId);
       if (!l) { toast("Este lançamento não existe mais.", "error"); return; }
-      Object.assign(l, { tipo: "despesa", cents, data, catId, desc, budget });
+      const nova = Object.assign({}, l, { tipo: "despesa", cents, data, catId, desc, budget });
+      db.lancamentos = prevLancs.map(x => (x.id === editingLancId ? nova : x));
     } else {
       db.lancamentos.push({ id: "l" + Date.now() + Math.floor(Math.random() * 1000), tipo: "despesa", cents, data, catId, desc, budget });
     }
