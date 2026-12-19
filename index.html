@@ -1604,18 +1604,21 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     <div id="fatura-edit" class="panel p-4 mt-4 stack gap-3" hidden>
       <div class="row between items-center metas-head">
         <div>
-          <div class="font-semibold">Fatura do cartão</div>
-          <p class="text-xs muted m-0 mt-1">As compras no crédito do cartão no mês escolhido (pela data da compra). Altere o que precisar e clique em Salvar alterações.</p>
+          <div class="font-semibold">Editar extrato ou fatura</div>
+          <p class="text-xs muted m-0 mt-1">Os lançamentos da conta ou as compras no crédito do cartão no mês escolhido (pela data). Altere o que precisar e clique em Salvar alterações.</p>
         </div>
         <div class="row gap-2 items-end">
-          <div class="field"><label for="fat-cartao" class="text-xs font-medium">Cartão</label><select class="input" id="fat-cartao"></select></div>
+          <div class="field"><label for="fat-cartao" class="text-xs font-medium">Conta ou cartão</label><select class="input" id="fat-cartao"></select></div>
           <div class="field"><label for="fat-mes" class="text-xs font-medium">Mês</label><input class="input" id="fat-mes" type="month"></div>
         </div>
       </div>
       <div id="fat-tabela" class="table-scroll"></div>
       <p class="field-error m-0" id="err-fat" role="alert"></p>
       <div class="row between items-center gap-2 metas-head">
-        <button type="button" class="btn" data-variant="outline" data-size="sm" id="fat-add">Adicionar compra</button>
+        <div class="row gap-2">
+          <button type="button" class="btn" data-variant="outline" data-size="sm" id="fat-add">Adicionar compra</button>
+          <button type="button" class="btn" data-variant="outline" data-size="sm" id="fat-add-rec" hidden>Adicionar entrada</button>
+        </div>
         <div class="row gap-2 items-center">
           <span class="text-sm" id="fat-total"></span>
           <button type="button" class="btn" data-variant="ghost" data-size="sm" id="fat-descartar">Descartar</button>
@@ -1624,6 +1627,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       </div>
     </div>
     <div id="faturas-list" class="panel p-4 mt-4" hidden></div>
+    <div id="imp-hist" class="panel p-4 mt-4" hidden></div>
     <p class="muted text-xs mt-4" id="contas-nota">Saldo hoje = saldo inicial + receitas − despesas da conta, da data do saldo inicial até hoje. Despesas no crédito não mexem no saldo da conta. Previsto inclui lançamentos com data futura, como parcelas.</p>
   </section>
 
@@ -2196,12 +2200,13 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         db.cartoes = Array.isArray(db.cartoes) ? db.cartoes : [];
         db.contas = Array.isArray(db.contas) ? db.contas : [];
         db.faturas = Array.isArray(db.faturas) ? db.faturas : [];
+        db.importacoes = Array.isArray(db.importacoes) ? db.importacoes : [];
         loadReceitaCats();
         migrar();
         return;
       }
     } catch (e) { /* ignore corrupted */ }
-    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], migracoes: { avulsas: true } };
+    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], migracoes: { avulsas: true } };
     loadBudgetStructure();
     loadReceitaCats();
     save();
@@ -3863,7 +3868,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (!db.contas.length) {
       tot.append(el("div", "", el("strong", "", "Nenhuma conta cadastrada"),
         el("p", "muted text-sm m-0 mt-1", "Cadastre suas contas (por exemplo, \"Itaú corrente\" ou \"Carteira\") com o saldo de hoje. Depois escolha a conta em cada lançamento ou importe o extrato.")));
-      renderFaturas(); renderFaturaEdit();
+      renderFaturas(); renderFaturaEdit(); renderImpHist();
       return;
     }
     const hojeTotal = db.contas.reduce((s, c) => s + contaSaldo(c, hoje), 0);
@@ -3899,54 +3904,91 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     });
     renderFaturas();
     renderFaturaEdit();
+    renderImpHist();
   }
-  // ---------- Editar a fatura de um cartão (compras no crédito do mês) ----------
-  let fatDraft = null; // { key, dirty, rows:[{id, data, desc, valor, catId, removida, parcela}] }
-  function fatCompras(cartaoId, ym) {
-    return db.lancamentos.filter(l => l.tipo === "despesa" && l.pagamento === "credito" && l.cartaoId === cartaoId && normDateMonth(l.data) === ym)
-      .sort((a, b) => a.data.localeCompare(b.data));
+  // ---------- Editar extrato (conta) ou fatura (cartão) de um mês ----------
+  let fatDraft = null; // { key, dirty, rows:[{id, kind, tipo, data, desc, valor, catId, removida, parcela, cartaoId}] }
+  function fatDestino() {
+    const v = $("#fat-cartao").value || "";
+    return v.startsWith("cartao:") ? { cartaoId: v.slice(7), contaId: "" } : { contaId: v.slice(6), cartaoId: "" };
+  }
+  function fatItens(dest, ym) {
+    const lancs = db.lancamentos.filter(l => normDateMonth(l.data) === ym && (dest.cartaoId
+      ? l.tipo === "despesa" && l.pagamento === "credito" && l.cartaoId === dest.cartaoId
+      : l.contaId === dest.contaId)).map(l => ({ id: l.id, kind: "lanc", tipo: l.tipo, data: l.data, desc: l.desc || "",
+        valor: centsToInput(l.cents), catId: recOuCat(l), removida: false, parcela: l.parcela || null }));
+    const fats = dest.contaId ? db.faturas.filter(f => f.contaId === dest.contaId && normDateMonth(f.data) === ym).map(f => ({
+      id: f.id, kind: "fatura", tipo: "despesa", data: f.data, desc: f.desc || "", valor: centsToInput(f.cents), catId: "", removida: false, parcela: null, cartaoId: f.cartaoId })) : [];
+    return lancs.concat(fats).sort((a, b) => a.data.localeCompare(b.data));
+  }
+  // Receitas guardam o nome da categoria; aqui usamos o id.
+  function recOuCat(l) {
+    if (l.tipo !== "receita") return l.catId;
+    const c = recCatOf(l);
+    return c ? c.id : "";
   }
   const centsToInput = (c) => (Number(c) / 100).toFixed(2).replace(".", ",");
   function renderFaturaEdit(forcar) {
     const box = $("#fatura-edit");
     if (!box) return;
-    box.hidden = !db.cartoes.length;
-    if (!db.cartoes.length) { fatDraft = null; return; }
+    box.hidden = !db.cartoes.length && !db.contas.length;
+    if (box.hidden) { fatDraft = null; return; }
     const selC = $("#fat-cartao");
     const atual = selC.value;
     selC.replaceChildren();
-    db.cartoes.forEach(c => { const o = el("option", "", c.nome); o.value = c.id; selC.append(o); });
-    selC.value = db.cartoes.some(c => c.id === atual) ? atual : db.cartoes[0].id;
+    if (db.contas.length) {
+      const g = el("optgroup"); g.label = "Contas (extrato)";
+      db.contas.forEach(c => { const o = el("option", "", c.nome); o.value = "conta:" + c.id; g.append(o); });
+      selC.append(g);
+    }
+    if (db.cartoes.length) {
+      const g = el("optgroup"); g.label = "Cartões (fatura)";
+      db.cartoes.forEach(c => { const o = el("option", "", "Fatura · " + c.nome); o.value = "cartao:" + c.id; g.append(o); });
+      selC.append(g);
+    }
+    const valores = [...selC.options].map(o => o.value);
+    selC.value = valores.includes(atual) ? atual : valores[0];
+    const dest = fatDestino();
     if (!$("#fat-mes").value) {
-      const meses = db.lancamentos.filter(l => l.pagamento === "credito" && l.cartaoId === selC.value).map(l => normDateMonth(l.data)).sort();
+      const meses = fatMesesCom(dest);
       $("#fat-mes").value = meses.length ? meses[meses.length - 1] : currentMonth;
     }
+    $("#fat-add").textContent = dest.cartaoId ? "Adicionar compra" : "Adicionar saída";
+    $("#fat-add-rec").hidden = !!dest.cartaoId;
     const key = selC.value + "|" + $("#fat-mes").value;
     if (forcar || !fatDraft || fatDraft.key !== key || !fatDraft.dirty) {
-      fatDraft = { key, dirty: false, rows: fatCompras(selC.value, $("#fat-mes").value).map(l => ({
-        id: l.id, data: l.data, desc: l.desc || "", valor: centsToInput(l.cents), catId: l.catId, removida: false, parcela: l.parcela || null })) };
+      fatDraft = { key, dirty: false, rows: fatItens(dest, $("#fat-mes").value) };
     }
     drawFatura();
+  }
+  function fatMesesCom(dest) {
+    const hoje = todayISO();
+    return db.lancamentos.filter(l => l.data <= hoje && (dest.cartaoId ? l.pagamento === "credito" && l.cartaoId === dest.cartaoId : l.contaId === dest.contaId))
+      .map(l => normDateMonth(l.data)).sort();
   }
   function drawFatura() {
     const box = $("#fat-tabela");
     box.replaceChildren();
     $("#err-fat").textContent = "";
+    const dest = fatDestino();
     const marcaSujo = () => { fatDraft.dirty = true; atualizarTotalFat(); };
     if (!fatDraft.rows.length) {
-      box.append(el("p", "text-sm muted m-0", "Nenhuma compra no crédito deste cartão neste mês. Importe a fatura ou use Adicionar compra."));
+      box.append(el("p", "text-sm muted m-0", dest.cartaoId
+        ? "Nenhuma compra no crédito deste cartão neste mês. Importe a fatura ou use Adicionar compra."
+        : "Nenhum lançamento desta conta neste mês. Importe o extrato ou use os botões de adicionar."));
       atualizarTotalFat();
       return;
     }
     const tb = el("tbody");
     fatDraft.rows.forEach(r => {
+      const sinal = el("span", "text-xs " + (r.tipo === "receita" ? "income" : "expense"), r.tipo === "receita" ? "+ " : "− ");
       let tr;
       if (r.parcela) {
         const ed = el("button", "btn", "Editar compra"); ed.type = "button"; ed.dataset.variant = "outline"; ed.dataset.size = "sm";
         ed.addEventListener("click", () => openLanc(r.id));
         const cat = db.categorias.find(c => c.id === r.catId);
         tr = el("tr", "", el("td", "", fmtDate(r.data)), el("td", "", `${r.desc || "Sem descrição"} (parcela ${r.parcela.n}/${r.parcela.total})`),
-          el("td", "num", "R$ " + r.valor), el("td", "", cat ? cat.nome : "—"), el("td", "", ed));
+          el("td", "num", sinal, "R$ " + r.valor), el("td", "", cat ? cat.nome : "—"), el("td", "", ed));
       } else {
         const dt = el("input", "input"); dt.type = "date"; dt.value = r.data; dt.setAttribute("aria-label", "Data");
         dt.addEventListener("change", () => { r.data = dt.value; marcaSujo(); });
@@ -3954,15 +3996,21 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         ds.addEventListener("input", () => { r.desc = ds.value; marcaSujo(); });
         const vl = el("input", "input"); vl.type = "text"; vl.inputMode = "decimal"; vl.value = r.valor; vl.setAttribute("aria-label", "Valor"); vl.style.width = "7.5rem";
         vl.addEventListener("input", () => { r.valor = vl.value; marcaSujo(); });
-        const cs = el("select", "input"); catOptions(cs, "despesa", r.catId); cs.setAttribute("aria-label", "Categoria");
-        cs.addEventListener("change", () => { r.catId = cs.value; marcaSujo(); });
+        let cs;
+        if (r.kind === "fatura") {
+          const cart = cartaoOf(r.cartaoId);
+          cs = el("span", "text-sm", "Pagamento de fatura" + (cart ? " · " + cart.nome : ""));
+        } else {
+          cs = el("select", "input"); catOptions(cs, r.tipo, r.catId); cs.setAttribute("aria-label", "Categoria");
+          cs.addEventListener("change", () => { r.catId = cs.value; marcaSujo(); });
+        }
         const del = el("button", "btn", r.removida ? "Desfazer" : "Excluir"); del.type = "button"; del.dataset.variant = "ghost"; del.dataset.size = "sm";
         del.addEventListener("click", () => {
           if (!r.id) fatDraft.rows = fatDraft.rows.filter(x => x !== r); else r.removida = !r.removida;
           fatDraft.dirty = true; drawFatura();
         });
-        [dt, ds, vl, cs].forEach(i => { i.disabled = r.removida; });
-        tr = el("tr", r.removida ? "dup" : "", el("td", "", dt), el("td", "", ds), el("td", "", vl), el("td", "", cs), el("td", "", del));
+        [dt, ds, vl, cs].forEach(i => { if ("disabled" in i) i.disabled = r.removida; });
+        tr = el("tr", r.removida ? "dup" : "", el("td", "", dt), el("td", "", ds), el("td", "", el("div", "row items-center gap-1", sinal, vl)), el("td", "", cs), el("td", "", del));
       }
       tb.append(tr);
     });
@@ -3972,55 +4020,120 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     atualizarTotalFat();
   }
   function atualizarTotalFat() {
-    const tot = fatDraft.rows.filter(r => !r.removida).reduce((s, r) => s + (parseCents(r.valor) || 0), 0);
-    $("#fat-total").textContent = `Total: ${fmtBRL(tot)}` + (fatDraft.dirty ? " · alterações não salvas" : "");
+    const vivos = fatDraft.rows.filter(r => !r.removida);
+    const soma = (t) => vivos.filter(r => r.tipo === t).reduce((s, r) => s + (parseCents(r.valor) || 0), 0);
+    const ent = soma("receita"), sai = soma("despesa");
+    $("#fat-total").textContent = (fatDestino().cartaoId ? `Total: ${fmtBRL(sai)}` : `Entradas ${fmtBRL(ent)} · Saídas ${fmtBRL(sai)}`)
+      + (fatDraft.dirty ? " · alterações não salvas" : "");
     $("#fat-salvar").disabled = !fatDraft.dirty;
     $("#fat-descartar").disabled = !fatDraft.dirty;
   }
   $("#fat-cartao").addEventListener("change", () => { $("#fat-mes").value = ""; renderFaturaEdit(true); });
   $("#fat-mes").addEventListener("change", () => renderFaturaEdit(true));
   $("#fat-descartar").addEventListener("click", () => renderFaturaEdit(true));
-  $("#fat-add").addEventListener("click", () => {
+  function fatAdicionar(tipo) {
     const ym = $("#fat-mes").value || currentMonth;
     const hoje = todayISO();
-    fatDraft.rows.push({ id: null, data: normDateMonth(hoje) === ym ? hoje : ym + "-01", desc: "", valor: "", catId: "", removida: false, parcela: null });
+    fatDraft.rows.push({ id: null, kind: "lanc", tipo, data: normDateMonth(hoje) === ym ? hoje : ym + "-01", desc: "", valor: "", catId: "", removida: false, parcela: null });
     fatDraft.dirty = true;
     drawFatura();
     const ins = document.querySelectorAll("#fat-tabela tbody tr:last-child input");
     if (ins[1]) ins[1].focus();
-  });
+  }
+  $("#fat-add").addEventListener("click", () => fatAdicionar("despesa"));
+  $("#fat-add-rec").addEventListener("click", () => fatAdicionar("receita"));
   $("#fat-salvar").addEventListener("click", () => {
     const err = $("#err-fat");
     err.textContent = "";
-    const cartaoId = $("#fat-cartao").value;
+    const dest = fatDestino();
     const ativos = fatDraft.rows.filter(r => !r.removida && !r.parcela);
     for (const r of ativos) {
-      const n = (r.desc || "").trim() || "a compra nova";
+      const n = (r.desc || "").trim() || (r.id ? "um lançamento sem descrição" : "o lançamento novo");
       if (!r.data) { err.textContent = `Informe a data de "${n}".`; return; }
       if (parseCents(r.valor) === null) { err.textContent = `Valor inválido em "${n}". Exemplo: 45,90.`; return; }
-      if (!db.categorias.some(c => c.id === r.catId && c.tipo === "despesa")) { err.textContent = `Escolha a categoria de "${n}".`; return; }
+      if (r.kind === "lanc" && !db.categorias.some(c => c.id === r.catId && c.tipo === r.tipo)) { err.textContent = `Escolha a categoria de "${n}".`; return; }
     }
     const remover = new Set(fatDraft.rows.filter(r => r.removida && r.id).map(r => r.id));
     const porId = new Map(ativos.filter(r => r.id).map(r => [r.id, r]));
-    const antes = db.lancamentos;
+    const antes = db.lancamentos, antesF = db.faturas;
     const editados = antes.filter(l => !remover.has(l.id)).map(l => {
       const r = porId.get(l.id);
-      if (!r) return l;
+      if (!r || r.kind !== "lanc") return l;
       const cat = db.categorias.find(c => c.id === r.catId);
-      return Object.assign({}, l, { data: r.data, desc: limparDescricao(r.desc), cents: parseCents(r.valor), catId: cat.id,
-        budget: l.catId === cat.id ? l.budget : (cat.budgetDefault || null) });
+      const base = { data: r.data, desc: limparDescricao(r.desc), cents: parseCents(r.valor), catId: cat.id };
+      if (l.tipo === "receita") base.categoria = cat.nome;
+      else base.budget = l.catId === cat.id ? l.budget : (cat.budgetDefault || null);
+      return Object.assign({}, l, base);
     });
     const novos = ativos.filter(r => !r.id).map((r, k) => {
       const cat = db.categorias.find(c => c.id === r.catId);
-      return { id: "l" + Date.now() + "_f" + k + Math.floor(Math.random() * 1000), tipo: "despesa", cents: parseCents(r.valor), data: r.data,
-        catId: cat.id, desc: limparDescricao(r.desc), budget: cat.budgetDefault || null, pagamento: "credito", cartaoId };
+      const l = { id: (r.tipo === "receita" ? "r" : "l") + Date.now() + "_f" + k + Math.floor(Math.random() * 1000), tipo: r.tipo,
+        cents: parseCents(r.valor), data: r.data, catId: cat.id, desc: limparDescricao(r.desc) };
+      if (r.tipo === "receita") Object.assign(l, { categoria: cat.nome, budget: null });
+      else l.budget = cat.budgetDefault || null;
+      if (dest.cartaoId) Object.assign(l, { pagamento: "credito", cartaoId: dest.cartaoId });
+      else l.contaId = dest.contaId;
+      return l;
+    });
+    const faturas = antesF.filter(f => !remover.has(f.id)).map(f => {
+      const r = porId.get(f.id);
+      return r && r.kind === "fatura" ? Object.assign({}, f, { data: r.data, desc: limparDescricao(r.desc), cents: parseCents(r.valor) }) : f;
     });
     db.lancamentos = editados.concat(novos);
-    if (!save()) { db.lancamentos = antes; err.textContent = "Não foi possível salvar. Nada foi alterado. Tente novamente."; return; }
+    db.faturas = faturas;
+    if (!save()) { db.lancamentos = antes; db.faturas = antesF; err.textContent = "Não foi possível salvar. Nada foi alterado. Tente novamente."; return; }
     fatDraft = null;
     renderAll();
-    toast("Fatura atualizada.");
+    toast(dest.cartaoId ? "Fatura atualizada." : "Extrato atualizado.");
   });
+  // ---------- Histórico de importações ----------
+  function renderImpHist() {
+    const box = $("#imp-hist");
+    if (!box) return;
+    box.replaceChildren();
+    const hs = (db.importacoes || []).slice().sort((a, b) => b.quando.localeCompare(a.quando));
+    box.hidden = !hs.length;
+    if (!hs.length) return;
+    const tb = el("tbody");
+    hs.forEach(h => {
+      const conta = h.contaId ? contaOf(h.contaId) : null, cart = h.cartaoId ? cartaoOf(h.cartaoId) : null;
+      const destino = conta ? conta.nome : cart ? "Fatura · " + cart.nome : "Removido";
+      const ainda = db.lancamentos.filter(l => l.importLote === h.id).length + db.faturas.filter(f => f.importLote === h.id).length;
+      const ver = el("button", "btn", "Ver"); ver.type = "button"; ver.dataset.variant = "outline"; ver.dataset.size = "sm";
+      ver.disabled = !conta && !cart;
+      ver.addEventListener("click", () => {
+        $("#fat-cartao").value = conta ? "conta:" + conta.id : "cartao:" + cart.id;
+        $("#fat-mes").value = normDateMonth(h.de || h.ate);
+        renderFaturaEdit(true);
+        $("#fatura-edit").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      const desf = el("button", "btn", "Desfazer"); desf.type = "button"; desf.dataset.variant = "ghost"; desf.dataset.size = "sm";
+      desf.addEventListener("click", () => askConfirm("Desfazer esta importação?",
+        `${ainda} lançamento(s) que vieram desta importação (${destino}, ${fmtDate(h.de)} a ${fmtDate(h.ate)}) serão excluídos, mesmo os que você editou depois. Os lançamentos feitos à mão não mudam.`, () => {
+          const antes = db.lancamentos, antesF = db.faturas, antesH = db.importacoes;
+          db.lancamentos = antes.filter(l => l.importLote !== h.id);
+          db.faturas = antesF.filter(f => f.importLote !== h.id);
+          db.importacoes = antesH.filter(x => x.id !== h.id);
+          if (!save()) { db.lancamentos = antes; db.faturas = antesF; db.importacoes = antesH; return false; }
+          fatDraft = null;
+          toast("Importação desfeita."); renderAll();
+        }, { okLabel: "Desfazer importação", errorMsg: "Não foi possível desfazer. Nada foi alterado. Tente novamente." }));
+      const q = new Date(h.quando);
+      tb.append(el("tr", "",
+        el("td", "", isNaN(q) ? "—" : q.toLocaleDateString("pt-BR") + " " + q.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })),
+        el("td", "", destino),
+        el("td", "", h.tipoArq + (h.banco ? " · " + h.banco : "")),
+        el("td", "", `${fmtDate(h.de)} a ${fmtDate(h.ate)}`),
+        el("td", "num", String(ainda) + (ainda !== h.qtd ? ` de ${h.qtd}` : "")),
+        el("td", "num", (h.entradas ? "+ " + fmtBRL(h.entradas) + " " : "") + (h.saidas ? "− " + fmtBRL(h.saidas) : "")),
+        el("td", "", el("div", "row gap-1", ver, desf))));
+    });
+    const table = el("table", "imp-table");
+    table.append(el("thead", "", el("tr", "", ...["Importado em", "Para", "Arquivo", "Período", "Lançamentos", "Valores", ""].map(t => el("th", "", t)))), tb);
+    box.append(el("div", "font-semibold", "Extratos e faturas importados"),
+      el("p", "text-xs muted m-0 mt-1 mb-2", "Para controle: o que foi importado, de quando a quando e quantos lançamentos ainda estão no app. O arquivo em si não fica guardado."),
+      el("div", "table-scroll", table));
+  }
   function renderFaturas() {
     const box = $("#faturas-list");
     if (!box) return;
@@ -4553,10 +4666,20 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       if (r.importId) f.importId = r.importId;
       return f;
     }) : [];
-    const antes = db.lancamentos.slice(), antesF = db.faturas.slice();
+    const lote = "imp" + Date.now() + Math.floor(Math.random() * 1000);
+    novos.forEach(l => { l.importLote = lote; });
+    fats.forEach(f => { f.importLote = lote; });
+    const todos = novos.concat(fats);
+    const datasImp = todos.map(x => x.data).sort();
+    const hist = { id: lote, quando: new Date().toISOString(), tipoArq: imp.tipoArq, banco: imp.banco || "",
+      contaId: contaId || "", cartaoId: cartaoId || "", de: datasImp[0] || "", ate: datasImp[datasImp.length - 1] || "", qtd: todos.length,
+      entradas: novos.filter(l => l.tipo === "receita").reduce((s, l) => s + l.cents, 0),
+      saidas: novos.filter(l => l.tipo === "despesa").reduce((s, l) => s + l.cents, 0) + fats.reduce((s, f) => s + f.cents, 0) };
+    const antes = db.lancamentos.slice(), antesF = db.faturas.slice(), antesH = db.importacoes.slice();
     db.lancamentos = antes.concat(novos);
     db.faturas = antesF.concat(fats);
-    if (!save()) { db.lancamentos = antes; db.faturas = antesF; $("#err-imp-geral").textContent = "Não foi possível salvar. Nada foi importado. Tente novamente."; return; }
+    if (todos.length) db.importacoes = antesH.concat(hist);
+    if (!save()) { db.lancamentos = antes; db.faturas = antesF; db.importacoes = antesH; $("#err-imp-geral").textContent = "Não foi possível salvar. Nada foi importado. Tente novamente."; return; }
     renderAll();
     toast(`${novos.length + fats.length} item(ns) importado(s).`);
     // Resultado e conferência de saldo
@@ -4600,6 +4723,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (!Array.isArray(db.cartoes)) db.cartoes = [];
     if (!Array.isArray(db.contas)) db.contas = [];
     if (!Array.isArray(db.faturas)) db.faturas = [];
+    if (!Array.isArray(db.importacoes)) db.importacoes = [];
     renderContas();
     refreshPagFilter();
     renderCartoes();
@@ -4886,7 +5010,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       raw = localStorage.getItem(KEY);
       data = raw === null ? { grupos: [], categorias: [], lancamentos: [] } : JSON.parse(raw);
       if (!data || typeof data !== "object") throw new Error("estado inválido");
-      const colecoes = ["grupos", "categorias", "lancamentos", "cartoes", "contas", "faturas"];
+      const colecoes = ["grupos", "categorias", "lancamentos", "cartoes", "contas", "faturas", "importacoes"];
       colecoes.forEach(c => { if (!Array.isArray(data[c])) data[c] = []; });
       const now = new Date();
       const pad = (n) => String(n).padStart(2, "0");
@@ -4905,7 +5029,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           lancamentos: data.lancamentos,
           cartoes: data.cartoes,
           contas: data.contas,
-          faturas: data.faturas
+          faturas: data.faturas,
+          importacoes: data.importacoes
         },
         contagens: {
           grupos: data.grupos.length,
@@ -4913,7 +5038,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           lancamentos: data.lancamentos.length,
           cartoes: data.cartoes.length,
           contas: data.contas.length,
-          faturas: data.faturas.length
+          faturas: data.faturas.length,
+          importacoes: data.importacoes.length
         }
       };
       const json = JSON.stringify(backup, null, 2);
@@ -4922,7 +5048,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         Array.isArray(reparsed.colecoes[c]) &&
         reparsed.colecoes[c].length === data[c].length &&
         reparsed.contagens[c] === data[c].length
-      ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos, cartoes: data.cartoes, contas: data.contas, faturas: data.faturas });
+      ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos, cartoes: data.cartoes, contas: data.contas, faturas: data.faturas, importacoes: data.importacoes });
       if (!ok) throw new Error("validação falhou");
       const r = await saveFile(`backup-financas-${stamp}.json`, json, "application/json");
       if (r === "declined") { status.textContent = "Exportação cancelada. Nenhum arquivo foi salvo."; return; }
@@ -4954,7 +5080,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         throw new Error("O backup parece corrompido (as contagens não batem).");
     });
     // Backups antigos não têm cartões: nesse caso os cartões atuais ficam como estão.
-    ["cartoes", "contas", "faturas"].forEach(k => {
+    ["cartoes", "contas", "faturas", "importacoes"].forEach(k => {
       if (col[k] !== undefined && (!Array.isArray(col[k]) || !col[k].every(it => it && typeof it === "object" && !Array.isArray(it))))
         throw new Error(`O backup tem itens inválidos em "${k}".`);
     });
@@ -4962,6 +5088,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (Array.isArray(col.cartoes)) dados.cartoes = col.cartoes;
     if (Array.isArray(col.contas)) dados.contas = col.contas;
     if (Array.isArray(col.faturas)) dados.faturas = col.faturas;
+    if (Array.isArray(col.importacoes)) dados.importacoes = col.importacoes;
     return { backup: b, dados };
   }
   function importBackupFile(file) {
