@@ -4955,8 +4955,30 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       desf.addEventListener("click", () => askConfirm("Desfazer esta importação?",
         `${ainda} lançamento(s) que vieram desta importação (${destino}, ${fmtDate(h.de)} a ${fmtDate(h.ate)}) serão excluídos, mesmo os que você editou depois, junto com as linhas que ficaram de fora. Os lançamentos feitos à mão não mudam.`, () => {
           const antes = db.lancamentos, antesF = db.faturas, antesH = db.importacoes, antesP = db.pulados, antesT = db.transfs;
-          db.transfs = antesT.filter(t => t.importLote !== h.id);
-          db.lancamentos = antes.filter(l => l.importLote !== h.id);
+          const devolver = antesT.filter(t => t.importLote === h.id && t.lancPar).map(t => t.lancPar);
+          db.transfs = antesT.filter(t => t.importLote !== h.id || (t.completou && t.completou.lote !== h.id)).map(t => {
+            // Transferência desta importação que a outra conta completou: fica só com a ponta da outra conta.
+            if (t.importLote === h.id) {
+              const n = Object.assign({}, t), c = t.completou;
+              n[c.campo === "destino" ? "origem" : "destino"] = "";
+              n.importId = t.importIdPar; n.importLote = c.lote;
+              delete n.importIdPar; delete n.completou; delete n.lancPar;
+              return n;
+            }
+            // Lançamento desta importação que tinha sido juntado numa transferência de outra importação: tira a ponta desta conta.
+            if (t.importLotePar === h.id && t.lancPar) {
+              const n = Object.assign({}, t);
+              if (n.origem === t.lancPar.contaId) n.origem = ""; else if (n.destino === t.lancPar.contaId) n.destino = "";
+              delete n.importIdPar; delete n.importLotePar; delete n.lancPar;
+              return n;
+            }
+            if (!t.completou || t.completou.lote !== h.id) return t;
+            const n = Object.assign({}, t);
+            if (n.completou.vazio) n[n.completou.campo] = "";
+            delete n.importIdPar; delete n.completou;
+            return n;
+          });
+          db.lancamentos = antes.filter(l => l.importLote !== h.id).concat(devolver.filter(l => !antes.some(x => x.id === l.id)));
           db.faturas = antesF.filter(f => f.importLote !== h.id);
           db.importacoes = antesH.filter(x => x.id !== h.id);
           db.pulados = antesP.filter(x => x.importLote !== h.id);
@@ -5365,7 +5387,10 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       const k = impKey(l.desc || "");
       if (k) historico[l.tipo + "|" + k] = { catId: l.catId, categoria: l.categoria, pagamento: l.pagamento };
     });
-    const vistos = new Set();
+    const vistos = new Set(), usadosT = new Set(), usadosL = new Set();
+    const perto = (a, b) => Math.abs(new Date(a + "T12:00:00") - new Date(b + "T12:00:00")) <= 86400000 * 3;
+    const ehBem = (id) => String(id || "").startsWith("bem:");
+    const RE_TRF = /\bpix\b|\bted\b|\bdoc\b|transf/;
     imp.rows = imp.aviso ? [] : imp.linhas.map((x, i) => {
       const compra = cartaoId ? x.cents * sinalCompra > 0 : x.cents < 0;
       const tipo = compra ? "despesa" : "receita";
@@ -5378,7 +5403,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         else if (importId && db.lancamentos.some(l => l.cartaoId === cartaoId && l.importId === importId)) status = "importada";
         else if (db.lancamentos.some(l => l.tipo === "despesa" && l.pagamento === "credito" && l.data === x.data && Number(l.cents) === cents)) status = "duplicada";
       }
-      else if (contaId && importId && (db.lancamentos.some(l => l.contaId === contaId && l.importId === importId) || db.faturas.some(f => f.contaId === contaId && f.importId === importId))) status = "importada";
+      else if (contaId && importId && (db.lancamentos.some(l => l.contaId === contaId && l.importId === importId) || db.faturas.some(f => f.contaId === contaId && f.importId === importId)
+        || db.transfs.some(t => (t.importId === importId || t.importIdPar === importId) && (t.origem === contaId || t.destino === contaId)))) status = "importada";
       else if (ehInvestimento(x.desc)) status = "investimento";
       else if (tipo === "despesa" && db.faturas.some(f => f.data === x.data && Number(f.cents) === cents && (!contaId || f.contaId === contaId))) status = "duplicada";
       else if (db.lancamentos.some(l => l.tipo === tipo && l.data === x.data && Number(l.cents) === cents && (!contaId || !l.contaId || l.contaId === contaId))) status = "duplicada";
@@ -5396,12 +5422,25 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         else if (tipo === "receita" && IMP_RESG.test(nd)) { especial = "res"; sug.catId = "res:" + invId; }
         else if (ehMeuNome(x.desc)) { especial = "trf"; sug.catId = "trf:" + (outras.length === 1 ? outras[0].id : ""); }
         if (especial && status === "duplicada") status = "nova";
-        if (especial === "trf" && status === "nova" && db.transfs.some(t => Number(t.cents) === cents && Math.abs(new Date(t.data) - new Date(x.data)) <= 86400000 * 2 &&
-          (t.origem === contaId || t.destino === contaId))) status = "transfja";
         if (especial && importId && db.transfs.some(t => t.importId === importId && (t.origem === contaId || t.destino === contaId))) status = "importada";
       }
+      // A outra ponta já está no app como transferência (importada no extrato da outra conta)?
+      let parTransf = "", parLanc = "", parInfo = "";
+      if (contaId && status !== "importada" && status !== "investimento") {
+        const t = db.transfs.find(t => !usadosT.has(t.id) && Number(t.cents) === cents && perto(t.data, x.data) && !ehBem(t.origem) && !ehBem(t.destino) && !t.importIdPar &&
+          (tipo === "receita" ? (t.destino === contaId || t.destino === "") && t.origem !== contaId : (t.origem === contaId || t.origem === "") && t.destino !== contaId));
+        if (t) { status = "transfja"; parTransf = t.id; usadosT.add(t.id); parInfo = nomeLocal(tipo === "receita" ? t.origem : t.destino); }
+      }
+      // A outra ponta está como despesa/receita comum em outra conta sua? Sugere juntar numa transferência só.
+      if (contaId && !parTransf && (status === "nova" || status === "duplicada") && !fatura && especial !== "apl" && especial !== "res") {
+        const outroTipo = tipo === "despesa" ? "receita" : "despesa";
+        const l = db.lancamentos.find(l => !usadosL.has(l.id) && l.contaId && l.contaId !== contaId && contaOf(l.contaId) && l.tipo === outroTipo && !l.pessoaId &&
+          l.pagamento !== "credito" && Number(l.cents) === cents && perto(l.data, x.data) &&
+          (ehMeuNome(x.desc) || ehMeuNome(l.desc || "") || (RE_TRF.test(impNorm(x.desc)) && RE_TRF.test(impNorm(l.desc || "")))));
+        if (l) { especial = "trf"; status = "nova"; parLanc = l.id; usadosL.add(l.id); sug.catId = "trf:" + l.contaId; parInfo = contaOf(l.contaId).nome; }
+      }
       if (cartaoId) sug.pagamento = "credito";
-      return { i, data: x.data, desc, cents, tipo, importId, status, fatura, especial, sel: status === "nova", catId: sug.catId, pagamento: sug.pagamento };
+      return { i, data: x.data, desc, cents, tipo, importId, status, fatura, especial, sel: status === "nova", catId: sug.catId, pagamento: sug.pagamento, parTransf, parLanc, parInfo };
     });
     renderImpPreview();
   }
@@ -5494,7 +5533,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         pg.value = r.pagamento;
         pg.addEventListener("change", () => { r.pagamento = pg.value; });
       }
-      const tag = r.status === "transfja" ? el("span", "imp-tag dup", "Transferência já registrada")
+      const tag = r.status === "transfja" ? el("span", "imp-tag dup", "Já registrada como transferência" + (r.parInfo ? (r.tipo === "receita" ? " · veio de " : " · foi para ") + r.parInfo : ""))
+        : r.status === "nova" && r.parLanc ? el("span", "imp-tag nova", `⇄ Transferência · junta com o lançamento de ${r.parInfo}`)
         : r.status === "nova" && r.especial === "apl" ? el("span", "imp-tag inv", "↓ Aplicação")
         : r.status === "nova" && r.especial === "res" ? el("span", "imp-tag res", "↑ Resgate")
         : r.status === "nova" && r.especial === "trf" ? el("span", "imp-tag nova", "⇄ Transferência")
@@ -5556,12 +5596,22 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const antesC = db.contas;
     const nomeInv = "Investimentos " + (imp.banco ? imp.banco.replace(/^Banco /, "") : (conta ? conta.nome : ""));
     const datasTr = sel.filter(ehTr).map(r => r.data).sort();
+    const juntados = new Map();   // id do lançamento da outra conta -> importId dele
     const trs = contaId ? sel.filter(ehTr).map((r, k) => {
       const t = Object.assign({ id: "t" + Date.now() + "_" + k + Math.floor(Math.random() * 1000), cents: r.cents, data: r.data, desc: r.desc },
         transfDe(r.catId, r.tipo, contaId, nomeInv, datasTr[0] || r.data));
       if (r.importId) t.importId = r.importId;
+      const par = r.parLanc ? db.lancamentos.find(l => l.id === r.parLanc) : null;
+      if (par && (t.origem === par.contaId || t.destino === par.contaId)) {
+        juntados.set(par.id, par.importId || "");
+        if (par.importId) t.importIdPar = par.importId;
+        if (par.importLote) t.importLotePar = par.importLote;
+        t.lancPar = JSON.parse(JSON.stringify(par));   // para "Desfazer" devolver o lançamento da outra conta
+      }
       return t;
     }) : [];
+    // Linhas cuja outra ponta já é uma transferência: completa a conta que faltava e guarda o id desta linha.
+    const completar = contaId ? imp.rows.filter(r => r.status === "transfja" && r.parTransf && !r.sel) : [];
     const novos = sel.filter(r => !ehFat(r) && !ehTr(r)).map((r, k) => {
       const pes = pesDe(r.catId);
       const cat = pes ? { id: "", nome: "", budgetDefault: null } : db.categorias.find(c => c.id === r.catId);
@@ -5595,7 +5645,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       saidas: novos.filter(l => l.tipo === "despesa").reduce((s, l) => s + l.cents, 0) + fats.reduce((s, f) => s + f.cents, 0),
       aplicado: trs.filter(t => t.origem === contaId).reduce((s, t) => s + t.cents, 0), resgatado: trs.filter(t => t.destino === contaId).reduce((s, t) => s + t.cents, 0) };
     // Linhas desmarcadas (menos as que já estão no app): ficam guardadas para adicionar depois.
-    const pul = impPulaveis().map((r, k) => {
+    const pul = impPulaveis().filter(r => !completar.includes(r)).map((r, k) => {
       const x = { id: "p" + Date.now() + "_" + k + Math.floor(Math.random() * 1000), importLote: lote, tipo: r.tipo, data: r.data,
         desc: r.desc, cents: r.cents, motivo: r.status, catId: ehEspecial(r.catId) ? "" : (r.catId || "") };
       if (contaId) x.contaId = contaId; else x.cartaoId = cartaoId;
@@ -5605,10 +5655,19 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     hist.pulados = pul.length;
     if (!todos.length && pul.length) { const dp = pul.map(x => x.data).sort(); hist.de = dp[0]; hist.ate = dp[dp.length - 1]; }
     const antes = db.lancamentos.slice(), antesF = db.faturas.slice(), antesH = db.importacoes.slice(), antesP = db.pulados.slice(), antesT = db.transfs.slice();
-    db.lancamentos = antes.concat(novos);
+    db.lancamentos = antes.filter(l => !juntados.has(l.id)).concat(novos);
     db.faturas = antesF.concat(fats);
-    db.transfs = antesT.concat(trs);
-    if (todos.length || pul.length) { db.importacoes = antesH.concat(hist); db.pulados = antesP.concat(pul); }
+    db.transfs = antesT.map(t => {
+      const r = completar.find(x => x.parTransf === t.id);
+      if (!r) return t;
+      const n = Object.assign({}, t);
+      if (r.tipo === "receita" && !n.destino) n.destino = contaId;
+      if (r.tipo === "despesa" && !n.origem) n.origem = contaId;
+      if (r.importId) n.importIdPar = r.importId;
+      n.completou = { lote, campo: r.tipo === "receita" ? "destino" : "origem", vazio: !(r.tipo === "receita" ? t.destino : t.origem) };
+      return n;
+    }).concat(trs);
+    if (todos.length || pul.length || completar.length) { db.importacoes = antesH.concat(hist); db.pulados = antesP.concat(pul); }
     if (!save()) { db.lancamentos = antes; db.faturas = antesF; db.importacoes = antesH; db.pulados = antesP; db.transfs = antesT; db.contas = antesC; $("#err-imp-geral").textContent = "Não foi possível salvar. Nada foi importado. Tente novamente."; return; }
     renderAll();
     toast(`${novos.length + fats.length} item(ns) importado(s).`);
@@ -5617,6 +5676,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     res.replaceChildren();
     res.append(el("p", "m-0 font-semibold", `${novos.length} lançamento(s) importado(s) para ${conta ? conta.nome : "a fatura " + cart.nome}.`));
     if (pul.length) res.append(el("p", "text-sm m-0", `${pul.length} linha(s) que ficaram de fora foram guardadas em "Não importados", no quadro Editar extrato ou fatura da aba Contas.`));
+    if (juntados.size) res.append(el("p", "text-sm m-0", `${juntados.size} transferência(s) entre suas contas juntada(s) com o lançamento da outra conta: saíram das receitas e despesas e viraram um movimento só.`));
+    if (completar.length) res.append(el("p", "text-sm m-0", `${completar.length} transferência(s) já registrada(s) pela outra conta: completei com esta conta, sem lançar de novo.`));
     if (trs.length) res.append(el("p", "text-sm m-0 invest", `${trs.length} movimento(s) de investimento ou transferência registrado(s).` +
       (db.contas.length > antesC.length ? ` Criei a conta "${db.contas[db.contas.length - 1].nome}"; ajuste o saldo inicial dela na aba Contas com o valor que estava aplicado.` : "")));
     if (fats.length) res.append(el("p", "text-sm m-0", `${fats.length} pagamento(s) de fatura registrado(s): descontam do saldo da conta, sem contar como despesa. Para detalhar as compras, importe a fatura escolhendo o cartão em "Para onde".`));
