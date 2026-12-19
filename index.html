@@ -1360,6 +1360,21 @@ body { background: var(--ui-bg); color: var(--ui-text); }
 .analise-list li { border: 1px solid var(--ui-border); border-radius: var(--radius); padding: .6rem .75rem; background: var(--ui-surface); color: var(--ui-text); overflow-wrap: anywhere; }
 .analise-fonte { display: block; font-size: .75rem; color: var(--ui-muted); margin-top: .25rem; }
 .analise-row { display: flex; justify-content: space-between; gap: .75rem; font-size: .875rem; color: var(--ui-text); overflow-wrap: anywhere; }
+/* Metas de orçamento */
+.metas-head { flex-wrap: wrap; gap: .5rem; }
+.meta-row { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1.6fr) minmax(0,1fr) 9rem; gap: .75rem; align-items: center; padding: .6rem 0; border-top: 1px solid var(--ui-border); }
+.meta-row:first-of-type { border-top: 0; }
+.meta-row .input { height: 2.5rem; }
+.meta-sug { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; font-size: .8rem; }
+.meta-sug button { padding: 0; }
+.cat-bar > span.meta-ok { background: var(--ui-income); }
+.cat-bar > span.meta-perto { background: #d97706; }
+.cat-bar > span.meta-passou { background: var(--ui-expense); }
+.meta-status { font-size: .75rem; }
+.meta-status.passou { color: var(--ui-expense); font-weight: 600; }
+.meta-status.perto { color: #b45309; font-weight: 600; }
+:root[data-theme="dark"] .meta-status.perto { color: #fbbf24; }
+@media (max-width: 760px) { .meta-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr); } }
 /* Filtros de Lançamentos: rótulos e campos na mesma linha, todos da mesma altura */
 .filtros-lanc { align-items: start; }
 .filtros-lanc .input { height: 2.5rem; box-sizing: border-box; }
@@ -1390,6 +1405,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       <button class="nav-tab" data-view="resumo" aria-current="page">Resumo</button>
       <button class="nav-tab" data-view="lancamentos">Lançamentos</button>
       <button class="nav-tab" data-view="categorias">Categorias</button>
+      <button class="nav-tab" data-view="metas">Metas</button>
       <button class="nav-tab" id="btn-export-backup" type="button">Exportar backup</button>
       <button class="nav-tab" id="btn-import-backup" type="button">Importar backup</button>
       <input type="file" id="input-import-backup" accept="application/json,.json" hidden>
@@ -1537,6 +1553,28 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       <div id="lanc-table" class="table-scroll"></div>
     </div>
     <div id="lanc-empty" class="mt-4"></div>
+  </section>
+
+  <!-- METAS -->
+  <section class="view" id="view-metas" aria-label="Metas de orçamento">
+    <div class="row between items-center mb-4">
+      <div>
+        <h2 class="text-2xl font-bold m-0">Metas de orçamento</h2>
+        <p class="muted text-sm mt-1 mb-0">Defina quanto quer gastar por mês em cada categoria. O app sugere um valor pela média dos últimos 3 meses.</p>
+      </div>
+      <div class="row gap-2 no-print">
+        <button class="btn" data-variant="outline" id="btn-metas-sugeridas">Usar todas as sugestões</button>
+      </div>
+    </div>
+    <div class="panel p-4 mb-4" id="metas-resumo"></div>
+    <div class="panel p-4">
+      <div class="row between items-center mb-1 metas-head">
+        <h3 class="text-base font-semibold m-0" id="metas-titulo">Categorias de despesa</h3>
+        <label class="row items-center gap-2 text-sm"><input type="checkbox" id="metas-so-com"> Mostrar só categorias com meta ou gasto</label>
+      </div>
+      <p class="muted text-xs mb-3">Digite o valor e saia do campo para salvar. Deixe vazio para ficar sem meta. O gasto segue o mês e o modo (Caixa ou Competência) escolhidos no Resumo.</p>
+      <div id="metas-list" class="stack gap-4"></div>
+    </div>
   </section>
 
   <!-- CATEGORIAS -->
@@ -2115,13 +2153,17 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     } else {
       cats.forEach(x => {
         const pct = totalExp ? Math.round((x.total / totalExp) * 100) : 0;
+        const st = metaStatus(x.total, x.cat.meta);
         const row = el("div", "",
           el("div", "row between text-sm mb-1",
             el("span", "", x.cat.nome),
             el("span", "", `${fmtBRL(x.total)} • ${pct}%`)),
-          el("div", "cat-bar", el("span"))
+          el("div", "cat-bar", el("span")),
+          st ? el("div", "meta-status mt-1 " + st.cls, `Meta ${fmtBRL(x.cat.meta)} · ${st.texto}`) : ""
         );
-        row.querySelector(".cat-bar > span").style.width = pct + "%";
+        const span = row.querySelector(".cat-bar > span");
+        span.style.width = (st ? Math.min(100, st.pct) : pct) + "%";
+        if (st) span.className = "meta-" + st.cls;
         box.append(row);
       });
     }
@@ -2206,6 +2248,15 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       if (topExp) obs.push({ texto: `A categoria com maior gasto é ${topExp.nome}, com ${fmtBRL(topExp.total)} (${Math.round(topExp.total / cur.totalExp * 100)}% das despesas).`, fonte: `${topExp.nome}: ${fmtBRL(topExp.total)} de ${fmtBRL(cur.totalExp)}` });
       const topInc = toList(incCur)[0];
       if (topInc) obs.push({ texto: `A maior fonte de receita é ${topInc.nome}, com ${fmtBRL(topInc.total)} (${Math.round(topInc.total / cur.totalInc * 100)}% das receitas).`, fonte: `${topInc.nome}: ${fmtBRL(topInc.total)} de ${fmtBRL(cur.totalInc)}` });
+    }
+    const metaCats = db.categorias.filter(c => c.tipo === "despesa" && c.meta);
+    if (metaCats.length) {
+      const g = {};
+      cur.exp.forEach(l => { g[l.catId] = (g[l.catId] || 0) + Number(l.cents); });
+      const estouradas = metaCats.filter(c => (g[c.id] || 0) > c.meta);
+      obs.push(estouradas.length
+        ? { texto: `${estouradas.length} de ${metaCats.length} categoria(s) com meta passaram do limite: ${estouradas.map(c => `${c.nome} (+${fmtBRL((g[c.id] || 0) - c.meta)})`).join(", ")}.`, fonte: "Metas definidas na aba Metas" }
+        : { texto: `Todas as ${metaCats.length} categoria(s) com meta ficaram dentro do limite.`, fonte: "Metas definidas na aba Metas" });
     }
     if (cur.capitalCount) {
       obs.push({ texto: `${cur.capitalCount} resgate(s) de investimento somando ${fmtBRL(cur.capitalTotal)} ficaram fora das receitas, porque são movimentação de capital.`, fonte: "Categorias marcadas como movimentação de capital" });
@@ -3252,7 +3303,158 @@ parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: total, dataCompra: da
     renderSummary();
     renderLancList();
     renderCats();
+    renderMetas();
   }
+
+  // ---------- Metas de orçamento ----------
+  // A meta fica na própria categoria (c.meta, em centavos por mês), então
+  // entra no backup junto com as categorias.
+  function metaStatus(gasto, meta) {
+    if (!meta) return null;
+    const pct = Math.round(gasto / meta * 100);
+    if (gasto > meta) return { cls: "passou", pct, texto: `Passou ${fmtBRL(gasto - meta)} da meta` };
+    if (pct >= 80) return { cls: "perto", pct, texto: `Perto do limite: ${pct}% da meta` };
+    return { cls: "ok", pct, texto: `${pct}% da meta · restam ${fmtBRL(meta - gasto)}` };
+  }
+  function gastoPorCategoria(ym) {
+    const map = {};
+    summaryExpenses(ym).forEach(l => { map[l.catId] = (map[l.catId] || 0) + Number(l.cents); });
+    return map;
+  }
+  // Sugestão: média por mês dos gastos (pela data) nos 3 meses antes do mês
+  // escolhido, contando só a partir do primeiro mês com despesa registrada.
+  // Arredonda para cima, de 10 em 10 reais.
+  function sugestoesMetas(ym) {
+    const desp = db.lancamentos.filter(l => l.tipo === "despesa" && Number(l.cents) > 0);
+    const primeiro = desp.reduce((m, l) => { const k = normDateMonth(l.data); return !m || k < m ? k : m; }, "");
+    const meses = [];
+    let k = ym;
+    for (let i = 0; i < 3; i++) { k = prevMonthOf(k); if (primeiro && k >= primeiro) meses.push(k); }
+    const out = {};
+    if (!meses.length) return { meses, valores: out };
+    desp.forEach(l => {
+      if (meses.includes(normDateMonth(l.data))) out[l.catId] = (out[l.catId] || 0) + Number(l.cents);
+    });
+    Object.keys(out).forEach(id => { out[id] = Math.ceil(out[id] / meses.length / 1000) * 1000; });
+    return { meses, valores: out };
+  }
+  function setMeta(catId, cents) {
+    const c = db.categorias.find(x => x.id === catId);
+    if (!c) return false;
+    const antes = c.meta;
+    if (cents) c.meta = cents; else delete c.meta;
+    if (!save()) { if (antes) c.meta = antes; else delete c.meta; return false; }
+    return true;
+  }
+  function renderMetas() {
+    const box = $("#metas-list");
+    if (!box) return;
+    const ym = $("#resumo-mes").value || currentMonth;
+    const gasto = gastoPorCategoria(ym);
+    const sug = sugestoesMetas(ym);
+    const soCom = $("#metas-so-com").checked;
+    const cats = db.categorias.filter(c => c.tipo === "despesa");
+    $("#metas-titulo").textContent = "Categorias de despesa — " + monthLabel(ym);
+
+    // Resumo das metas do mês
+    const comMeta = cats.filter(c => c.meta);
+    const totalMeta = comMeta.reduce((s, c) => s + c.meta, 0);
+    const totalGastoMeta = comMeta.reduce((s, c) => s + (gasto[c.id] || 0), 0);
+    const passou = comMeta.filter(c => (gasto[c.id] || 0) > c.meta);
+    const perto = comMeta.filter(c => { const g = gasto[c.id] || 0; return g <= c.meta && g >= c.meta * 0.8; });
+    const rb = $("#metas-resumo");
+    rb.replaceChildren();
+    if (!comMeta.length) {
+      rb.append(el("div", "", el("strong", "", "Nenhuma meta definida ainda"),
+        el("p", "muted text-sm m-0 mt-1", sug.meses.length
+          ? "Use as sugestões abaixo ou digite seus próprios valores."
+          : "Ainda não há meses anteriores com despesas para sugerir valores. Digite seus próprios valores abaixo.")));
+    } else {
+      const st = metaStatus(totalGastoMeta, totalMeta);
+      const bar = el("div", "cat-bar mt-2", el("span"));
+      bar.firstChild.style.width = Math.min(100, st.pct) + "%";
+      bar.firstChild.className = "meta-" + st.cls;
+      rb.append(
+        el("div", "row between text-sm", el("strong", "", `Metas de ${monthLabel(ym)}`), el("span", "", `${fmtBRL(totalGastoMeta)} de ${fmtBRL(totalMeta)}`)),
+        bar,
+        el("p", "text-sm m-0 mt-2", `${comMeta.length} categoria(s) com meta · ${passou.length} passaram do limite · ${perto.length} perto do limite.`),
+        passou.length ? el("p", "meta-status passou m-0 mt-1", "Passaram: " + passou.map(c => c.nome).join(", ")) : "");
+    }
+
+    box.replaceChildren();
+    const grupos = db.grupos.map(g => ({ nome: g.nome, cats: cats.filter(c => c.grupoId === g.id) }));
+    const semGrupo = cats.filter(c => !c.grupoId || !db.grupos.some(g => g.id === c.grupoId));
+    if (semGrupo.length) grupos.push({ nome: "Sem grupo", cats: semGrupo });
+    let algum = false;
+    grupos.forEach(g => {
+      const lista = g.cats.filter(c => !soCom || c.meta || gasto[c.id]);
+      if (!lista.length) return;
+      algum = true;
+      const sec = el("div", "", el("h4", "text-sm font-semibold m-0 mb-1", g.nome));
+      lista.forEach(c => {
+        const gst = gasto[c.id] || 0;
+        const st = metaStatus(gst, c.meta);
+        const bar = el("div", "cat-bar mt-1", el("span"));
+        bar.firstChild.style.width = (st ? Math.min(100, st.pct) : 0) + "%";
+        if (st) bar.firstChild.className = "meta-" + st.cls;
+        const input = el("input", "input");
+        input.type = "text"; input.inputMode = "decimal"; input.placeholder = "Sem meta";
+        input.id = "meta-" + c.id;
+        input.setAttribute("aria-label", "Meta mensal de " + c.nome);
+        input.value = c.meta ? (c.meta / 100).toFixed(2).replace(".", ",") : "";
+        input.addEventListener("change", () => {
+          const raw = input.value.trim();
+          const v = raw ? parseCents(raw) : null;
+          if (raw && v === null) { toast("Valor inválido. Use, por exemplo, 450,00.", "error"); input.value = c.meta ? (c.meta / 100).toFixed(2).replace(".", ",") : ""; return; }
+          if (!setMeta(c.id, v)) { toast("Não foi possível salvar a meta. Tente novamente.", "error"); return; }
+          toast(v ? `Meta de ${c.nome}: ${fmtBRL(v)}.` : `Meta de ${c.nome} removida.`);
+          renderAll();
+        });
+        const sv = sug.valores[c.id];
+        const sugBox = el("div", "meta-sug");
+        if (sv) {
+          sugBox.append(el("span", "muted", `Sugestão: ${fmtBRL(sv)}`));
+          if (sv !== c.meta) {
+            const b = el("button", "btn", "Usar sugestão");
+            b.type = "button"; b.dataset.variant = "link"; b.dataset.size = "sm";
+            b.addEventListener("click", () => { if (setMeta(c.id, sv)) { toast(`Meta de ${c.nome}: ${fmtBRL(sv)}.`); renderAll(); } });
+            sugBox.append(b);
+          }
+        } else {
+          sugBox.append(el("span", "muted", sug.meses.length ? "Sem gastos nos últimos meses" : "Sem histórico"));
+        }
+        sec.append(el("div", "meta-row",
+          el("div", "", el("div", "font-semibold text-sm", c.nome),
+            el("div", "text-xs muted", c.budgetDefault ? BUDGET_LABELS[c.budgetDefault] : "Sem classificação")),
+          el("div", "", el("div", "text-xs", c.meta ? `${fmtBRL(gst)} de ${fmtBRL(c.meta)}` : `Gasto no mês: ${fmtBRL(gst)}`), bar,
+            st ? el("div", "meta-status " + st.cls, st.texto) : ""),
+          sugBox,
+          input));
+      });
+      box.append(sec);
+    });
+    if (!algum) {
+      box.append(el("div", "empty-state", el("strong", "", soCom ? "Nenhuma categoria com meta ou gasto" : "Nenhuma categoria de despesa"),
+        soCom ? "Desmarque o filtro para ver todas as categorias." : "Crie categorias de despesa na aba Categorias."));
+    }
+  }
+  $("#metas-so-com").addEventListener("change", renderMetas);
+  $("#btn-metas-sugeridas").addEventListener("click", () => {
+    const ym = $("#resumo-mes").value || currentMonth;
+    const sug = sugestoesMetas(ym).valores;
+    const ids = Object.keys(sug).filter(id => db.categorias.some(c => c.id === id && c.tipo === "despesa"));
+    if (!ids.length) { toast("Ainda não há gastos nos meses anteriores para sugerir metas."); return; }
+    askConfirm("Usar todas as sugestões?",
+      `${ids.length} categoria(s) receberão a meta sugerida pela média dos últimos meses. Metas que você já definiu nessas categorias serão substituídas.`,
+      () => {
+        const antes = db.categorias.map(c => ({ id: c.id, meta: c.meta }));
+        ids.forEach(id => { const c = db.categorias.find(x => x.id === id); c.meta = sug[id]; });
+        if (!save()) { antes.forEach(a => { const c = db.categorias.find(x => x.id === a.id); if (a.meta) c.meta = a.meta; else delete c.meta; }); return false; }
+        renderAll();
+        toast("Metas sugeridas aplicadas.");
+      },
+      { okLabel: "Usar sugestões", destructive: false, errorMsg: "Não foi possível salvar as metas. Tente novamente." });
+  });
   window.addEventListener("pageshow", () => { try { load(); } catch (e) {} renderAll(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { try { load(); } catch (e) {} renderAll(); } });
 
