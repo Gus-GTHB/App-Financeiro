@@ -1377,6 +1377,19 @@ body { background: var(--ui-bg); color: var(--ui-text); }
 @media (max-width: 760px) { .meta-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr); } }
 .pag-grid { align-items: start; }
 .pag-grid .input { height: 2.5rem; }
+/* Importar extrato */
+dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: calc(100vw - 1.5rem); max-height: calc(100vh - 2rem); overflow-y: auto; }
+.import-dlg:not([open]) { display: none; }
+.import-dlg > div, .import-dlg section, .import-dlg #imp-preview { min-width: 0; }
+.imp-table { border-collapse: collapse; width: 100%; font-size: 13px; min-width: 56rem; }
+.imp-table th { text-align: left; font-weight: 600; color: var(--ui-muted); font-size: 12px; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--ui-border); }
+.imp-table td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--ui-border); vertical-align: middle; }
+.imp-table .input { height: 2.1rem; font-size: 13px; padding-top: 0; padding-bottom: 0; }
+.imp-table tr.dup td { opacity: .6; }
+.imp-table .num { text-align: right; white-space: nowrap; }
+.imp-tag { font-size: 11px; font-weight: 600; white-space: nowrap; }
+.imp-tag.dup { color: var(--ui-expense); }
+.imp-tag.nova { color: var(--ui-muted); }
 /* Contas */
 .conta-card .saldo { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
 .conta-card .linha { display: flex; justify-content: space-between; gap: .5rem; font-size: .8rem; }
@@ -1582,7 +1595,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
         <p class="muted text-sm mt-1 mb-0">O saldo de cada conta e de todas juntas, num lugar só.</p>
       </div>
       <div class="row gap-2 no-print">
-        <button class="btn" data-variant="outline" id="btn-import-extrato" hidden>Importar extrato</button>
+        <button class="btn" data-variant="outline" id="btn-import-extrato">Importar extrato</button>
         <button class="btn" id="btn-new-conta">Nova conta</button>
       </div>
     </div>
@@ -1882,6 +1895,45 @@ body { background: var(--ui-bg); color: var(--ui-text); }
         <button type="submit" class="btn">Salvar grupo</button>
       </footer>
     </form>
+  </div>
+</dialog>
+
+<!-- Dialog: importar extrato -->
+<dialog class="dialog import-dlg" id="dlg-import">
+  <div>
+    <header>
+      <h2>Importar extrato</h2>
+      <p class="muted text-sm">Arquivos OFX ou CSV exportados pelo banco. O arquivo é lido só neste navegador: nada é enviado para servidor nenhum e o arquivo não fica guardado. Números de conta e de cartão são descartados.</p>
+    </header>
+    <section class="stack gap-3 mt-3">
+      <div class="shell-grid cols-2 gap-3 pag-grid">
+        <div class="field">
+          <label for="imp-conta" class="text-sm font-medium">Conta</label>
+          <select class="input" id="imp-conta"></select>
+          <span class="field-error" id="err-imp-conta"></span>
+        </div>
+        <div class="field">
+          <label for="imp-file" class="text-sm font-medium">Arquivo do extrato (.ofx ou .csv)</label>
+          <input class="input" id="imp-file" type="file" accept=".ofx,.qfx,.csv,.txt,text/csv,application/x-ofx">
+          <span class="field-error" id="err-imp-file"></span>
+        </div>
+      </div>
+      <div id="imp-map" class="stack gap-2" hidden></div>
+      <div id="imp-info" class="text-sm" aria-live="polite"></div>
+      <div id="imp-tools" class="row gap-2 items-center metas-head" hidden>
+        <button type="button" class="btn" data-variant="outline" data-size="sm" id="imp-all">Marcar todos</button>
+        <button type="button" class="btn" data-variant="outline" data-size="sm" id="imp-none">Desmarcar todos</button>
+        <label class="row items-center gap-2 text-sm">Categoria para as despesas sem sugestão
+          <select class="input" id="imp-fill-cat" style="width:auto;height:2.25rem"></select></label>
+      </div>
+      <div id="imp-preview" class="table-scroll"></div>
+      <div id="imp-result" class="stack gap-2"></div>
+    </section>
+    <p class="field-error mt-2" id="err-imp-geral" role="alert"></p>
+    <footer class="row justify-end gap-2 mt-4">
+      <button type="button" class="btn" data-variant="ghost" data-dialog-close id="imp-cancel">Fechar</button>
+      <button type="button" class="btn" id="imp-go" disabled>Importar selecionados</button>
+    </footer>
   </div>
 </dialog>
 
@@ -3784,7 +3836,6 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       const ed = el("button", "btn", "Editar"); ed.type = "button"; ed.dataset.variant = "outline"; ed.dataset.size = "sm";
       ed.addEventListener("click", () => openConta(c.id));
       const imp = el("button", "btn", "Importar extrato"); imp.type = "button"; imp.dataset.variant = "outline"; imp.dataset.size = "sm";
-      imp.hidden = typeof openImport !== "function";
       imp.addEventListener("click", () => openImport(c.id));
       const del = el("button", "btn", "Excluir"); del.type = "button"; del.dataset.variant = "ghost"; del.dataset.size = "sm";
       del.addEventListener("click", () => confirmDeleteConta(c.id));
@@ -3800,6 +3851,415 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     });
   }
   $("#btn-new-conta").addEventListener("click", () => openConta());
+
+  // ---------- Importar extrato (OFX / CSV) ----------
+  // Tudo acontece neste navegador. Guardamos só data, valor, descrição
+  // (sem sequências longas de números) e um identificador da transação.
+  const IMP_REGRAS_DESP = [
+    [/\b(uber|99 ?(pop|app|taxi)|cabify|taxi)\b/, "Uber e Táxi"], [/ifood/, "iFood"],
+    [/posto|shell|ipiranga|petrobras|br mania|combustiv/, "Combustível"],
+    [/supermerc|mercado|carrefour|assai|atacad|pao de acucar|hortifruti|sams club/, "Supermercado"],
+    [/padaria|panific/, "Padaria"], [/feira/, "Feira"],
+    [/farmac|drogaria|droga ?raia|drogasil|pague menos|panvel/, "Farmácia"],
+    [/netflix|spotify|prime video|amazon prime|disney|hbo|globoplay|youtube|deezer|apple\.com/, "TV e Streaming"],
+    [/\b(enel|light|cemig|copel|celesc|coelba|energisa|neoenergia|eletropaulo)\b|energia eletr/, "Luz"],
+    [/sabesp|cedae|copasa|sanepar|embasa|compesa|\bagua\b/, "Água"],
+    [/comgas|\bgas\b|ultragaz|liquigas/, "Gás"],
+    [/\b(vivo|claro|tim|oi)\b/, "Celular"], [/internet|fibra|\bnet\b/, "Internet"],
+    [/aluguel/, "Aluguel"], [/condominio/, "Condomínio"],
+    [/academia|smart ?fit|bluefit|bodytech|gympass|wellhub/, "Academia"],
+    [/restaurante|\bbar\b|lanchonete|burger|mc ?donald|outback|pizzaria|churrascaria/, "Bares e Restaurantes"],
+    [/estacion|zona azul|sem parar|veloe|conectcar|pedagio/, "Estacionamento"],
+    [/metro\b|metrô/, "Metrô"], [/onibus|sptrans|bilhete unico|riocard/, "Ônibus"],
+    [/\biof\b/, "IOF"], [/\bipva\b/, "IPVA"], [/\biptu\b/, "IPTU"], [/\bdarf\b/, "DARF"],
+    [/juros|multa|tarifa|anuidade|encargo/, "Juros e Multas"],
+    [/cinema|cinemark|ingresso\.com/, "Cinema"],
+    [/unimed|amil|bradesco saude|sulamerica|hapvida|notredame|plano de saude/, "Plano de saúde"],
+    [/cabeleir|barbearia/, "Cabeleireiro"], [/dentista|odonto/, "Dentista"], [/laboratorio|exame/, "Exames"]
+  ];
+  const IMP_REGRAS_REC = [
+    [/salario|folha de pag|pagto sal|proventos|pag sal/, "Salário"],
+    [/resgate|\bresg\b/, MOV_CAPITAL],
+    [/rendiment|remuneracao basica|juros sobre capital/, "Rendimentos"],
+    [/estorno|reembols|devoluc/, "Reembolso"],
+    [/13o|decimo terceiro/, "13º salário"], [/ferias/, "Férias"], [/\bplr\b/, "PLR"]
+  ];
+  function impNorm(t) { return normName(t).replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim(); }
+  // Chave para aprender com lançamentos antigos: palavras sem números.
+  function impKey(t) { return impNorm(t).replace(/\d+/g, " ").split(" ").filter(w => w.length > 1).slice(0, 3).join(" "); }
+  function limparDescricao(t) {
+    return String(t || "")
+      .replace(/\d[\d\s.\-\/]{6,}\d/g, "•••")   // números longos (conta, cartão, CPF)
+      .replace(/\s+/g, " ").trim().slice(0, 80);
+  }
+  function decodeArquivo(buf) {
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+    catch (e) { return new TextDecoder("windows-1252").decode(buf); }
+  }
+  function parseValor(raw) {
+    let t = String(raw == null ? "" : raw).trim();
+    if (!t) return null;
+    let neg = false;
+    if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1); }
+    if (/\s*[dD]$/.test(t)) { neg = true; t = t.replace(/\s*[dD]$/, ""); }
+    t = t.replace(/\s*[cC]$/, "");
+    t = t.replace(/R\$/gi, "").replace(/\s/g, "").replace(/[\u2212\u2013]/g, "-");
+    if (t.startsWith("-")) { neg = !neg; t = t.slice(1); }
+    if (t.startsWith("+")) t = t.slice(1);
+    const lc = t.lastIndexOf(","), lp = t.lastIndexOf(".");
+    if (lc >= 0 && lp >= 0) {
+      t = lc > lp ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
+    } else if (lc >= 0) {
+      t = t.replace(/\./g, "").replace(",", ".");
+    } else if (lp >= 0 && !/\.\d{1,2}$/.test(t)) {
+      t = t.replace(/\./g, "");
+    }
+    if (!/^\d+(\.\d+)?$/.test(t)) return null;
+    const v = Math.round(parseFloat(t) * 100);
+    return neg ? -v : v;
+  }
+  function parseDataBR(raw) {
+    const t = String(raw || "").trim();
+    let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    m = t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);
+    if (m) {
+      const y = m[3].length === 2 ? "20" + m[3] : m[3];
+      const mo = Number(m[2]), d = Number(m[1]);
+      if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+      return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    }
+    m = t.match(/^(\d{4})(\d{2})(\d{2})/);
+    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    return null;
+  }
+  function parseOFX(text) {
+    const tag = (blk, n) => { const m = blk.match(new RegExp("<" + n + ">([^<\\r\\n]*)", "i")); return m ? m[1].trim() : ""; };
+    const cartao = /<CCSTMTRS>/i.test(text);
+    const linhas = [];
+    const re = /<STMTTRN>([\s\S]*?)(?:<\/STMTTRN>|(?=<STMTTRN>)|(?=<\/BANKTRANLIST>))/gi;
+    let m;
+    while ((m = re.exec(text))) {
+      const b = m[1];
+      const data = parseDataBR(tag(b, "DTPOSTED"));
+      const cents = parseValor(tag(b, "TRNAMT"));
+      if (!data || cents === null || cents === 0) continue;
+      const nome = tag(b, "NAME"), memo = tag(b, "MEMO");
+      const desc = [nome, memo].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" · ");
+      const fitid = tag(b, "FITID");
+      linhas.push({ data, cents, desc, fitid });
+    }
+    let saldo = null;
+    const lb = text.match(/<LEDGERBAL>([\s\S]*?)(?:<\/LEDGERBAL>|<AVAILBAL>|<\/STMTRS>|$)/i);
+    if (lb) {
+      const v = parseValor(tag(lb[1], "BALAMT")), d = parseDataBR(tag(lb[1], "DTASOF"));
+      if (v !== null && d) saldo = { cents: v, data: d };
+    }
+    return { linhas, saldo, cartao };
+  }
+  function splitCSVLine(line, sep) {
+    const out = []; let cur = "", q = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (q) { if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === sep) { out.push(cur); cur = ""; }
+      else cur += ch;
+    }
+    out.push(cur);
+    return out.map(c => c.trim());
+  }
+  function parseCSV(text) {
+    const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(l => l.trim());
+    if (!lines.length) return { header: [], rows: [] };
+    const sample = lines.slice(0, 5).join("\n");
+    const sep = [";", ",", "\t"].map(c => [c, (sample.match(new RegExp(c === "\t" ? "\t" : "\\" + c, "g")) || []).length]).sort((a, b) => b[1] - a[1])[0][0];
+    const rows = lines.map(l => splitCSVLine(l, sep));
+    // cabeçalho: a primeira linha (entre as 10 primeiras) que não tem data
+    let hi = rows.slice(0, 10).findIndex(r => r.some(c => /data|date|descri|histor|valor|amount/i.test(normName(c))) && !r.some(c => parseDataBR(c)));
+    const header = hi >= 0 ? rows[hi] : rows[0].map((_, i) => "Coluna " + (i + 1));
+    return { header, rows: rows.slice(hi >= 0 ? hi + 1 : 0) };
+  }
+  function guessCSVMap(header, rows) {
+    const h = header.map(c => impNorm(c));
+    const find = (re) => h.findIndex(c => re.test(c));
+    const map = { data: find(/^data|date|^dt/), desc: find(/descri|histor|lancamento|memo|estabelec|titulo|title|detalhe/),
+      valor: find(/^valor|amount|quantia|montante|^value/), entrada: find(/credito|entrada/), saida: find(/debito|saida/) };
+    const col = (i) => rows.slice(0, 20).map(r => r[i]);
+    if (map.data < 0) map.data = header.findIndex((_, i) => col(i).filter(v => parseDataBR(v)).length >= Math.min(3, rows.length));
+    if (map.valor < 0 && map.entrada < 0) map.valor = header.findIndex((_, i) => i !== map.data && col(i).filter(v => parseValor(v) !== null).length >= Math.min(3, rows.length));
+    if (map.desc < 0) map.desc = header.findIndex((_, i) => i !== map.data && i !== map.valor && col(i).some(v => /[a-z]{3}/i.test(v || "")));
+    return map;
+  }
+  function csvToLinhas(rows, map) {
+    const out = [];
+    rows.forEach(r => {
+      const data = parseDataBR(r[map.data]);
+      if (!data) return;
+      let cents = null;
+      if (map.valor >= 0) cents = parseValor(r[map.valor]);
+      else {
+        const e = map.entrada >= 0 ? parseValor(r[map.entrada]) : null, s = map.saida >= 0 ? parseValor(r[map.saida]) : null;
+        if (e) cents = Math.abs(e); else if (s) cents = -Math.abs(s);
+      }
+      const desc = map.desc >= 0 ? r[map.desc] || "" : "";
+      if (cents === null || cents === 0 || /^saldo/i.test(impNorm(desc))) return;
+      out.push({ data, cents, desc, fitid: "" });
+    });
+    return out;
+  }
+  function sugerir(desc, tipo, historico) {
+    const n = impNorm(desc);
+    const h = historico[tipo + "|" + impKey(desc)];
+    const catPorNome = (nome) => db.categorias.find(c => c.tipo === tipo && normName(c.nome) === normName(nome));
+    let cat = h ? db.categorias.find(c => c.id === h.catId && c.tipo === tipo) || (tipo === "receita" ? catPorNome(h.categoria || "") : null) : null;
+    if (!cat) {
+      const regra = (tipo === "despesa" ? IMP_REGRAS_DESP : IMP_REGRAS_REC).find(([re, nome]) => re.test(n) && catPorNome(nome));
+      if (regra) cat = catPorNome(regra[1]);
+    }
+    if (!cat && tipo === "receita") cat = catPorNome("Outras Receitas");
+    let pag = "";
+    if (tipo === "despesa") {
+      if (h && h.pagamento && h.pagamento !== "credito") pag = h.pagamento;
+      else if (/\bpix\b/.test(n)) pag = "pix";
+      else if (/deb(ito)? ?aut|debito automatico|\bdb aut/.test(n)) pag = "debito_auto";
+      else if (/saque/.test(n)) pag = "dinheiro";
+      else if (/compra|cartao|\bdeb\b|debito|\belo\b|visa|master|maestro/.test(n)) pag = "debito";
+    }
+    return { catId: cat ? cat.id : "", pagamento: pag };
+  }
+  let imp = null; // estado da importação aberta
+  function openImport(contaId) {
+    if (!db.contas.length) {
+      askConfirm("Cadastre uma conta antes", "O extrato é importado para uma conta. Cadastre a conta (por exemplo, \"Itaú corrente\") e depois importe o extrato.", () => {});
+      $("#confirm-ok").style.display = "none";
+      $("#dlg-confirm").addEventListener("close", () => { $("#confirm-ok").style.display = ""; }, { once: true });
+      return;
+    }
+    imp = null;
+    fillContaSelect($("#imp-conta"), contaId || (db.contas.length === 1 ? db.contas[0].id : ""));
+    $("#imp-conta").firstChild.textContent = "Selecione…";
+    $("#imp-file").value = "";
+    ["#imp-map", "#imp-tools"].forEach(s => { $(s).hidden = true; });
+    ["#imp-map", "#imp-info", "#imp-preview", "#imp-result"].forEach(s => $(s).replaceChildren());
+    clearErrors(["err-imp-conta", "err-imp-file", "err-imp-geral"]);
+    $("#imp-go").disabled = true;
+    $("#imp-go").hidden = false;
+    $("#dlg-import").showModal();
+  }
+  $("#btn-import-extrato").addEventListener("click", () => openImport());
+  $("#dlg-import").addEventListener("close", () => { imp = null; $("#imp-file").value = ""; ["#imp-preview", "#imp-map", "#imp-info"].forEach(s => $(s).replaceChildren()); });
+  $("#imp-file").addEventListener("change", (ev) => {
+    const f = ev.target.files && ev.target.files[0];
+    clearErrors(["err-imp-file", "err-imp-geral"]);
+    $("#imp-result").replaceChildren();
+    if (!f) return;
+    if (f.size > 5 * 1024 * 1024) { $("#err-imp-file").textContent = "Arquivo grande demais (máximo 5 MB)."; return; }
+    const reader = new FileReader();
+    reader.onerror = () => { $("#err-imp-file").textContent = "Não foi possível ler o arquivo."; };
+    reader.onload = () => {
+      const text = decodeArquivo(reader.result);
+      const isOFX = /<OFX>|OFXHEADER/i.test(text);
+      imp = { tipoArq: isOFX ? "OFX" : "CSV", saldo: null, linhas: [], csv: null, map: null };
+      if (isOFX) {
+        const r = parseOFX(text);
+        if (r.cartao) { $("#err-imp-file").textContent = "Este arquivo é uma fatura de cartão de crédito. Por enquanto o app importa só extratos de conta."; imp = null; return; }
+        imp.linhas = r.linhas; imp.saldo = r.saldo;
+        $("#imp-map").hidden = true;
+      } else {
+        const c = parseCSV(text);
+        if (!c.rows.length) { $("#err-imp-file").textContent = "Não encontrei linhas neste arquivo. Confira se é um CSV do extrato."; imp = null; return; }
+        imp.csv = c; imp.map = guessCSVMap(c.header, c.rows);
+        renderImpMap();
+        imp.linhas = csvToLinhas(c.rows, imp.map);
+      }
+      montarLinhas();
+    };
+    reader.readAsArrayBuffer(f);
+  });
+  function renderImpMap() {
+    const box = $("#imp-map");
+    box.replaceChildren();
+    box.hidden = false;
+    const campos = [["data", "Data"], ["desc", "Descrição"], ["valor", "Valor (com sinal)"], ["entrada", "Entrada (crédito)"], ["saida", "Saída (débito)"]];
+    const grid = el("div", "shell-grid cols-5 gap-3 pag-grid");
+    campos.forEach(([k, label]) => {
+      const sel = el("select", "input");
+      sel.id = "imp-map-" + k;
+      const o0 = el("option", "", "—"); o0.value = "-1"; sel.append(o0);
+      imp.csv.header.forEach((h, i) => { const o = el("option", "", h || "Coluna " + (i + 1)); o.value = String(i); sel.append(o); });
+      sel.value = String(imp.map[k]);
+      sel.addEventListener("change", () => {
+        imp.map[k] = Number(sel.value);
+        imp.linhas = csvToLinhas(imp.csv.rows, imp.map);
+        montarLinhas();
+      });
+      const lb = el("label", "text-xs font-medium", label); lb.htmlFor = sel.id;
+      grid.append(el("div", "field", lb, sel));
+    });
+    box.append(el("p", "text-xs muted m-0", "CSV: confira quais colunas são a data, a descrição e o valor. Use \"Valor\" quando há uma coluna só (saídas negativas), ou \"Entrada\" e \"Saída\" quando são duas."), grid);
+  }
+  function montarLinhas() {
+    const contaId = $("#imp-conta").value;
+    const historico = {};
+    db.lancamentos.slice().sort((a, b) => a.data.localeCompare(b.data)).forEach(l => {
+      const k = impKey(l.desc || "");
+      if (k) historico[l.tipo + "|" + k] = { catId: l.catId, categoria: l.categoria, pagamento: l.pagamento };
+    });
+    imp.rows = imp.linhas.map((x, i) => {
+      const tipo = x.cents > 0 ? "receita" : "despesa";
+      const cents = Math.abs(x.cents);
+      const desc = limparDescricao(x.desc);
+      const importId = x.fitid ? "ofx:" + String(x.fitid).replace(/\s/g, "").slice(0, 64) : "";
+      let status = "nova";
+      if (contaId && importId && db.lancamentos.some(l => l.contaId === contaId && l.importId === importId)) status = "importada";
+      else if (db.lancamentos.some(l => l.tipo === tipo && l.data === x.data && Number(l.cents) === cents && (!contaId || !l.contaId || l.contaId === contaId))) status = "duplicada";
+      const sug = sugerir(desc, tipo, historico);
+      return { i, data: x.data, desc, cents, tipo, importId, status, sel: status === "nova", catId: sug.catId, pagamento: sug.pagamento };
+    });
+    renderImpPreview();
+  }
+  $("#imp-conta").addEventListener("change", () => { if (imp && imp.linhas) montarLinhas(); });
+  function catOptions(sel, tipo, value) {
+    sel.replaceChildren();
+    const o0 = el("option", "", "Escolha a categoria…"); o0.value = ""; sel.append(o0);
+    if (tipo === "despesa") {
+      db.grupos.forEach(g => {
+        const cs = db.categorias.filter(c => c.tipo === "despesa" && c.grupoId === g.id);
+        if (!cs.length) return;
+        const og = el("optgroup"); og.label = g.nome;
+        cs.forEach(c => { const o = el("option", "", c.nome); o.value = c.id; og.append(o); });
+        sel.append(og);
+      });
+      db.categorias.filter(c => c.tipo === "despesa" && !db.grupos.some(g => g.id === c.grupoId))
+        .forEach(c => { const o = el("option", "", c.nome); o.value = c.id; sel.append(o); });
+    } else {
+      db.categorias.filter(c => c.tipo === "receita").forEach(c => { const o = el("option", "", c.nome); o.value = c.id; sel.append(o); });
+    }
+    sel.value = value || "";
+  }
+  function renderImpPreview() {
+    const box = $("#imp-preview");
+    box.replaceChildren();
+    const rows = imp.rows;
+    const info = $("#imp-info");
+    info.replaceChildren();
+    if (!rows.length) {
+      info.append(el("p", "field-error m-0", "Não encontrei transações neste arquivo." + (imp.tipoArq === "CSV" ? " Confira as colunas acima." : "")));
+      $("#imp-tools").hidden = true; $("#imp-go").disabled = true;
+      return;
+    }
+    const nDup = rows.filter(r => r.status !== "nova").length;
+    const datas = rows.map(r => r.data).sort();
+    info.append(el("p", "m-0", `${imp.tipoArq}: ${rows.length} transação(ões) de ${fmtDate(datas[0])} a ${fmtDate(datas[datas.length - 1])}.` +
+      (nDup ? ` ${nDup} parece(m) já estar no app e ficou(aram) desmarcada(s).` : "") + " Confira a categoria de cada linha antes de importar."));
+    $("#imp-tools").hidden = false;
+    catOptions($("#imp-fill-cat"), "despesa", "");
+    $("#imp-fill-cat").firstChild.textContent = "Escolher…";
+    const table = el("table", "imp-table");
+    table.append(el("thead", "", el("tr", "", ...["", "Data", "Descrição", "Valor", "Categoria", "Pagamento", "Situação"].map(t => el("th", "", t)))));
+    const tb = el("tbody");
+    rows.forEach(r => {
+      const ck = el("input"); ck.type = "checkbox"; ck.checked = r.sel; ck.setAttribute("aria-label", "Importar esta linha");
+      ck.addEventListener("change", () => { r.sel = ck.checked; atualizarBotaoImp(); });
+      const ds = el("input", "input"); ds.type = "text"; ds.maxLength = 80; ds.value = r.desc;
+      ds.addEventListener("change", () => { r.desc = limparDescricao(ds.value); ds.value = r.desc; });
+      const cs = el("select", "input"); catOptions(cs, r.tipo, r.catId);
+      cs.addEventListener("change", () => { r.catId = cs.value; atualizarBotaoImp(); });
+      let pg = el("span", "muted text-xs", "—");
+      if (r.tipo === "despesa") {
+        pg = el("select", "input");
+        [["", "Não informado"], ["pix", "Pix"], ["debito", "Débito"], ["debito_auto", "Débito automático"], ["dinheiro", "Dinheiro"]]
+          .forEach(([v, t]) => { const o = el("option", "", t); o.value = v; pg.append(o); });
+        pg.value = r.pagamento;
+        pg.addEventListener("change", () => { r.pagamento = pg.value; });
+      }
+      const tag = r.status === "importada" ? el("span", "imp-tag dup", "Já importada")
+        : r.status === "duplicada" ? el("span", "imp-tag dup", "Possível duplicada") : el("span", "imp-tag nova", "Nova");
+      const tr = el("tr", r.status !== "nova" ? "dup" : "",
+        el("td", "", ck), el("td", "", fmtDate(r.data)), el("td", "", ds),
+        el("td", "num " + (r.tipo === "receita" ? "income" : "expense"), (r.tipo === "receita" ? "+ " : "− ") + fmtBRL(r.cents)),
+        el("td", "", cs), el("td", "", pg), el("td", "", tag));
+      r.tr = tr; r.cs = cs; r.ck = ck;
+      tb.append(tr);
+    });
+    table.append(tb);
+    box.append(table);
+    atualizarBotaoImp();
+  }
+  function atualizarBotaoImp() {
+    if (!imp || !imp.rows) return;
+    const sel = imp.rows.filter(r => r.sel);
+    const btn = $("#imp-go");
+    btn.disabled = !sel.length;
+    btn.textContent = sel.length ? `Importar ${sel.length} selecionado(s)` : "Importar selecionados";
+  }
+  $("#imp-all").addEventListener("click", () => { if (!imp) return; imp.rows.forEach(r => { r.sel = true; r.ck.checked = true; }); atualizarBotaoImp(); });
+  $("#imp-none").addEventListener("click", () => { if (!imp) return; imp.rows.forEach(r => { r.sel = false; r.ck.checked = false; }); atualizarBotaoImp(); });
+  $("#imp-fill-cat").addEventListener("change", () => {
+    const v = $("#imp-fill-cat").value;
+    if (!imp || !v) return;
+    imp.rows.filter(r => r.tipo === "despesa" && !r.catId).forEach(r => { r.catId = v; r.cs.value = v; });
+    $("#imp-fill-cat").value = "";
+  });
+  $("#imp-go").addEventListener("click", () => {
+    clearErrors(["err-imp-conta", "err-imp-geral"]);
+    if (!imp || !imp.rows) return;
+    const contaId = $("#imp-conta").value;
+    const conta = contaOf(contaId);
+    if (!conta) { $("#err-imp-conta").textContent = "Escolha a conta do extrato."; return; }
+    const sel = imp.rows.filter(r => r.sel);
+    const semCat = sel.filter(r => !r.catId);
+    if (semCat.length) {
+      $("#err-imp-geral").textContent = `${semCat.length} linha(s) marcada(s) estão sem categoria. Escolha a categoria ou desmarque essas linhas.`;
+      semCat[0].cs.focus();
+      return;
+    }
+    const novos = sel.map((r, k) => {
+      const cat = db.categorias.find(c => c.id === r.catId);
+      const base = { id: (r.tipo === "receita" ? "r" : "l") + Date.now() + "_" + k + Math.floor(Math.random() * 1000),
+        tipo: r.tipo, cents: r.cents, data: r.data, desc: r.desc, contaId };
+      if (r.importId) base.importId = r.importId;
+      if (r.tipo === "receita") Object.assign(base, { categoria: cat.nome, catId: cat.id, budget: null });
+      else { Object.assign(base, { catId: cat.id, budget: cat.budgetDefault || null }); if (r.pagamento) base.pagamento = r.pagamento; }
+      return base;
+    });
+    const antes = db.lancamentos.slice();
+    db.lancamentos = antes.concat(novos);
+    if (!save()) { db.lancamentos = antes; $("#err-imp-geral").textContent = "Não foi possível salvar. Nada foi importado. Tente novamente."; return; }
+    renderAll();
+    toast(`${novos.length} lançamento(s) importado(s).`);
+    // Resultado e conferência de saldo
+    const res = $("#imp-result");
+    res.replaceChildren();
+    const antigos = novos.filter(l => l.data < conta.dataSaldo).length;
+    res.append(el("p", "m-0 font-semibold", `${novos.length} lançamento(s) importado(s) para ${conta.nome}.`));
+    if (antigos) res.append(el("p", "text-sm m-0", `${antigos} deles são de antes da data do saldo inicial da conta (${fmtDate(conta.dataSaldo)}) e não entram no saldo.`));
+    if (imp.saldo && imp.saldo.data >= conta.dataSaldo) {
+      const app = contaSaldo(conta, imp.saldo.data);
+      const diff = imp.saldo.cents - app;
+      if (diff === 0) res.append(el("p", "text-sm m-0 income", `Saldo conferido: o banco e o app mostram ${fmtSigned(app)} em ${fmtDate(imp.saldo.data)}.`));
+      else {
+        const aj = el("button", "btn", "Ajustar saldo inicial"); aj.type = "button"; aj.dataset.variant = "outline"; aj.dataset.size = "sm";
+        aj.addEventListener("click", () => {
+          const antesC = db.contas.slice();
+          db.contas = antesC.map(c => (c.id === conta.id ? Object.assign({}, c, { saldoInicial: (Number(c.saldoInicial) || 0) + diff }) : c));
+          if (!save()) { db.contas = antesC; toast("Não foi possível ajustar o saldo.", "error"); return; }
+          renderAll(); aj.remove();
+          res.append(el("p", "text-sm m-0 income", "Saldo inicial ajustado. Agora o app bate com o banco."));
+        });
+        res.append(el("p", "text-sm m-0", `O banco informa saldo de ${fmtSigned(imp.saldo.cents)} em ${fmtDate(imp.saldo.data)}, e o app calcula ${fmtSigned(app)} (diferença de ${fmtSigned(diff)}). Isso costuma acontecer quando o saldo inicial ou algum lançamento da conta não confere.`), aj);
+      }
+    }
+    imp.rows = [];
+    $("#imp-preview").replaceChildren();
+    $("#imp-tools").hidden = true;
+    $("#imp-map").hidden = true;
+    $("#imp-info").replaceChildren();
+    $("#imp-file").value = "";
+    $("#imp-go").disabled = true;
+    $("#imp-go").textContent = "Importar selecionados";
+  });
 
   function renderAll() {
     db = db || { grupos: [], categorias: [], lancamentos: [] };
