@@ -4662,8 +4662,16 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (!imp || !imp.rows) return;
     const sel = imp.rows.filter(r => r.sel);
     const btn = $("#imp-go");
-    btn.disabled = !sel.length;
-    btn.textContent = sel.length ? `Importar ${sel.length} selecionado(s)` : "Importar selecionados";
+    const fora = impPulaveis().length;
+    btn.disabled = !sel.length && !fora;
+    btn.textContent = sel.length ? `Importar ${sel.length} selecionado(s)` : fora ? `Guardar ${fora} linha(s) em "Não importados"` : "Importar selecionados";
+  }
+  // Linhas desmarcadas que ainda não estão no app nem guardadas em "Não importados".
+  function impPulaveis() {
+    if (!imp || !imp.rows) return [];
+    const { contaId, cartaoId } = impDestino();
+    const ja = new Set(db.pulados.filter(x => x.importId && (contaId ? x.contaId === contaId : x.cartaoId === cartaoId)).map(x => x.importId));
+    return imp.rows.filter(r => !r.sel && r.status !== "importada" && !(r.importId && ja.has(r.importId)));
   }
   $("#imp-all").addEventListener("click", () => { if (!imp) return; imp.rows.forEach(r => { r.sel = true; r.ck.checked = true; }); atualizarBotaoImp(); });
   $("#imp-none").addEventListener("click", () => { if (!imp) return; imp.rows.forEach(r => { r.sel = false; r.ck.checked = false; }); atualizarBotaoImp(); });
@@ -4716,8 +4724,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       entradas: novos.filter(l => l.tipo === "receita").reduce((s, l) => s + l.cents, 0),
       saidas: novos.filter(l => l.tipo === "despesa").reduce((s, l) => s + l.cents, 0) + fats.reduce((s, f) => s + f.cents, 0) };
     // Linhas desmarcadas (menos as que já estão no app): ficam guardadas para adicionar depois.
-    const jaPulado = new Set(db.pulados.filter(x => x.importId && (contaId ? x.contaId === contaId : x.cartaoId === cartaoId)).map(x => x.importId));
-    const pul = imp.rows.filter(r => !r.sel && r.status !== "importada" && !(r.importId && jaPulado.has(r.importId))).map((r, k) => {
+    const pul = impPulaveis().map((r, k) => {
       const x = { id: "p" + Date.now() + "_" + k + Math.floor(Math.random() * 1000), importLote: lote, tipo: r.tipo, data: r.data,
         desc: r.desc, cents: r.cents, motivo: r.status, catId: String(r.catId || "").startsWith("fatura:") ? "" : (r.catId || "") };
       if (contaId) x.contaId = contaId; else x.cartaoId = cartaoId;
@@ -4725,10 +4732,11 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       return x;
     });
     hist.pulados = pul.length;
+    if (!todos.length && pul.length) { const dp = pul.map(x => x.data).sort(); hist.de = dp[0]; hist.ate = dp[dp.length - 1]; }
     const antes = db.lancamentos.slice(), antesF = db.faturas.slice(), antesH = db.importacoes.slice(), antesP = db.pulados.slice();
     db.lancamentos = antes.concat(novos);
     db.faturas = antesF.concat(fats);
-    if (todos.length) { db.importacoes = antesH.concat(hist); db.pulados = antesP.concat(pul); }
+    if (todos.length || pul.length) { db.importacoes = antesH.concat(hist); db.pulados = antesP.concat(pul); }
     if (!save()) { db.lancamentos = antes; db.faturas = antesF; db.importacoes = antesH; db.pulados = antesP; $("#err-imp-geral").textContent = "Não foi possível salvar. Nada foi importado. Tente novamente."; return; }
     renderAll();
     toast(`${novos.length + fats.length} item(ns) importado(s).`);
@@ -4736,6 +4744,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const res = $("#imp-result");
     res.replaceChildren();
     res.append(el("p", "m-0 font-semibold", `${novos.length} lançamento(s) importado(s) para ${conta ? conta.nome : "a fatura " + cart.nome}.`));
+    if (pul.length) res.append(el("p", "text-sm m-0", `${pul.length} linha(s) que ficaram de fora foram guardadas em "Não importados", no quadro Editar extrato ou fatura da aba Contas.`));
     if (fats.length) res.append(el("p", "text-sm m-0", `${fats.length} pagamento(s) de fatura registrado(s): descontam do saldo da conta, sem contar como despesa. Para detalhar as compras, importe a fatura escolhendo o cartão em "Para onde".`));
     if (!conta) { imp.rows = []; $("#imp-preview").replaceChildren(); $("#imp-tools").hidden = true; $("#imp-map").hidden = true; $("#imp-info").replaceChildren(); $("#imp-file").value = ""; $("#imp-go").disabled = true; $("#imp-go").textContent = "Importar selecionados"; return; }
     const antigos = novos.concat(fats).filter(l => l.data < conta.dataSaldo).length;
