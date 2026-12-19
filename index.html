@@ -1645,7 +1645,18 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       </div>
     </div>
     <div class="panel p-4 mb-4" id="contas-total"></div>
+    <p class="panel p-3 mb-4 text-sm m-0" id="contas-terceiros" role="note" hidden></p>
     <div id="contas-list" class="shell-grid cols-3 gap-4"></div>
+    <div class="panel p-4 mt-4 stack gap-3" id="pessoas-panel">
+      <div class="row between items-center metas-head">
+        <div>
+          <div class="font-semibold">Acerto com pessoas</div>
+          <p class="text-xs muted m-0 mt-1">Dinheiro que você recebeu de alguém para pagar algo por essa pessoa, ou que pagou por alguém e vai receber. Não entra nas suas receitas e despesas. Nos lançamentos, escolha "Recebido de" ou "Por conta de" no lugar da categoria.</p>
+        </div>
+        <button class="btn" data-variant="outline" data-size="sm" id="btn-new-pessoa">Cadastrar pessoa</button>
+      </div>
+      <div id="pessoas-list" class="stack gap-3"></div>
+    </div>
     <div id="fatura-edit" class="panel p-4 mt-4 stack gap-3" hidden>
       <div class="row between items-center metas-head">
         <div>
@@ -2305,6 +2316,49 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   </div>
 </dialog>
 
+<!-- Dialog: pessoa -->
+<dialog class="dialog" id="dlg-pessoa">
+  <div>
+    <header>
+      <h2 id="dlg-pessoa-title">Cadastrar pessoa</h2>
+      <p class="muted text-sm">Use um apelido, como "Mãe" ou "Pai".</p>
+    </header>
+    <form id="form-pessoa" novalidate>
+      <section class="stack gap-3 mt-3">
+        <div class="field">
+          <label for="pessoa-nome" class="text-sm font-medium">Nome</label>
+          <input class="input" id="pessoa-nome" type="text" maxlength="30" placeholder="Ex.: Mãe" autocomplete="off" required>
+          <span class="field-error" id="err-pessoa-nome"></span>
+        </div>
+        <div class="field">
+          <label for="pessoa-situacao" class="text-sm font-medium">Já tem algo pendente com essa pessoa?</label>
+          <select class="input" id="pessoa-situacao">
+            <option value="zero">Não, começa do zero</option>
+            <option value="devo">Sim, eu devo a ela</option>
+            <option value="receber">Sim, ela me deve</option>
+          </select>
+          <span class="text-xs muted">Só para o que aconteceu antes de você começar a lançar aqui.</span>
+        </div>
+        <div class="shell-grid cols-2 gap-3 pag-grid" id="pessoa-valor-wrap">
+          <div class="field">
+            <label for="pessoa-valor" class="text-sm font-medium">Valor (R$)</label>
+            <input class="input" id="pessoa-valor" type="text" inputmode="decimal" placeholder="0,00">
+            <span class="field-error" id="err-pessoa-valor"></span>
+          </div>
+          <div class="field">
+            <label for="pessoa-data" class="text-sm font-medium">Em</label>
+            <input class="input" id="pessoa-data" type="date">
+          </div>
+        </div>
+      </section>
+      <footer class="row justify-end gap-2 mt-4">
+        <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
+        <button type="submit" class="btn">Salvar</button>
+      </footer>
+    </form>
+  </div>
+</dialog>
+
 <!-- Dialog: cartão -->
 <dialog class="dialog" id="dlg-cartao">
   <div>
@@ -2509,7 +2563,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const g2 = el("optgroup"); g2.label = "Movimentação de capital";
     cap.forEach(c => { const o = el("option", "", c.nome + " (movimentação de capital)"); o.value = c.nome; g2.append(o); });
     sel.append(g1, g2);
-    sel.value = selectedVal || "";
+    addPessoaOpts(sel, "receita", true);
+    sel.value = selectedVal && [...sel.options].some(o => o.value === selectedVal) ? selectedVal : "";
   }
 
   let db;
@@ -2536,12 +2591,13 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         db.transfs = Array.isArray(db.transfs) ? db.transfs : [];
         db.bens = Array.isArray(db.bens) ? db.bens : [];
         db.dividas = Array.isArray(db.dividas) ? db.dividas : [];
+        db.pessoas = Array.isArray(db.pessoas) ? db.pessoas : [];
         db.config = db.config && typeof db.config === "object" ? db.config : {};
         loadReceitaCats();
         migrar();
   }
   function novoDb() {
-    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], pulados: [], transfs: [], bens: [], dividas: [], config: {}, migracoes: { avulsas: true, classeRec: true } };
+    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], pulados: [], transfs: [], bens: [], dividas: [], pessoas: [], config: {}, migracoes: { avulsas: true, classeRec: true } };
     loadBudgetStructure();
     loadReceitaCats();
     aplicarClasseRecPadrao();
@@ -2868,11 +2924,11 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   }
   function summaryIncomes(ym) {
     return db.lancamentos.filter(l => l.tipo === "receita" && incomeMonth(l) === ym &&
-      Number.isFinite(Number(l.cents)) && Number(l.cents) > 0 && !isMovCapital(l));
+      Number.isFinite(Number(l.cents)) && Number(l.cents) > 0 && !isMovCapital(l) && !l.pessoaId);
   }
   function summaryExpenses(ym) {
     legacyExcluded = 0;
-    const valid = db.lancamentos.filter(l => l.tipo === "despesa");
+    const valid = db.lancamentos.filter(l => l.tipo === "despesa" && !l.pessoaId);
     if (summaryMode === "caixa") {
       return valid.filter(l => {
         const cents = Number(l.cents);
@@ -3290,7 +3346,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       const sign = l.tipo === "receita" ? "+" : "−";
       const valCell = el("td", "num text-right font-semibold " + (l.tipo === "receita" ? "income income-row" : "expense"),
         `${sign} ${fmtBRL(l.cents)}`);
-      const rowTipo = l.tipo === "receita" ? (isMovCapital(l) ? "Movimentação de capital" : "Receita") : "Despesa";
+      const pes = l.pessoaId ? pessoaOf(l.pessoaId) : null;
+      const rowTipo = l.pessoaId ? "Acerto com pessoa" : l.tipo === "receita" ? (isMovCapital(l) ? "Movimentação de capital" : "Receita") : "Despesa";
       if (l.incompleto) valCell.append(el("div", "text-xs muted", "Não consolidada por competência"));
       const cells = [
         el("td", "", fmtDate(l.data)),
@@ -3301,7 +3358,9 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           l.tipo === "receita" && l.competencia && l.competencia !== normDateMonth(l.data)
             ? el("div", "text-xs muted", "Referência: " + monthLabel(l.competencia)) : "",
           el("span", "badge" + (l.tipo === "receita" ? " rec-badge" : ""), rowTipo)),
-        el("td", "", l.tipo === "receita"
+        el("td", "", l.pessoaId
+          ? el("div", "", el("div", "text-xs muted", "Acerto com pessoas"), el("div", "", (l.tipo === "despesa" ? "Por conta de " : "Recebido de ") + (pes ? pes.nome : "pessoa removida")))
+          : l.tipo === "receita"
           ? el("div", "", el("div", "text-xs muted", "Receitas"), el("div", "", l.categoria || "Sem categoria"))
           : (cat
             ? el("div", "", el("div", "text-xs muted", grupoOf(cat) ? grupoOf(cat).nome : "Sem grupo"), el("div", "", cat.nome))
@@ -3759,6 +3818,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   function updateAutoFields() {
     const cat = db.categorias.find(c => c.id === $("#lanc-cat").value);
     const g = grupoOf(cat);
+    if (pesDe($("#lanc-cat").value)) { $("#lanc-auto-grupo").textContent = "Acerto com pessoas"; $("#lanc-auto-budget").textContent = "Não é sua despesa"; return; }
     $("#lanc-auto-grupo").textContent = g ? g.nome : "—";
     $("#lanc-auto-budget").textContent = cat && cat.budgetDefault ? BUDGET_LABELS[cat.budgetDefault] : "—";
   }
@@ -3786,7 +3846,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       o.value = c.id;
       sel.append(o);
     });
-    sel.value = selectedId && cats.some(c => c.id === selectedId) ? selectedId : "";
+    addPessoaOpts(sel, "despesa", true);
+    sel.value = selectedId && [...sel.options].some(o => o.value === selectedId) ? selectedId : "";
   }
   function fillLancGroups(selectedId) {
     const sel = $("#lanc-grupo");
@@ -3899,7 +3960,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     $("#lanc-data").value = l ? l.data : todayISO();
     $("#lanc-desc").value = l ? (l.desc || "") : "";
     setPagFields(l);
-    buildCatOptionsSimple(l ? l.catId : "");
+    buildCatOptionsSimple(l ? (l.pessoaId ? "pes:" + l.pessoaId : l.catId) : "");
     updateAutoFields();
     clearErrors(["err-lanc-valor", "err-lanc-data", "err-lanc-cat"]);
     if (typeof $("#dlg-lanc").showModal === "function") $("#dlg-lanc").showModal();
@@ -3925,7 +3986,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     $("#lanc-data").value = normDateMonth(p.dataCompra) ? p.dataCompra : first.data;
     $("#lanc-desc").value = first.desc || "";
     setPagFields(first);
-    buildCatOptionsSimple(first.catId || "");
+    buildCatOptionsSimple(first.pessoaId ? "pes:" + first.pessoaId : (first.catId || ""));
     updateAutoFields();
     const note = $("#lanc-group-note");
     note.textContent = `As mudanças valem para todas as ${members.length} parcela(s) desta compra. As parcelas são refeitas a partir da data da compra.`;
@@ -3935,6 +3996,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     setTimeout(() => $("#lanc-parc-total").focus(), 30);
   }
   $("#lanc-cat").addEventListener("change", updateAutoFields);
+  pessoaNovaNoSelect($("#lanc-cat"), (v) => { buildCatOptionsSimple(v); updateAutoFields(); });
 
   let editingRecId = null;
   function openRec(id) {
@@ -3946,25 +4008,28 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     $("#rec-ref").value = l && l.competencia ? l.competencia : "";
     // Receitas antigas tinham descrição e observação separadas: junta as duas.
     $("#rec-desc").value = l ? [l.desc, l.obs].filter(Boolean).join(" — ") : "";
-    fillRecCatSelect(l ? (recCatOf(l) || {}).nome || l.categoria : "");
+    fillRecCatSelect(l ? (l.pessoaId ? "pes:" + l.pessoaId : (recCatOf(l) || {}).nome || l.categoria) : "");
     fillContaSelect($("#rec-conta"), l ? l.contaId : (db.contas.length === 1 ? db.contas[0].id : ""));
     clearErrors(["err-rec-valor", "err-rec-data", "err-rec-cat", "err-rec-geral"]);
     $("#dlg-rec").showModal();
     setTimeout(() => $("#rec-valor").focus(), 30);
   }
+  pessoaNovaNoSelect($("#rec-cat"), (v) => fillRecCatSelect(v));
   $("#form-rec").addEventListener("submit", (e) => {
     e.preventDefault();
     clearErrors(["err-rec-valor", "err-rec-data", "err-rec-cat", "err-rec-geral"]);
     const data = $("#rec-data").value;
     const desc = $("#rec-desc").value.trim();
     const ref = normDateMonth($("#rec-ref").value);
-    const categoria = $("#rec-cat").value;
+    const recSel = $("#rec-cat").value;
+    const pessoaRec = pesDe(recSel) && pessoaOf(pesDe(recSel)) ? pesDe(recSel) : "";
+    const categoria = pessoaRec ? "" : recSel;
     const cents = parseCents($("#rec-valor").value);
     const catRec = db.categorias.find(c => c.tipo === "receita" && c.nome === categoria);
     let ok = true;
     if (cents === null) { $("#err-rec-valor").textContent = "Informe um valor positivo, por exemplo 1500,00."; ok = false; }
     if (!data) { $("#err-rec-data").textContent = "Informe a data da receita."; ok = false; }
-    if (!categoria) { $("#err-rec-cat").textContent = "Selecione a categoria da receita."; ok = false; }
+    if (!categoria && !pessoaRec) { $("#err-rec-cat").textContent = "Selecione a categoria da receita."; ok = false; }
     if (!ok) return;
     const prev = db.lancamentos.slice();
     const nova = {
@@ -3972,6 +4037,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       tipo: "receita", cents, data, categoria, desc, catId: catRec ? catRec.id : null, budget: null
     };
     if (ref && ref !== normDateMonth(data)) nova.competencia = ref;
+    if (pessoaRec) nova.pessoaId = pessoaRec;
     if (editingRecId) { const old = db.lancamentos.find(x => x.id === editingRecId); if (old && old.importId) nova.importId = old.importId; }
     applyConta(nova, $("#rec-conta").value);
     if (editingRecId) db.lancamentos = prev.map(x => (x.id === editingRecId ? nova : x));
@@ -3995,9 +4061,12 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     clearErrors(["err-lanc-valor", "err-lanc-data", "err-lanc-cat", "err-lanc-parc-total", "err-lanc-parc-n"]);
     const parcelado = $("#lanc-parcelado").checked && (!editingLancId || !!editingGroupId);
     const data = $("#lanc-data").value;
-    const catId = $("#lanc-cat").value;
+    const catSel = $("#lanc-cat").value;
+    const pessoaSel = pesDe(catSel) && pessoaOf(pesDe(catSel)) ? pesDe(catSel) : "";
+    const catId = pessoaSel ? "" : catSel;
     const cat = db.categorias.find(c => c.id === catId);
     const budget = cat ? cat.budgetDefault : null;
+    const comPessoa = (o) => { if (pessoaSel) o.pessoaId = pessoaSel; else delete o.pessoaId; return o; };
     const desc = $("#lanc-desc").value.trim();
 
     let ok = true;
@@ -4005,7 +4074,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const pag = readPagFields();
     if (!pag) ok = false;
     if (!data) { $("#err-lanc-data").textContent = "Informe a data da despesa."; ok = false; }
-    if (!catId) { $("#err-lanc-cat").textContent = "Selecione uma categoria."; ok = false; }
+    if (!catId && !pessoaSel) { $("#err-lanc-cat").textContent = "Selecione uma categoria."; ok = false; }
 
     if (parcelado) {
       const total = parseCents($("#lanc-parc-total").value);
@@ -4018,11 +4087,11 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       const antigas = grupoEditado ? groupMembers(grupoEditado) : [];
       const groupId = grupoEditado || "p" + Date.now() + Math.floor(Math.random() * 1000);
       const contaSel = $("#lanc-conta").value;
-      const novas = parts.map((cents, i) => applyConta(applyPag({
+      const novas = parts.map((cents, i) => comPessoa(applyConta(applyPag({
         id: antigas[i] ? antigas[i].id : "l" + Date.now() + "_" + i + Math.floor(Math.random() * 1000),
         tipo: "despesa", cents, data: addMonthsKeepDay(data, i), catId, desc, budget,
         parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: total, dataCompra: data }
-      }, pag), contaSel));
+      }, pag), contaSel)));
       const prevLancs = db.lancamentos.slice();
       db.lancamentos = (grupoEditado
         ? prevLancs.filter(x => !(x.parcela && x.parcela.grupo === grupoEditado))
@@ -4052,10 +4121,10 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (editingLancId) {
       const l = db.lancamentos.find(x => x.id === editingLancId);
       if (!l) { toast("Este lançamento não existe mais.", "error"); return; }
-      const nova = applyConta(applyPag(Object.assign({}, l, { tipo: "despesa", cents, data, catId, desc, budget }), pag), $("#lanc-conta").value);
+      const nova = comPessoa(applyConta(applyPag(Object.assign({}, l, { tipo: "despesa", cents, data, catId, desc, budget }), pag), $("#lanc-conta").value));
       db.lancamentos = prevLancs.map(x => (x.id === editingLancId ? nova : x));
     } else {
-      db.lancamentos.push(applyConta(applyPag({ id: "l" + Date.now() + Math.floor(Math.random() * 1000), tipo: "despesa", cents, data, catId, desc, budget }, pag), $("#lanc-conta").value));
+      db.lancamentos.push(comPessoa(applyConta(applyPag({ id: "l" + Date.now() + Math.floor(Math.random() * 1000), tipo: "despesa", cents, data, catId, desc, budget }, pag), $("#lanc-conta").value)));
     }
     if (!save()) {
       db.lancamentos = prevLancs;
@@ -4461,7 +4530,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     return c.id;
   }
   // Opções especiais na categoria: "fatura:cartão", "apl:conta", "res:conta", "trf:conta".
-  const ehEspecial = (catId) => /^(fatura|apl|res|trf|bem):/.test(String(catId || ""));
+  const ehEspecial = (catId) => /^(fatura|apl|res|trf|bem|pes):/.test(String(catId || ""));
   function transfDe(catId, tipo, contaId, nomeNova, data) {
     const [pre, alvo0] = [String(catId).split(":")[0], String(catId).split(":").slice(1).join(":")];
     if (pre === "bem") return tipo === "despesa" ? { origem: contaId, destino: "bem:" + alvo0 } : { origem: "bem:" + alvo0, destino: contaId };
@@ -4615,6 +4684,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   }
   // Receitas guardam o nome da categoria; aqui usamos o id.
   function recOuCat(l) {
+    if (l.pessoaId) return "pes:" + l.pessoaId;
     if (l.tipo !== "receita") return l.catId;
     const c = recCatOf(l);
     return c ? c.id : "";
@@ -4681,8 +4751,9 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         const ed = el("button", "btn", "Editar compra"); ed.type = "button"; ed.dataset.variant = "outline"; ed.dataset.size = "sm";
         ed.addEventListener("click", () => openLanc(r.id));
         const cat = db.categorias.find(c => c.id === r.catId);
+        const pesP = pesDe(r.catId) ? pessoaOf(pesDe(r.catId)) : null;
         tr = el("tr", "", el("td", "", fmtDate(r.data)), el("td", "", `${r.desc || "Sem descrição"} (parcela ${r.parcela.n}/${r.parcela.total})`),
-          el("td", "num", sinal, "R$ " + r.valor), el("td", "", cat ? cat.nome : "—"), el("td", "", ed));
+          el("td", "num", sinal, "R$ " + r.valor), el("td", "", cat ? cat.nome : pesP ? "↔ Por conta de · " + pesP.nome : "—"), el("td", "", ed));
       } else {
         const dt = el("input", "input"); dt.type = "date"; dt.value = r.data; dt.setAttribute("aria-label", "Data");
         dt.addEventListener("change", () => { r.data = dt.value; marcaSujo(); });
@@ -4813,16 +4884,26 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const editados = antes.filter(l => !remover.has(l.id)).map(l => {
       const r = porId.get(l.id);
       if (!r || r.kind !== "lanc") return l;
+      const pes = pesDe(r.catId);
+      if (pes) {
+        const n = Object.assign({}, l, { data: r.data, desc: limparDescricao(r.desc), cents: parseCents(r.valor), pessoaId: pes, catId: "", budget: null });
+        if (l.tipo === "receita") n.categoria = "";
+        return n;
+      }
       const cat = db.categorias.find(c => c.id === r.catId);
       const base = { data: r.data, desc: limparDescricao(r.desc), cents: parseCents(r.valor), catId: cat.id };
       if (l.tipo === "receita") base.categoria = cat.nome;
       else base.budget = l.catId === cat.id ? l.budget : (cat.budgetDefault || null);
-      return Object.assign({}, l, base);
+      const n = Object.assign({}, l, base);
+      delete n.pessoaId;
+      return n;
     });
     const novos = ativos.filter(r => !r.id && !convertidos.includes(r)).map((r, k) => {
-      const cat = db.categorias.find(c => c.id === r.catId);
+      const pes = pesDe(r.catId);
+      const cat = pes ? { id: "", nome: "", budgetDefault: null } : db.categorias.find(c => c.id === r.catId);
       const l = { id: (r.tipo === "receita" ? "r" : "l") + Date.now() + "_f" + k + Math.floor(Math.random() * 1000), tipo: r.tipo,
         cents: parseCents(r.valor), data: r.data, catId: cat.id, desc: limparDescricao(r.desc) };
+      if (pes) l.pessoaId = pes;
       if (r.tipo === "receita") Object.assign(l, { categoria: cat.nome, budget: null });
       else l.budget = cat.budgetDefault || null;
       if (dest.cartaoId) Object.assign(l, { pagamento: "credito", cartaoId: dest.cartaoId });
@@ -5358,6 +5439,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         .forEach(b => add("bem:" + b.id, (tipo === "despesa" ? "◆ Compra de bem · " : "◆ Venda de bem · ") + b.nome));
       sel.append(og);
     }
+    addPessoaOpts(sel, tipo, false);
     if (comFatura) {
       const og = el("optgroup"); og.label = "Não é despesa";
       db.cartoes.forEach(c => { const o = el("option", "", "Pagamento de fatura · " + c.nome); o.value = "fatura:" + c.id; og.append(o); });
@@ -5481,11 +5563,13 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       return t;
     }) : [];
     const novos = sel.filter(r => !ehFat(r) && !ehTr(r)).map((r, k) => {
-      const cat = db.categorias.find(c => c.id === r.catId);
+      const pes = pesDe(r.catId);
+      const cat = pes ? { id: "", nome: "", budgetDefault: null } : db.categorias.find(c => c.id === r.catId);
       const base = { id: (r.tipo === "receita" ? "r" : "l") + Date.now() + "_" + k + Math.floor(Math.random() * 1000),
         tipo: r.tipo, cents: r.cents, data: r.data, desc: r.desc };
       if (contaId) base.contaId = contaId;
       if (r.importId) base.importId = r.importId;
+      if (pes) base.pessoaId = pes;
       if (r.tipo === "receita") Object.assign(base, { categoria: cat.nome, catId: cat.id, budget: null });
       else {
         Object.assign(base, { catId: cat.id, budget: cat.budgetDefault || null });
@@ -5637,8 +5721,9 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const bens = (db.bens || []).reduce((s, b) => s + bemValor(b, d), 0);
     const dividas = (db.dividas || []).reduce((s, dv) => s + dividaValor(dv, d), 0);
     const cartao = cartaoAberto(d);
-    const tem = dinheiro + investido + bens, deve = dividas + cartao;
-    return { dinheiro, investido, bens, dividas, cartao, tem, deve, liquido: tem - deve, temDados: ativas.length > 0 || bens > 0 || deve > 0 };
+    const pt = pessoasTotais(d, "compra");
+    const tem = dinheiro + investido + bens + pt.receber, deve = dividas + cartao + pt.devo;
+    return { dinheiro, investido, bens, dividas, cartao, receber: pt.receber, devoPessoas: pt.devo, tem, deve, liquido: tem - deve, temDados: ativas.length > 0 || bens > 0 || deve > 0 || pt.receber > 0 };
   }
   // Despesas ligadas ao bem.
   const bemLancs = (id) => db.lancamentos.filter(l => l.tipo === "despesa" && l.bemId === id);
@@ -5684,9 +5769,11 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       antes.temDados ? el("p", "text-sm m-0 mt-1 " + (varMes < 0 ? "expense" : "income"), `${varMes < 0 ? "▼" : "▲"} ${fmtBRL(Math.abs(varMes))} desde o fim de ${monthLabel(shiftMonth(currentMonth, -1))}`) : "",
       el("div", "pat-linhas mt-3",
         ...linha("Dinheiro em contas", p.dinheiro), ...linha("Investimentos (aplicado)", p.investido, "invest"), ...linha("Bens", p.bens),
+        ...(p.receber ? linha("A receber de pessoas", p.receber) : []),
         el("span", "font-semibold", "O que você tem"), el("span", "num font-semibold", fmtSigned(p.tem)),
         el("span", "sep"),
         ...linha("Dívidas", -p.dividas, p.dividas ? "expense" : ""), ...linha("Cartão (fatura do mês e parcelas futuras)", -p.cartao, p.cartao ? "expense" : ""),
+        ...(p.devoPessoas ? linha("Devo a pessoas (acertos)", -p.devoPessoas, "expense") : []),
         el("span", "font-semibold", "O que você deve"), el("span", "num font-semibold " + (p.deve ? "expense" : ""), fmtSigned(-p.deve))));
     desenharGraficoPat();
     // Bens
@@ -6092,6 +6179,139 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     }, { errorMsg: "Não foi possível excluir a dívida. Tente novamente." });
   }
 
+  // ---------- Acerto com pessoas ----------
+  // db.pessoas [{id, nome, saldoInicial (centavos; + = a pessoa te deve, − = você deve), dataSaldo}]
+  // Lançamento com l.pessoaId não é receita nem despesa sua:
+  //   receita com pessoaId = "Recebido de" (você passa a dever); despesa com pessoaId = "Por conta de" (abate ou vira a receber).
+  const pessoaOf = (id) => (db.pessoas || []).find(p => p.id === id) || null;
+  const pessoaLancs = (id) => db.lancamentos.filter(l => l.pessoaId === id);
+  const efeitoPessoa = (l) => (l.tipo === "despesa" ? 1 : -1) * (Number(l.cents) || 0);
+  const dataCompraL = (l) => (l.parcela && l.parcela.dataCompra) || l.data;
+  // modo "data": pelo dia em que o dinheiro sai/entra (parcelas futuras ainda não contam);
+  // modo "compra": pela data da compra (parcelas já lançadas contam inteiras) — usado no Patrimônio, junto com o cartão.
+  function pessoaSaldo(p, d, modo) {
+    const ini = !d || !p.dataSaldo || p.dataSaldo <= d ? Number(p.saldoInicial) || 0 : 0;
+    return pessoaLancs(p.id).filter(l => !d || (modo === "compra" ? dataCompraL(l) : l.data) <= d).reduce((s, l) => s + efeitoPessoa(l), ini);
+  }
+  function pessoasTotais(d, modo) {
+    let receber = 0, devo = 0;
+    (db.pessoas || []).forEach(p => { const s = pessoaSaldo(p, d, modo); if (s > 0) receber += s; else devo -= s; });
+    return { receber, devo };
+  }
+  const textoSaldoPessoa = (p, s) => (s > 0 ? `${p.nome} te deve` : s < 0 ? `Você deve a ${p.nome}` : "Tudo acertado");
+  function addPessoaOpts(sel, tipo, comNova) {
+    const og = el("optgroup"); og.label = tipo === "despesa" ? "Não é sua despesa (acerto com pessoas)" : "Não é sua receita (acerto com pessoas)";
+    (db.pessoas || []).forEach(p => { const o = el("option", "", (tipo === "despesa" ? "↔ Por conta de · " : "↔ Recebido de · ") + p.nome); o.value = "pes:" + p.id; og.append(o); });
+    if (comNova) { const o = el("option", "", "↔ Cadastrar pessoa…"); o.value = "pes:novo"; og.append(o); }
+    if (og.children.length) sel.append(og);
+  }
+  const pesDe = (v) => (String(v || "").startsWith("pes:") && String(v) !== "pes:novo" ? String(v).slice(4) : "");
+
+  // ---------- Cadastro ----------
+  let editingPessoaId = null, aoSalvarPessoa = null;
+  function openPessoa(id, onSaved) {
+    const p = id ? pessoaOf(id) : null;
+    editingPessoaId = p ? p.id : null;
+    aoSalvarPessoa = onSaved || null;
+    $("#dlg-pessoa-title").textContent = p ? "Editar pessoa" : "Cadastrar pessoa";
+    $("#pessoa-nome").value = p ? p.nome : "";
+    const s = p ? Number(p.saldoInicial) || 0 : 0;
+    $("#pessoa-situacao").value = s > 0 ? "receber" : s < 0 ? "devo" : "zero";
+    $("#pessoa-valor").value = s ? centsToInput(Math.abs(s)) : "";
+    $("#pessoa-data").value = p && p.dataSaldo ? p.dataSaldo : todayISO();
+    syncPessoaSit();
+    clearErrors(["err-pessoa-nome", "err-pessoa-valor"]);
+    $("#dlg-pessoa").showModal();
+    setTimeout(() => $("#pessoa-nome").focus(), 30);
+  }
+  function syncPessoaSit() { $("#pessoa-valor-wrap").hidden = $("#pessoa-situacao").value === "zero"; }
+  $("#pessoa-situacao").addEventListener("change", syncPessoaSit);
+  $("#btn-new-pessoa").addEventListener("click", () => openPessoa(null));
+  $("#dlg-pessoa").addEventListener("close", () => { const f = aoSalvarPessoa; aoSalvarPessoa = null; if (f && f.cancel) f(null); });
+  $("#form-pessoa").addEventListener("submit", (e) => {
+    e.preventDefault();
+    clearErrors(["err-pessoa-nome", "err-pessoa-valor"]);
+    const nome = $("#pessoa-nome").value.trim(), sit = $("#pessoa-situacao").value;
+    const v = sit === "zero" ? 0 : parseCents($("#pessoa-valor").value);
+    let ok = true;
+    if (!nome) { $("#err-pessoa-nome").textContent = "Informe o nome ou apelido, como Mãe."; ok = false; }
+    else if (db.pessoas.some(p => p.id !== editingPessoaId && normName(p.nome) === normName(nome))) { $("#err-pessoa-nome").textContent = "Já existe uma pessoa com este nome."; ok = false; }
+    if (v === null) { $("#err-pessoa-valor").textContent = "Informe o valor, por exemplo 300,00."; ok = false; }
+    if (!ok) return;
+    const antes = db.pessoas, orig = editingPessoaId ? pessoaOf(editingPessoaId) : null;
+    const p = Object.assign({}, orig || { id: "h" + Date.now() + Math.floor(Math.random() * 1000) }, { nome, saldoInicial: sit === "devo" ? -v : v, dataSaldo: $("#pessoa-data").value || todayISO() });
+    db.pessoas = orig ? antes.map(x => (x.id === orig.id ? p : x)) : antes.concat(p);
+    if (!save()) { db.pessoas = antes; $("#err-pessoa-nome").textContent = "Não foi possível salvar. Tente novamente."; return; }
+    const f = aoSalvarPessoa; aoSalvarPessoa = null;
+    $("#dlg-pessoa").close();
+    toast(orig ? "Pessoa atualizada." : "Pessoa cadastrada.");
+    renderAll();
+    if (f) f(p.id);
+  });
+  function confirmDeletePessoa(id) {
+    const p = pessoaOf(id);
+    if (!p) return;
+    const n = pessoaLancs(id).length;
+    if (n) {
+      askConfirm("Não é possível excluir", `${p.nome} tem ${n} lançamento(s) de acerto. Troque a categoria desses lançamentos ou exclua-os antes.`, () => {});
+      $("#confirm-ok").style.display = "none";
+      $("#dlg-confirm").addEventListener("close", () => { $("#confirm-ok").style.display = ""; }, { once: true });
+      return;
+    }
+    askConfirm("Excluir pessoa?", `${p.nome} será removida do acerto com pessoas.`, () => {
+      const antes = db.pessoas;
+      db.pessoas = antes.filter(x => x.id !== id);
+      if (!save()) { db.pessoas = antes; return false; }
+      toast("Pessoa excluída."); renderAll();
+    }, { errorMsg: "Não foi possível excluir. Tente novamente." });
+  }
+  // "Cadastrar pessoa…" dentro dos formulários de despesa e receita.
+  function pessoaNovaNoSelect(sel, reconstruir) {
+    sel.addEventListener("change", () => {
+      if (sel.value !== "pes:novo") return;
+      sel.value = "";
+      const cb = (id) => { reconstruir(id ? "pes:" + id : ""); };
+      cb.cancel = true;
+      openPessoa(null, cb);
+    });
+  }
+
+  // ---------- Painel em Contas ----------
+  function renderPessoas() {
+    const box = $("#pessoas-list");
+    if (!box) return;
+    box.replaceChildren();
+    const hoje = todayISO();
+    const aviso = $("#contas-terceiros");
+    const t = pessoasTotais(hoje, "data");
+    aviso.hidden = !t.devo;
+    aviso.replaceChildren();
+    if (t.devo) {
+      const quem = db.pessoas.map(p => [p, pessoaSaldo(p, hoje, "data")]).filter(([, s]) => s < 0).map(([p, s]) => `${p.nome} ${fmtBRL(-s)}`).join(", ");
+      aviso.append(el("strong", "", `${fmtBRL(t.devo)} do seu saldo é de terceiros`), ` (${quem}). Esse dinheiro está nas suas contas, mas ainda vai ser usado para pagar o que é deles.`);
+    }
+    if (!db.pessoas.length) {
+      box.append(el("p", "text-sm muted m-0", "Ninguém cadastrado. Use quando receber dinheiro de alguém para pagar algo por essa pessoa (ou o contrário). Esses valores não entram nas suas receitas e despesas."));
+      return;
+    }
+    db.pessoas.forEach(p => {
+      const sHoje = pessoaSaldo(p, hoje, "data"), sFim = pessoaSaldo(p, null);
+      const ls = pessoaLancs(p.id).slice().sort((a, b) => b.data.localeCompare(a.data));
+      const det = el("details", "mt-1");
+      det.append(el("summary", "text-xs", `Ver lançamentos (${ls.length})`));
+      const tab = el("div", "pat-linhas mt-2");
+      ls.forEach(l => tab.append(el("span", "text-xs", `${fmtDate(l.data)} · ${l.tipo === "despesa" ? "Por conta de" : "Recebido de"}${l.desc ? " · " + l.desc : ""}${typeof parcLabel === "function" ? parcLabel(l) : ""}`),
+        el("span", "num text-xs " + (l.tipo === "despesa" ? "expense" : "income"), (l.tipo === "despesa" ? "− " : "+ ") + fmtBRL(Number(l.cents)))));
+      if (Number(p.saldoInicial)) tab.append(el("span", "text-xs", `${fmtDate(p.dataSaldo)} · Saldo inicial`), el("span", "num text-xs", fmtSigned(Number(p.saldoInicial))));
+      det.append(tab);
+      box.append(el("div", "divida-linha stack gap-1", el("div", "sep pat-zero"),
+        el("div", "linha", el("span", "font-semibold", p.nome), el("span", "font-semibold " + (sHoje < 0 ? "expense" : sHoje > 0 ? "income" : ""), fmtBRL(Math.abs(sHoje)))),
+        el("div", "text-xs muted", textoSaldoPessoa(p, sHoje) + " hoje" + (sFim !== sHoje ? ` · depois dos lançamentos futuros: ${sFim ? textoSaldoPessoa(p, sFim) + " " + fmtBRL(Math.abs(sFim)) : "tudo acertado"}` : "")),
+        ls.length || Number(p.saldoInicial) ? det : "",
+        el("div", "row gap-1", btnPat("Editar", "ghost", () => openPessoa(p.id)), btnPat("Excluir", "ghost", () => confirmDeletePessoa(p.id)))));
+    });
+  }
+
   function renderAll() {
     db = db || { grupos: [], categorias: [], lancamentos: [] };
     if (!Array.isArray(db.cartoes)) db.cartoes = [];
@@ -6102,9 +6322,11 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (!Array.isArray(db.transfs)) db.transfs = [];
     if (!Array.isArray(db.bens)) db.bens = [];
     if (!Array.isArray(db.dividas)) db.dividas = [];
+    if (!Array.isArray(db.pessoas)) db.pessoas = [];
     if (!db.config || typeof db.config !== "object") db.config = {};
     aplicarCores();
     renderContas();
+    renderPessoas();
     refreshPagFilter();
     renderCartoes();
     refreshListFilters();
@@ -6134,7 +6356,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   // escolhido, contando só a partir do primeiro mês com despesa registrada.
   // Arredonda para cima, de 10 em 10 reais.
   function sugestoesMetas(ym) {
-    const desp = db.lancamentos.filter(l => l.tipo === "despesa" && Number(l.cents) > 0);
+    const desp = db.lancamentos.filter(l => l.tipo === "despesa" && Number(l.cents) > 0 && !l.pessoaId);
     const primeiro = desp.reduce((m, l) => { const k = normDateMonth(l.data); return !m || k < m ? k : m; }, "");
     const meses = [];
     let k = ym;
@@ -6439,7 +6661,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       raw = JSON.stringify(db || { grupos: [], categorias: [], lancamentos: [] });
       data = JSON.parse(raw);
       if (!data || typeof data !== "object") throw new Error("estado inválido");
-      const colecoes = ["grupos", "categorias", "lancamentos", "cartoes", "contas", "faturas", "importacoes", "pulados", "transfs", "bens", "dividas"];
+      const colecoes = ["grupos", "categorias", "lancamentos", "cartoes", "contas", "faturas", "importacoes", "pulados", "transfs", "bens", "dividas", "pessoas"];
       colecoes.forEach(c => { if (!Array.isArray(data[c])) data[c] = []; });
       const now = new Date();
       const pad = (n) => String(n).padStart(2, "0");
@@ -6464,7 +6686,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           pulados: data.pulados,
           transfs: data.transfs,
           bens: data.bens,
-          dividas: data.dividas
+          dividas: data.dividas,
+          pessoas: data.pessoas
         },
         contagens: {
           grupos: data.grupos.length,
@@ -6477,7 +6700,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           pulados: data.pulados.length,
           transfs: data.transfs.length,
           bens: data.bens.length,
-          dividas: data.dividas.length
+          dividas: data.dividas.length,
+          pessoas: data.pessoas.length
         }
       };
       const json = JSON.stringify(backup, null, 2);
@@ -6486,7 +6710,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         Array.isArray(reparsed.colecoes[c]) &&
         reparsed.colecoes[c].length === data[c].length &&
         reparsed.contagens[c] === data[c].length
-      ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos, cartoes: data.cartoes, contas: data.contas, faturas: data.faturas, importacoes: data.importacoes, pulados: data.pulados, transfs: data.transfs, bens: data.bens, dividas: data.dividas });
+      ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos, cartoes: data.cartoes, contas: data.contas, faturas: data.faturas, importacoes: data.importacoes, pulados: data.pulados, transfs: data.transfs, bens: data.bens, dividas: data.dividas, pessoas: data.pessoas });
       if (!ok) throw new Error("validação falhou");
       const senha = await pedirSenha({ titulo: "Proteger o backup com senha",
         msg: "O arquivo sai criptografado: sem a senha, ninguém consegue ler. Guarde a senha num lugar seguro, porque sem ela não dá para recuperar o backup.", confirmar: true });
@@ -6522,7 +6746,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         throw new Error("O backup parece corrompido (as contagens não batem).");
     });
     // Backups antigos não têm cartões: nesse caso os cartões atuais ficam como estão.
-    ["cartoes", "contas", "faturas", "importacoes", "pulados", "transfs", "bens", "dividas"].forEach(k => {
+    ["cartoes", "contas", "faturas", "importacoes", "pulados", "transfs", "bens", "dividas", "pessoas"].forEach(k => {
       if (col[k] !== undefined && (!Array.isArray(col[k]) || !col[k].every(it => it && typeof it === "object" && !Array.isArray(it))))
         throw new Error(`O backup tem itens inválidos em "${k}".`);
     });
@@ -6535,6 +6759,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (Array.isArray(col.transfs)) dados.transfs = col.transfs;
     if (Array.isArray(col.bens)) dados.bens = col.bens;
     if (Array.isArray(col.dividas)) dados.dividas = col.dividas;
+    if (Array.isArray(col.pessoas)) dados.pessoas = col.pessoas;
     if (b.cores && typeof b.cores === "object") dados.config = Object.assign({}, db.config, { cores: b.cores });
     return { backup: b, dados };
   }
