@@ -1918,6 +1918,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           <span class="field-error" id="err-imp-file"></span>
         </div>
       </div>
+      <p class="text-xs muted m-0">Banco do Brasil e Inter são reconhecidos automaticamente. No app ou site do banco, exporte o extrato em OFX (melhor, porque traz o saldo para conferir) ou em CSV. PDF e TXT não são lidos.</p>
       <div id="imp-map" class="stack gap-2" hidden></div>
       <div id="imp-info" class="text-sm" aria-live="polite"></div>
       <div id="imp-tools" class="row gap-2 items-center metas-head" hidden>
@@ -3889,7 +3890,11 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   function impKey(t) { return impNorm(t).replace(/\d+/g, " ").split(" ").filter(w => w.length > 1).slice(0, 3).join(" "); }
   function limparDescricao(t) {
     return String(t || "")
-      .replace(/\d[\d\s.\-\/]{6,}\d/g, "•••")   // números longos (conta, cartão, CPF)
+      .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"')
+      .replace(/Cp\s*:\s*[\d.\-\/]+\s*-\s*/gi, "")   // Inter: "Pix enviado: \"Cp :12345678-FULANO\""
+      .replace(/"/g, "").replace(/:\s*$/, "")
+      .replace(/\b\d{2}\/\d{2} \d{2}:\d{2}\b\s*/g, "")   // BB: data e hora da operação no detalhe
+      .replace(/\d[\d\s.\-\/]{6,}\d/g, (m) => ((m.match(/\d/g) || []).length >= 8 ? "•••" : m))   // números longos (conta, cartão, CPF)
       .replace(/\s+/g, " ").trim().slice(0, 80);
   }
   function decodeArquivo(buf) {
@@ -3945,8 +3950,11 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       const cents = parseValor(tag(b, "TRNAMT"));
       if (!data || cents === null || cents === 0) continue;
       const nome = tag(b, "NAME"), memo = tag(b, "MEMO");
-      const desc = [nome, memo].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" · ");
-      const fitid = tag(b, "FITID");
+      if (ehLinhaDeSaldo(memo || nome)) continue;
+      const desc = [memo, nome].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" · ");
+      // Alguns bancos repetem o FITID; juntar data e valor deixa o id único.
+      const fid = tag(b, "FITID") || tag(b, "CHECKNUM") || tag(b, "REFNUM");
+      const fitid = fid ? `${fid}:${data}:${cents}` : "";
       linhas.push({ data, cents, desc, fitid });
     }
     let saldo = null;
@@ -3955,7 +3963,10 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       const v = parseValor(tag(lb[1], "BALAMT")), d = parseDataBR(tag(lb[1], "DTASOF"));
       if (v !== null && d) saldo = { cents: v, data: d };
     }
-    return { linhas, saldo, cartao };
+    const bankid = tag(text, "BANKID"), org = tag(text, "ORG");
+    const banco = bankid === "001" || /banco do brasil/i.test(org) ? "Banco do Brasil"
+      : bankid === "077" || /inter/i.test(org) ? "Banco Inter" : "";
+    return { linhas, saldo, cartao, banco };
   }
   function splitCSVLine(line, sep) {
     const out = []; let cur = "", q = false;
@@ -3969,26 +3980,38 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     out.push(cur);
     return out.map(c => c.trim());
   }
+  // Linhas que são saldo, não transação (BB: "Saldo Anterior", "S A L D O", "Saldo do dia").
+  function ehLinhaDeSaldo(t) { const n = impNorm(t).replace(/\s/g, ""); return /^saldo/.test(n); }
   function parseCSV(text) {
     const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(l => l.trim());
     if (!lines.length) return { header: [], rows: [] };
-    const sample = lines.slice(0, 5).join("\n");
+    const sample = lines.slice(0, 12).join("\n");
     const sep = [";", ",", "\t"].map(c => [c, (sample.match(new RegExp(c === "\t" ? "\t" : "\\" + c, "g")) || []).length]).sort((a, b) => b[1] - a[1])[0][0];
     const rows = lines.map(l => splitCSVLine(l, sep));
-    // cabeçalho: a primeira linha (entre as 10 primeiras) que não tem data
-    let hi = rows.slice(0, 10).findIndex(r => r.some(c => /data|date|descri|histor|valor|amount/i.test(normName(c))) && !r.some(c => parseDataBR(c)));
+    // cabeçalho: a primeira linha (entre as 30 primeiras) com nomes de coluna
+    // e sem data. O Inter põe antes algumas linhas com conta, período e saldo.
+    let hi = rows.slice(0, 30).findIndex(r => r.some(c => /data|date|descri|histor|valor|amount/i.test(normName(c))) && !r.some(c => parseDataBR(c)));
     const header = hi >= 0 ? rows[hi] : rows[0].map((_, i) => "Coluna " + (i + 1));
     return { header, rows: rows.slice(hi >= 0 ? hi + 1 : 0) };
   }
   function guessCSVMap(header, rows) {
     const h = header.map(c => impNorm(c));
-    const find = (re) => h.findIndex(c => re.test(c));
-    const map = { data: find(/^data|date|^dt/), desc: find(/descri|histor|lancamento|memo|estabelec|titulo|title|detalhe/),
-      valor: find(/^valor|amount|quantia|montante|^value/), entrada: find(/credito|entrada/), saida: find(/debito|saida/) };
+    const find = (re, skip) => h.findIndex((c, i) => re.test(c) && !(skip || []).includes(i));
+    const map = { data: find(/^data|date|^dt/) };
+    // Banco do Brasil: "Lançamento" + "Detalhes"; Inter: "Histórico" + "Descrição".
+    map.desc = find(/^(historico|lancamento)$|^historico|^lancamento$/, [map.data]);
+    if (map.desc < 0) map.desc = find(/descri|histor|lancamento|memo|estabelec|titulo|title|detalhe/, [map.data]);
+    map.desc2 = find(/^(descricao|detalhes?)$/, [map.data, map.desc]);
+    map.valor = find(/^valor|amount|quantia|montante|^value/);
+    map.entrada = find(/credito|entrada/, [map.data, map.desc, map.desc2]);
+    map.saida = find(/debito|saida/, [map.data, map.desc, map.desc2]);
+    map.tipo = find(/^tipo/, [map.data, map.desc, map.desc2]);
+    if (map.valor >= 0) { map.entrada = -1; map.saida = -1; }
     const col = (i) => rows.slice(0, 20).map(r => r[i]);
     if (map.data < 0) map.data = header.findIndex((_, i) => col(i).filter(v => parseDataBR(v)).length >= Math.min(3, rows.length));
     if (map.valor < 0 && map.entrada < 0) map.valor = header.findIndex((_, i) => i !== map.data && col(i).filter(v => parseValor(v) !== null).length >= Math.min(3, rows.length));
     if (map.desc < 0) map.desc = header.findIndex((_, i) => i !== map.data && i !== map.valor && col(i).some(v => /[a-z]{3}/i.test(v || "")));
+    if (map.desc2 === map.desc) map.desc2 = -1;
     return map;
   }
   function csvToLinhas(rows, map) {
@@ -3997,13 +4020,19 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       const data = parseDataBR(r[map.data]);
       if (!data) return;
       let cents = null;
-      if (map.valor >= 0) cents = parseValor(r[map.valor]);
+      if (map.valor >= 0) {
+        cents = parseValor(r[map.valor]);
+        // BB: coluna "Tipo Lançamento" com Entrada/Saída quando o valor vem sem sinal
+        const tp = map.tipo >= 0 ? impNorm(r[map.tipo] || "") : "";
+        if (cents !== null && cents > 0 && /^(saida|debito|d)$/.test(tp)) cents = -cents;
+      }
       else {
         const e = map.entrada >= 0 ? parseValor(r[map.entrada]) : null, s = map.saida >= 0 ? parseValor(r[map.saida]) : null;
         if (e) cents = Math.abs(e); else if (s) cents = -Math.abs(s);
       }
-      const desc = map.desc >= 0 ? r[map.desc] || "" : "";
-      if (cents === null || cents === 0 || /^saldo/i.test(impNorm(desc))) return;
+      const d1 = map.desc >= 0 ? r[map.desc] || "" : "", d2 = map.desc2 >= 0 ? r[map.desc2] || "" : "";
+      const desc = [d1, d2].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" · ");
+      if (cents === null || cents === 0 || ehLinhaDeSaldo(d1)) return;
       out.push({ data, cents, desc, fitid: "" });
     });
     return out;
@@ -4064,12 +4093,15 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       if (isOFX) {
         const r = parseOFX(text);
         if (r.cartao) { $("#err-imp-file").textContent = "Este arquivo é uma fatura de cartão de crédito. Por enquanto o app importa só extratos de conta."; imp = null; return; }
-        imp.linhas = r.linhas; imp.saldo = r.saldo;
+        imp.linhas = r.linhas; imp.saldo = r.saldo; imp.banco = r.banco;
         $("#imp-map").hidden = true;
       } else {
         const c = parseCSV(text);
         if (!c.rows.length) { $("#err-imp-file").textContent = "Não encontrei linhas neste arquivo. Confira se é um CSV do extrato."; imp = null; return; }
         imp.csv = c; imp.map = guessCSVMap(c.header, c.rows);
+        const hn = c.header.map(x => impNorm(x)).join("|");
+        imp.banco = /data lancamento\|historico\|descricao\|valor/.test(hn) ? "Banco Inter"
+          : /lancamento\|detalhes/.test(hn) || /dependencia origem/.test(hn) ? "Banco do Brasil" : "";
         renderImpMap();
         imp.linhas = csvToLinhas(c.rows, imp.map);
       }
@@ -4081,8 +4113,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const box = $("#imp-map");
     box.replaceChildren();
     box.hidden = false;
-    const campos = [["data", "Data"], ["desc", "Descrição"], ["valor", "Valor (com sinal)"], ["entrada", "Entrada (crédito)"], ["saida", "Saída (débito)"]];
-    const grid = el("div", "shell-grid cols-5 gap-3 pag-grid");
+    const campos = [["data", "Data"], ["desc", "Descrição"], ["desc2", "Detalhe (opcional)"], ["valor", "Valor (com sinal)"], ["entrada", "Entrada (crédito)"], ["saida", "Saída (débito)"]];
+    const grid = el("div", "shell-grid cols-3 gap-3 pag-grid");
     campos.forEach(([k, label]) => {
       const sel = el("select", "input");
       sel.id = "imp-map-" + k;
@@ -4106,6 +4138,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       const k = impKey(l.desc || "");
       if (k) historico[l.tipo + "|" + k] = { catId: l.catId, categoria: l.categoria, pagamento: l.pagamento };
     });
+    const vistos = new Set();
     imp.rows = imp.linhas.map((x, i) => {
       const tipo = x.cents > 0 ? "receita" : "despesa";
       const cents = Math.abs(x.cents);
@@ -4114,6 +4147,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       let status = "nova";
       if (contaId && importId && db.lancamentos.some(l => l.contaId === contaId && l.importId === importId)) status = "importada";
       else if (db.lancamentos.some(l => l.tipo === tipo && l.data === x.data && Number(l.cents) === cents && (!contaId || !l.contaId || l.contaId === contaId))) status = "duplicada";
+      else if (importId && vistos.has(importId)) status = "duplicada";   // mesmo id repetido no arquivo
+      if (importId) vistos.add(importId);
       const sug = sugerir(desc, tipo, historico);
       return { i, data: x.data, desc, cents, tipo, importId, status, sel: status === "nova", catId: sug.catId, pagamento: sug.pagamento };
     });
@@ -4151,7 +4186,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     }
     const nDup = rows.filter(r => r.status !== "nova").length;
     const datas = rows.map(r => r.data).sort();
-    info.append(el("p", "m-0", `${imp.tipoArq}: ${rows.length} transação(ões) de ${fmtDate(datas[0])} a ${fmtDate(datas[datas.length - 1])}.` +
+    info.append(el("p", "m-0", `${imp.tipoArq}${imp.banco ? " do " + imp.banco : ""}: ${rows.length} transação(ões) de ${fmtDate(datas[0])} a ${fmtDate(datas[datas.length - 1])}.` +
       (nDup ? ` ${nDup} parece(m) já estar no app e ficou(aram) desmarcada(s).` : "") + " Confira a categoria de cada linha antes de importar."));
     $("#imp-tools").hidden = false;
     catOptions($("#imp-fill-cat"), "despesa", "");
