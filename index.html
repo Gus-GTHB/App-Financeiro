@@ -4004,7 +4004,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           const cart = cartaoOf(r.cartaoId);
           cs = el("span", "text-sm", "Pagamento de fatura" + (cart ? " · " + cart.nome : ""));
         } else {
-          cs = el("select", "input"); catOptions(cs, r.tipo, r.catId); cs.setAttribute("aria-label", "Categoria");
+          cs = el("select", "input"); catOptions(cs, r.tipo, r.catId, r.tipo === "despesa" && !dest.cartaoId); cs.setAttribute("aria-label", "Categoria");
           cs.addEventListener("change", () => { r.catId = cs.value; marcaSujo(); });
         }
         const del = el("button", "btn", r.removida ? "Desfazer" : "Excluir"); del.type = "button"; del.dataset.variant = "ghost"; del.dataset.size = "sm";
@@ -4085,11 +4085,23 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       const n = (r.desc || "").trim() || (r.id ? "um lançamento sem descrição" : "o lançamento novo");
       if (!r.data) { err.textContent = `Informe a data de "${n}".`; return; }
       if (parseCents(r.valor) === null) { err.textContent = `Valor inválido em "${n}". Exemplo: 45,90.`; return; }
-      if (r.kind === "lanc" && !db.categorias.some(c => c.id === r.catId && c.tipo === r.tipo)) { err.textContent = `Escolha a categoria de "${n}".`; return; }
+      if (r.kind === "lanc" && !String(r.catId).startsWith("fatura:") && !db.categorias.some(c => c.id === r.catId && c.tipo === r.tipo)) { err.textContent = `Escolha a categoria de "${n}".`; return; }
     }
-    const remover = new Set(fatDraft.rows.filter(r => r.removida && r.id).map(r => r.id));
-    const porId = new Map(ativos.filter(r => r.id).map(r => [r.id, r]));
+    // Saídas marcadas como "Pagamento de fatura" saem dos lançamentos e viram pagamento de fatura.
+    const paraFatura = ativos.filter(r => r.kind === "lanc" && String(r.catId).startsWith("fatura:"));
+    const remover = new Set(fatDraft.rows.filter(r => r.removida && r.id).map(r => r.id).concat(paraFatura.filter(r => r.id).map(r => r.id)));
+    const porId = new Map(ativos.filter(r => r.id && !paraFatura.includes(r)).map(r => [r.id, r]));
     const antes = db.lancamentos, antesF = db.faturas;
+    const novasFat = paraFatura.map((r, k) => {
+      const orig = r.id ? antes.find(l => l.id === r.id) : null;
+      const pu = r.puladoId ? db.pulados.find(x => x.id === r.puladoId) : null;
+      const f = { id: "f" + Date.now() + "_e" + k + Math.floor(Math.random() * 1000), contaId: dest.contaId, cartaoId: r.catId.slice(7),
+        cents: parseCents(r.valor), data: r.data, desc: limparDescricao(r.desc) };
+      const src = orig || pu;
+      if (src && src.importId) f.importId = src.importId;
+      if (src && src.importLote) f.importLote = src.importLote;
+      return f;
+    });
     const editados = antes.filter(l => !remover.has(l.id)).map(l => {
       const r = porId.get(l.id);
       if (!r || r.kind !== "lanc") return l;
@@ -4099,7 +4111,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       else base.budget = l.catId === cat.id ? l.budget : (cat.budgetDefault || null);
       return Object.assign({}, l, base);
     });
-    const novos = ativos.filter(r => !r.id).map((r, k) => {
+    const novos = ativos.filter(r => !r.id && !paraFatura.includes(r)).map((r, k) => {
       const cat = db.categorias.find(c => c.id === r.catId);
       const l = { id: (r.tipo === "receita" ? "r" : "l") + Date.now() + "_f" + k + Math.floor(Math.random() * 1000), tipo: r.tipo,
         cents: parseCents(r.valor), data: r.data, catId: cat.id, desc: limparDescricao(r.desc) };
@@ -4118,7 +4130,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       return r && r.kind === "fatura" ? Object.assign({}, f, { data: r.data, desc: limparDescricao(r.desc), cents: parseCents(r.valor) }) : f;
     });
     db.lancamentos = editados.concat(novos);
-    db.faturas = faturas;
+    db.faturas = faturas.concat(novasFat);
     db.pulados = antesP.filter(x => !usadosP.has(x.id));
     if (!save()) { db.lancamentos = antes; db.faturas = antesF; db.pulados = antesP; err.textContent = "Não foi possível salvar. Nada foi alterado. Tente novamente."; return; }
     fatDraft = null;
