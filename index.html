@@ -1722,6 +1722,11 @@ body { background: var(--ui-bg); color: var(--ui-text); }
           <span class="field-error" id="err-rec-data"></span>
         </div>
         <div class="field">
+          <label for="rec-ref" class="text-sm font-medium">Mês de referência (opcional)</label>
+          <input class="input" id="rec-ref" type="month">
+          <span class="text-xs muted">Usado no modo Competência. Ex.: salário de dezembro pago em janeiro → dezembro. Vazio usa o mês da data.</span>
+        </div>
+        <div class="field">
           <label for="rec-cat" class="text-sm font-medium">Categoria da receita</label>
           <select class="input" id="rec-cat">
             <option value="">Selecione…</option>
@@ -2017,8 +2022,13 @@ body { background: var(--ui-bg); color: var(--ui-text); }
   }
   let summaryMode = "caixa";
   let legacyExcluded = 0;
+  // Mês em que a receita conta: no modo Competência, o mês de referência
+  // (quando informado); no modo Caixa, sempre o mês da data.
+  function incomeMonth(l) {
+    return summaryMode === "competencia" && l.competencia ? l.competencia : normDateMonth(l.data);
+  }
   function summaryIncomes(ym) {
-    return db.lancamentos.filter(l => l.tipo === "receita" && normDateMonth(l.data) === ym &&
+    return db.lancamentos.filter(l => l.tipo === "receita" && incomeMonth(l) === ym &&
       Number.isFinite(Number(l.cents)) && Number(l.cents) > 0 && !isMovCapital(l));
   }
   function summaryExpenses(ym) {
@@ -2087,8 +2097,8 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       saldoEl.className = "text-2xl font-bold mt-2 " + (saldo < 0 ? "expense" : "income");
     }
     $("#mode-note").textContent = summaryMode === "competencia"
-      ? "Competência: compras parceladas somadas uma vez, no mês da compra. Receitas contam no mês da data." + (legacyExcluded ? ` ${legacyExcluded} compra(s) parcelada(s) sem metadados completos não puderam ser consolidadas por competência; valores de parcela foram mantidos e sinalizados.` : "")
-      : "Caixa: parcelas somadas no mês em que vencem. Receitas contam no mês da data.";
+      ? "Competência: compras parceladas somadas uma vez, no mês da compra. Receitas contam no mês de referência, quando informado." + (legacyExcluded ? ` ${legacyExcluded} compra(s) parcelada(s) sem metadados completos não puderam ser consolidadas por competência; valores de parcela foram mantidos e sinalizados.` : "")
+      : "Caixa: parcelas somadas no mês em que vencem. Receitas contam no mês em que foram recebidas.";
 
     const box = $("#expense-by-cat");
     box.replaceChildren();
@@ -2146,14 +2156,14 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     return pd.getFullYear() + "-" + String(pd.getMonth() + 1).padStart(2, "0");
   }
   // Totais de um mês no regime escolhido (Caixa ou Competência).
-  // Receitas não têm parcelas: nos dois regimes contam no mês da data.
+  // Receitas contam no mês da data (Caixa) ou no mês de referência (Competência).
   // Resgate de investimento (movimentação de capital) fica fora dos totais.
   function monthFigures(ym) {
     const exp = summaryExpenses(ym);
     const inc = summaryIncomes(ym);
     const totalExp = exp.reduce((s, l) => s + Number(l.cents), 0);
     const totalInc = inc.reduce((s, l) => s + Number(l.cents), 0);
-    const capital = db.lancamentos.filter(l => l.tipo === "receita" && normDateMonth(l.data) === ym && isMovCapital(l));
+    const capital = db.lancamentos.filter(l => l.tipo === "receita" && incomeMonth(l) === ym && isMovCapital(l));
     return { exp, inc, totalExp, totalInc, saldo: totalInc - totalExp,
       capitalTotal: capital.reduce((s, l) => s + Number(l.cents), 0), capitalCount: capital.length };
   }
@@ -2269,7 +2279,8 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     body.append(el("p", "mode-note", (summaryMode === "competencia"
       ? "Competência: compras parceladas contam uma vez, no mês da compra. "
       : "Caixa: parcelas contam no mês em que vencem. ")
-      + "Receitas não têm parcelas e contam no mês da data nos dois regimes. Resgate de investimento não entra nas receitas. Nenhuma inferência externa é feita."));
+      + (summaryMode === "competencia" ? "Receitas contam no mês de referência, quando informado; sem ele, no mês da data. " : "Receitas contam no mês em que foram recebidas. ")
+      + "Resgate de investimento não entra nas receitas. Nenhuma inferência externa é feita."));
     $("#dlg-analise").showModal();
   }
   $("#btn-analisar-mes").addEventListener("click", () => renderAnalysis($("#resumo-mes").value || currentMonth));
@@ -2378,6 +2389,8 @@ body { background: var(--ui-bg); color: var(--ui-text); }
         el("td", "", fmtDate(l.data)),
         el("td", "", el("div", "", (l.desc || "Sem descrição") + parcLabel(l)),
           l.obs ? el("div", "text-xs muted", l.obs) : "",
+          l.tipo === "receita" && l.competencia && l.competencia !== normDateMonth(l.data)
+            ? el("div", "text-xs muted", "Referência: " + monthLabel(l.competencia)) : "",
           el("span", "badge" + (l.tipo === "receita" ? " rec-badge" : ""), rowTipo)),
         el("td", "", l.tipo === "receita"
           ? el("div", "", el("div", "text-xs muted", "Receitas"), el("div", "", l.categoria || "Sem categoria"))
@@ -2973,6 +2986,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     $("#dlg-rec-title").textContent = l ? "Editar receita" : "Adicionar receita";
     $("#rec-valor").value = l ? (l.cents / 100).toFixed(2).replace(".", ",") : "";
     $("#rec-data").value = l ? l.data : todayISO();
+    $("#rec-ref").value = l && l.competencia ? l.competencia : "";
     // Receitas antigas tinham descrição e observação separadas: junta as duas.
     $("#rec-desc").value = l ? [l.desc, l.obs].filter(Boolean).join(" — ") : "";
     fillRecCatSelect(l ? (recCatOf(l) || {}).nome || l.categoria : "");
@@ -2985,6 +2999,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     clearErrors(["err-rec-valor", "err-rec-data", "err-rec-cat", "err-rec-geral"]);
     const data = $("#rec-data").value;
     const desc = $("#rec-desc").value.trim();
+    const ref = normDateMonth($("#rec-ref").value);
     const categoria = $("#rec-cat").value;
     const cents = parseCents($("#rec-valor").value);
     const catRec = db.categorias.find(c => c.tipo === "receita" && c.nome === categoria);
@@ -2998,6 +3013,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       id: editingRecId || "r" + Date.now() + Math.floor(Math.random() * 1000),
       tipo: "receita", cents, data, categoria, desc, catId: catRec ? catRec.id : null, budget: null
     };
+    if (ref && ref !== normDateMonth(data)) nova.competencia = ref;
     if (editingRecId) db.lancamentos = prev.map(x => (x.id === editingRecId ? nova : x));
     else db.lancamentos.push(nova);
     if (!save()) {
