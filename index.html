@@ -1360,6 +1360,9 @@ body { background: var(--ui-bg); color: var(--ui-text); }
 .analise-list li { border: 1px solid var(--ui-border); border-radius: var(--radius); padding: .6rem .75rem; background: var(--ui-surface); color: var(--ui-text); overflow-wrap: anywhere; }
 .analise-fonte { display: block; font-size: .75rem; color: var(--ui-muted); margin-top: .25rem; }
 .analise-row { display: flex; justify-content: space-between; gap: .75rem; font-size: .875rem; color: var(--ui-text); overflow-wrap: anywhere; }
+/* Filtros de Lançamentos: rótulos e campos na mesma linha, todos da mesma altura */
+.filtros-lanc { align-items: start; }
+.filtros-lanc .input { height: 2.5rem; box-sizing: border-box; }
 @media print {
   .app-header, .no-print, .nav-tabs-row, button, dialog { display: none !important; }
   body { background: #fff; color: #000; }
@@ -1503,7 +1506,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     </div>
 
     <div class="panel p-4 mb-4">
-      <div class="shell-grid cols-4 gap-3">
+      <div class="shell-grid cols-4 gap-3 filtros-lanc">
         <div class="field">
           <label for="filtro-mes" class="text-xs font-medium">Período (mês)</label>
           <input class="input" type="month" id="filtro-mes">
