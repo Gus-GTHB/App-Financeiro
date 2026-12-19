@@ -1498,6 +1498,9 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         </div>
         <p class="muted text-xs mb-3">Participação de cada categoria no total de receitas do mês.</p>
         <div id="income-by-cat" class="stack gap-3"></div>
+        <h4 class="text-sm font-semibold mt-4 mb-1">Receitas por classificação</h4>
+        <p class="budget-help mb-2">Fixa entra todo mês, Variável muda de mês para mês, Extra é eventual. Defina na aba Categorias.</p>
+        <div id="income-by-classe" class="stack gap-3"></div>
       </div>
       <div class="panel p-4">
         <div class="row between items-center mb-1">
@@ -1744,6 +1747,16 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           <span class="text-xs muted" id="cat-grupo-help">Escolha o grupo ao qual esta categoria pertence.</span>
           <span class="field-error" id="err-cat-grupo"></span>
           <div class="row mt-1"><button type="button" class="btn" data-variant="link" data-size="sm" id="btn-cat-new-grp">Criar grupo</button></div>
+        </div>
+        <div class="field" id="cat-classe-rec-wrap" hidden>
+          <label for="cat-classe-rec" class="text-sm font-medium">Classificação da receita</label>
+          <select class="input" id="cat-classe-rec">
+            <option value="">Sem classificação</option>
+            <option value="fixa">Fixa: entra todo mês, valor previsível (salário, aluguel)</option>
+            <option value="variavel">Variável: muda de mês para mês (vendas, horas extras, rendimentos)</option>
+            <option value="extra">Extra: eventual (13º, férias, PLR, bônus)</option>
+          </select>
+          <span class="text-xs muted">Aparece no Resumo como "Receitas por classificação".</span>
         </div>
         <div class="field" id="cat-budget-wrap">
           <label for="cat-budget" class="text-sm font-medium">Classificação orçamentária sugerida (opcional)</label>
@@ -2146,6 +2159,22 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     "Reembolso", "Outras Receitas"
   ];
   const MOV_CAPITAL = "Resgate de investimento";
+  // Classificação das receitas: Fixa (todo mês, valor previsível), Variável (muda de mês para mês), Extra (eventual).
+  const REC_CLASSE_LABELS = { fixa: "Fixa", variavel: "Variável", extra: "Extra" };
+  const REC_CLASSE_PADRAO = {
+    "salario": "fixa", "adiantamento": "fixa", "aluguel a receber": "fixa", "pensao": "fixa",
+    "horas extras": "variavel", "rendimentos": "variavel", "rendimentos - fii": "variavel", "rendimentos - acoes": "variavel",
+    "rendimentos - isentos": "variavel", "reembolso": "variavel", "outras receitas": "variavel",
+    "13o salario": "extra", "13º salario": "extra", "ferias": "extra", "bonus/plr": "extra", "plr": "extra"
+  };
+  function aplicarClasseRecPadrao() {
+    db.categorias.forEach(c => {
+      if (c.tipo !== "receita" || c.movimentacaoCapital || c.classeRec) return;
+      const k = REC_CLASSE_PADRAO[normName(c.nome)];
+      if (k) c.classeRec = k;
+    });
+  }
+  const classeRecOf = (l) => { const c = recCatOf(l); return c && REC_CLASSE_LABELS[c.classeRec] ? c.classeRec : "sem"; };
   // Cadastra as categorias de receita padrão só quando não existe nenhuma:
   // assim as que a pessoa editar ou excluir não voltam sozinhas.
   function loadReceitaCats() {
@@ -2207,14 +2236,16 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         return;
       }
     } catch (e) { /* ignore corrupted */ }
-    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], pulados: [], migracoes: { avulsas: true } };
+    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], pulados: [], migracoes: { avulsas: true, classeRec: true } };
     loadBudgetStructure();
     loadReceitaCats();
+    aplicarClasseRecPadrao();
     save();
   }
   // Ajustes de uma vez só em dados já existentes.
   function migrar() {
     db.migracoes = db.migracoes && typeof db.migracoes === "object" ? db.migracoes : {};
+    if (!db.migracoes.classeRec) { aplicarClasseRecPadrao(); db.migracoes.classeRec = true; save(); }
     if (db.migracoes.avulsas) return;
     // "Avulsas": gastos pequenos e esporádicos (vaquinha, salgadinho, gorjeta), em Adicionais > Outros.
     const usaEstrutura = db.categorias.some(c => c.tipo === "despesa" && c.budgetDefault);
@@ -2405,6 +2436,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     renderPagBreakdown(exp, totalExp);
 
     renderIncomeByCategory(incs, totalInc);
+    renderIncomeByClasse(incs, totalInc);
 
     $("#step-lanc").textContent = exp.length;
     $("#badge-progress").textContent = exp.length ? "Em andamento" : "Começar";
@@ -2554,6 +2586,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           el("span", "analise-fonte", `${Math.round(c.total / total * 100)}% do total de ${fmtBRL(total)}`))))
       : el("p", "text-sm m-0", vazio);
     body.append(section("Receitas por categoria", catList(a.incCats, cur.totalInc, "Nenhuma receita neste mês.")));
+    body.append(section("Receitas por classificação", catList(recClasseTotais(cur.inc), cur.totalInc, "Nenhuma receita neste mês.")));
     body.append(section("Despesas por categoria", catList(a.expCats, cur.totalExp, "Nenhuma despesa neste mês.")));
     body.append(section("Maiores despesas",
       a.top.length
@@ -2616,6 +2649,28 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     });
   }
 
+  function recClasseTotais(incs) {
+    const t = {};
+    incs.forEach(l => { const k = classeRecOf(l); t[k] = (t[k] || 0) + Number(l.cents); });
+    return ["fixa", "variavel", "extra", "sem"].filter(k => t[k]).map(k => ({ k, nome: REC_CLASSE_LABELS[k] || "Sem classificação", total: t[k] }));
+  }
+  function renderIncomeByClasse(incs, totalInc) {
+    const box = $("#income-by-classe");
+    if (!box) return;
+    box.replaceChildren();
+    const lista = recClasseTotais(incs);
+    if (!lista.length) { box.append(el("p", "text-sm muted m-0", "Nenhuma receita neste mês.")); return; }
+    lista.forEach(x => {
+      const pct = totalInc ? Math.round((x.total / totalInc) * 100) : 0;
+      const row = el("div", "",
+        el("div", "row between text-sm mb-1", el("span", "", x.nome), el("span", "income", `${fmtBRL(x.total)} • ${pct}%`)),
+        el("div", "cat-bar", el("span")));
+      const bar = row.querySelector(".cat-bar > span");
+      bar.style.width = pct + "%";
+      bar.style.background = "var(--ui-rec)";
+      box.append(row);
+    });
+  }
   function renderIncomeByCategory(incs, totalInc) {
     const box = $("#income-by-cat");
     box.replaceChildren();
@@ -2833,7 +2888,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
             el("div", "font-semibold", c.nome),
             el("div", "text-xs muted", c.tipo === "despesa"
               ? "Classificação: " + (c.budgetDefault ? BUDGET_LABELS[c.budgetDefault] : "não definida")
-              : (c.movimentacaoCapital ? "Movimentação de capital — não é receita efetiva" : "Receita")),
+              : (c.movimentacaoCapital ? "Movimentação de capital — não é receita efetiva" : "Classificação: " + (REC_CLASSE_LABELS[c.classeRec] || "não definida"))),
             el("div", "text-xs muted", used ? `${used} ${used === 1 ? "lançamento usa" : "lançamentos usam"} esta categoria` : "Sem lançamentos — pode ser excluída")),
           el("div", "row gap-2 items-center",
             el("span", "badge " + (used ? "" : ""), used ? `${used} uso${used === 1 ? "" : "s"}` : "Livre"),
@@ -2971,6 +3026,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const rec = tipo === "receita";
     $("#cat-grupo").closest(".field").hidden = rec;
     $("#cat-budget-wrap").hidden = rec;
+    $("#cat-classe-rec-wrap").hidden = !rec;
   }
   function openCat(id, preset) {
     editingCatId = id || null;
@@ -2988,6 +3044,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       : "Você ainda não tem grupos. Crie um para associar esta categoria.";
     $("#cat-grupo").disabled = !db.grupos.length;
     $("#cat-budget").value = c && c.budgetDefault ? c.budgetDefault : "";
+    $("#cat-classe-rec").value = c && c.classeRec ? c.classeRec : "";
+    $("#cat-classe-rec-wrap").hidden = !c ? $('input[name="cat-tipo"]').value !== "receita" : c.tipo !== "receita" || !!c.movimentacaoCapital;
     clearErrors(["err-cat-nome", "err-cat-tipo", "err-cat-grupo"]);
     $("#dlg-cat").showModal();
     setTimeout(() => $("#cat-nome").focus(), 30);
@@ -2999,6 +3057,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const tipo = $('input[name="cat-tipo"]').value === "receita" ? "receita" : "despesa";
     const grupoId = tipo === "receita" ? null : $("#cat-grupo").value;
     const budgetDefault = $("#cat-budget").value || null;
+    const classeRec = REC_CLASSE_LABELS[$("#cat-classe-rec").value] ? $("#cat-classe-rec").value : "";
     let ok = true;
     clearErrors(["err-cat-grupo"]);
     if (!nome) { $("#err-cat-nome").textContent = "Informe o nome da categoria."; ok = false; }
@@ -3017,9 +3076,12 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       if (c.tipo === "receita") catUses(c).forEach(l => { l.categoria = nome; l.catId = c.id; });
       c.nome = nome; c.tipo = tipo; c.grupoId = grupoId;
       c.budgetDefault = tipo === "despesa" ? budgetDefault : null;
+      if (tipo === "receita" && !c.movimentacaoCapital && classeRec) c.classeRec = classeRec; else delete c.classeRec;
       toast("Categoria atualizada.");
     } else {
-      db.categorias.push({ id: "c" + Date.now(), nome, tipo, grupoId, budgetDefault: tipo === "despesa" ? budgetDefault : null });
+      const nova = { id: "c" + Date.now(), nome, tipo, grupoId, budgetDefault: tipo === "despesa" ? budgetDefault : null };
+      if (tipo === "receita" && classeRec) nova.classeRec = classeRec;
+      db.categorias.push(nova);
       toast("Categoria criada. Agora você pode lançar movimentações nela.");
     }
     save();
