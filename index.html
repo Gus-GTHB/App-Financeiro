@@ -1455,7 +1455,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       <div class="panel p-4" id="income-cat-panel">
         <div class="row between items-center mb-1">
           <h3 class="text-base font-semibold m-0">Receitas por categoria</h3>
-          <span class="badge rec-badge" id="badge-income-cats">0 categorias</span>
+          <span class="badge" data-variant="outline" id="badge-income-cats">0 categorias</span>
         </div>
         <p class="muted text-xs mb-3">Participação de cada categoria no total de receitas do mês.</p>
         <div id="income-by-cat" class="stack gap-3"></div>
@@ -2269,7 +2269,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     const cats = Object.values(byCat).filter(x => x.nome).sort((a, b) => b.total - a.total);
     $("#badge-income-cats").textContent = `${cats.length} ${cats.length === 1 ? "categoria" : "categorias"}`;
     if (!cats.length) {
-      box.append(el("div", "empty-state rec-empty-state",
+      box.append(el("div", "empty-state",
         el("strong", "", "Nenhuma receita neste período"),
         "Adicione uma receita para ver a divisão por categoria."));
       return;
