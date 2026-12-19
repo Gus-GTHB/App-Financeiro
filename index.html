@@ -3885,6 +3885,10 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     [/estorno|reembols|devoluc/, "Reembolso"],
     [/13o|decimo terceiro/, "13º salário"], [/ferias/, "Férias"], [/\bplr\b/, "PLR"]
   ];
+  // Aplicação e resgate automáticos (BB Rende Fácil, resgate de fundo, poupança):
+  // é dinheiro indo e voltando do investimento, não gasto nem receita.
+  const IMP_INVEST = /rende facil|resgate (de )?fundo|aplicacao (em |de )?(fundo|poupanca|cdb|rdb)|resgate (de )?(poupanca|cdb|rdb)|aplic(acao)? automatic|resgate automatic|\bbb rf\b|\bbb cdb\b|invest facil/;
+  function ehInvestimento(desc) { return IMP_INVEST.test(impNorm(desc)); }
   function impNorm(t) { return normName(t).replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim(); }
   // Chave para aprender com lançamentos antigos: palavras sem números.
   function impKey(t) { return impNorm(t).replace(/\d+/g, " ").split(" ").filter(w => w.length > 1).slice(0, 3).join(" "); }
@@ -3894,8 +3898,10 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       .replace(/Cp\s*:\s*[\d.\-\/]+\s*-\s*/gi, "")   // Inter: "Pix enviado: \"Cp :12345678-FULANO\""
       .replace(/"/g, "").replace(/:\s*$/, "")
       .replace(/\b\d{2}\/\d{2} \d{2}:\d{2}\b\s*/g, "")   // BB: data e hora da operação no detalhe
-      .replace(/\d[\d\s.\-\/]{6,}\d/g, (m) => ((m.match(/\d/g) || []).length >= 8 ? "•••" : m))   // números longos (conta, cartão, CPF)
-      .replace(/\s+/g, " ").trim().slice(0, 80);
+      .replace(/\d[\d\s.\-\/]{6,}\d/g, (m) => ((m.match(/\d/g) || []).length >= 8 ? " " : m))   // números longos (CNPJ, CPF, conta, cartão)
+      .replace(/\s+/g, " ").trim()
+      .replace(/^[\s·\-–:]+|[\s·\-–:]+$/g, "").replace(/(\s*·\s*)+/g, " · ")
+      .slice(0, 80);
   }
   function decodeArquivo(buf) {
     try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
@@ -3951,7 +3957,9 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       if (!data || cents === null || cents === 0) continue;
       const nome = tag(b, "NAME"), memo = tag(b, "MEMO");
       if (ehLinhaDeSaldo(memo || nome)) continue;
-      const desc = [memo, nome].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" · ");
+      const nm = impNorm(nome), mm = impNorm(memo);
+      const desc = !memo ? nome : !nome ? memo
+        : nm.includes(mm) ? nome : mm.includes(nm) ? memo : memo + " · " + nome;
       // Alguns bancos repetem o FITID; juntar data e valor deixa o id único.
       const fid = tag(b, "FITID") || tag(b, "CHECKNUM") || tag(b, "REFNUM");
       const fitid = fid ? `${fid}:${data}:${cents}` : "";
@@ -3961,11 +3969,13 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const lb = text.match(/<LEDGERBAL>([\s\S]*?)(?:<\/LEDGERBAL>|<AVAILBAL>|<\/STMTRS>|$)/i);
     if (lb) {
       const v = parseValor(tag(lb[1], "BALAMT")), d = parseDataBR(tag(lb[1], "DTASOF"));
-      if (v !== null && d) saldo = { cents: v, data: d };
+      // O BB manda 0,00 aqui mesmo com dinheiro na conta; nesse caso não dá para conferir.
+      if (v !== null && v !== 0 && d) saldo = { cents: v, data: d };
     }
     const bankid = tag(text, "BANKID"), org = tag(text, "ORG");
-    const banco = bankid === "001" || /banco do brasil/i.test(org) ? "Banco do Brasil"
-      : bankid === "077" || /inter/i.test(org) ? "Banco Inter" : "";
+    const bid = Number(bankid);
+    const banco = bid === 1 || /banco do brasil/i.test(org) ? "Banco do Brasil"
+      : bid === 77 || /inter/i.test(org) ? "Banco Inter" : "";
     return { linhas, saldo, cartao, banco };
   }
   function splitCSVLine(line, sep) {
@@ -4145,11 +4155,13 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       const desc = limparDescricao(x.desc);
       const importId = x.fitid ? "ofx:" + String(x.fitid).replace(/\s/g, "").slice(0, 64) : "";
       let status = "nova";
-      if (contaId && importId && db.lancamentos.some(l => l.contaId === contaId && l.importId === importId)) status = "importada";
+      if (ehInvestimento(x.desc)) status = "investimento";
+      else if (contaId && importId && db.lancamentos.some(l => l.contaId === contaId && l.importId === importId)) status = "importada";
       else if (db.lancamentos.some(l => l.tipo === tipo && l.data === x.data && Number(l.cents) === cents && (!contaId || !l.contaId || l.contaId === contaId))) status = "duplicada";
       else if (importId && vistos.has(importId)) status = "duplicada";   // mesmo id repetido no arquivo
       if (importId) vistos.add(importId);
       const sug = sugerir(desc, tipo, historico);
+      if (status === "investimento" && tipo === "receita") { const mc = db.categorias.find(c => c.tipo === "receita" && c.movimentacaoCapital); if (mc) sug.catId = mc.id; }
       return { i, data: x.data, desc, cents, tipo, importId, status, sel: status === "nova", catId: sug.catId, pagamento: sug.pagamento };
     });
     renderImpPreview();
@@ -4184,10 +4196,12 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       $("#imp-tools").hidden = true; $("#imp-go").disabled = true;
       return;
     }
-    const nDup = rows.filter(r => r.status !== "nova").length;
+    const nDup = rows.filter(r => r.status === "importada" || r.status === "duplicada").length;
+    const nInv = rows.filter(r => r.status === "investimento").length;
     const datas = rows.map(r => r.data).sort();
     info.append(el("p", "m-0", `${imp.tipoArq}${imp.banco ? " do " + imp.banco : ""}: ${rows.length} transação(ões) de ${fmtDate(datas[0])} a ${fmtDate(datas[datas.length - 1])}.` +
       (nDup ? ` ${nDup} parece(m) já estar no app e ficou(aram) desmarcada(s).` : "") + " Confira a categoria de cada linha antes de importar."));
+    if (nInv) info.append(el("p", "text-sm muted m-0", `${nInv} linha(s) são aplicação ou resgate automático (como o BB Rende Fácil) e ficaram desmarcadas: é dinheiro indo e voltando do investimento, não gasto nem receita. Deixando de fora, o saldo da conta no app soma a conta corrente e o que está aplicado automaticamente.`));
     $("#imp-tools").hidden = false;
     catOptions($("#imp-fill-cat"), "despesa", "");
     $("#imp-fill-cat").firstChild.textContent = "Escolher…";
@@ -4209,7 +4223,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         pg.value = r.pagamento;
         pg.addEventListener("change", () => { r.pagamento = pg.value; });
       }
-      const tag = r.status === "importada" ? el("span", "imp-tag dup", "Já importada")
+      const tag = r.status === "investimento" ? el("span", "imp-tag dup", r.tipo === "receita" ? "Resgate automático" : "Aplicação automática")
+        : r.status === "importada" ? el("span", "imp-tag dup", "Já importada")
         : r.status === "duplicada" ? el("span", "imp-tag dup", "Possível duplicada") : el("span", "imp-tag nova", "Nova");
       const tr = el("tr", r.status !== "nova" ? "dup" : "",
         el("td", "", ck), el("td", "", fmtDate(r.data)), el("td", "", ds),
@@ -4270,7 +4285,9 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const antigos = novos.filter(l => l.data < conta.dataSaldo).length;
     res.append(el("p", "m-0 font-semibold", `${novos.length} lançamento(s) importado(s) para ${conta.nome}.`));
     if (antigos) res.append(el("p", "text-sm m-0", `${antigos} deles são de antes da data do saldo inicial da conta (${fmtDate(conta.dataSaldo)}) e não entram no saldo.`));
-    if (imp.saldo && imp.saldo.data >= conta.dataSaldo) {
+    const temInvest = imp.rows.some(r => r.status === "investimento");
+    if (imp.saldo && temInvest) res.append(el("p", "text-sm m-0 muted", "Não conferi o saldo: com aplicação automática, o saldo do extrato mostra só a conta corrente, sem o que está aplicado."));
+    else if (imp.saldo && imp.saldo.data >= conta.dataSaldo) {
       const app = contaSaldo(conta, imp.saldo.data);
       const diff = imp.saldo.cents - app;
       if (diff === 0) res.append(el("p", "text-sm m-0 income", `Saldo conferido: o banco e o app mostram ${fmtSigned(app)} em ${fmtDate(imp.saldo.data)}.`));
