@@ -1600,7 +1600,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
   <div>
     <header>
       <h2 id="dlg-cat-title">Criar nova categoria</h2>
-      <p class="muted text-sm">Escolha o nome e se a categoria é de receita ou despesa.</p>
+      <p class="muted text-sm">Escolha o nome da categoria.</p>
     </header>
     <form id="form-cat" novalidate>
       <section class="stack gap-3 mt-3">
@@ -1895,7 +1895,10 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     "Reembolso", "Outras Receitas"
   ];
   const MOV_CAPITAL = "Resgate de investimento";
+  // Cadastra as categorias de receita padrão só quando não existe nenhuma:
+  // assim as que a pessoa editar ou excluir não voltam sozinhas.
   function loadReceitaCats() {
+    if (db.categorias.some(c => c.tipo === "receita")) return;
     const nomes = RECEITA_CATS_PADRAO.slice();
     nomes.forEach(n => {
       if (!db.categorias.some(c => c.tipo === "receita" && normName(c.nome) === normName(n))) {
@@ -1905,6 +1908,19 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     if (!db.categorias.some(c => c.tipo === "receita" && c.nome === MOV_CAPITAL)) {
       db.categorias.push({ id: "rc-resgate", nome: MOV_CAPITAL, tipo: "receita", grupoId: null, budgetDefault: null, movimentacaoCapital: true });
     }
+  }
+  function recCatOf(l) {
+    return db.categorias.find(c => c.tipo === "receita" && ((l.catId && c.id === l.catId) || c.nome === l.categoria)) || null;
+  }
+  function isMovCapital(l) {
+    const c = recCatOf(l);
+    return c ? !!c.movimentacaoCapital : l.categoria === MOV_CAPITAL;
+  }
+  // Lançamentos que usam a categoria (receitas guardam também o nome).
+  function catUses(c) {
+    return db.lancamentos.filter(l => c.tipo === "receita"
+      ? l.tipo === "receita" && ((l.catId && l.catId === c.id) || l.categoria === c.nome)
+      : l.catId === c.id);
   }
   function fillRecCatSelect(selectedVal) {
     const sel = $("#rec-cat");
@@ -2008,7 +2024,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
   let legacyExcluded = 0;
   function summaryIncomes(ym) {
     return db.lancamentos.filter(l => l.tipo === "receita" && normDateMonth(l.data) === ym &&
-      Number.isFinite(Number(l.cents)) && Number(l.cents) > 0 && l.categoria !== "Resgate de investimento");
+      Number.isFinite(Number(l.cents)) && Number(l.cents) > 0 && !isMovCapital(l));
   }
   function summaryExpenses(ym) {
     legacyExcluded = 0;
@@ -2312,7 +2328,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       const sign = l.tipo === "receita" ? "+" : "−";
       const valCell = el("td", "num text-right font-semibold " + (l.tipo === "receita" ? "income income-row" : "expense"),
         `${sign} ${fmtBRL(l.cents)}`);
-      const rowTipo = l.tipo === "receita" ? (l.categoria === "Resgate de investimento" ? "Movimentação de capital" : "Receita") : "Despesa";
+      const rowTipo = l.tipo === "receita" ? (isMovCapital(l) ? "Movimentação de capital" : "Receita") : "Despesa";
       if (l.incompleto) valCell.append(el("div", "text-xs muted", "Não consolidada por competência"));
       const cells = [
         el("td", "", fmtDate(l.data)),
@@ -2450,20 +2466,6 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       const box = $(tipo === "despesa" ? "#cat-list-expense" : "#cat-list-income");
       box.replaceChildren();
       const cats = db.categorias.filter(c => c.tipo === tipo);
-      if (tipo === "receita") {
-        cats.forEach(c => {
-          const used = db.lancamentos.filter(l => l.tipo === "receita" && l.categoria === c.nome).length;
-          box.append(el("div", "cat-item row between items-center",
-            el("div", "",
-              el("div", "text-xs muted", "Receita"),
-              el("div", "font-semibold", c.nome),
-              el("div", "text-xs muted", c.movimentacaoCapital ? "Movimentação de capital — não é receita efetiva" : "Receita"),
-              el("div", "text-xs muted", used ? `${used} ${used === 1 ? "lançamento usa" : "lançamentos usam"} esta categoria` : "Sem lançamentos — pode ser excluída")),
-            el("div", "row gap-2 items-center",
-              el("span", "badge rec-badge", used ? `${used} uso${used === 1 ? "" : "s"}` : "Livre"))));
-        });
-        return;
-      }
       if (!cats.length) {
         box.append(el("div", "empty-state" + (tipo === "receita" ? " rec-empty-state" : ""),
           el("strong", "", "Nenhuma categoria de " + (tipo === "despesa" ? "despesa" : "receita")),
@@ -2471,8 +2473,8 @@ body { background: var(--ui-bg); color: var(--ui-text); }
         return;
       }
       cats.forEach(c => {
-        const used = db.lancamentos.filter(l => l.catId === c.id).length;
-      const g = grupoOf(c);
+        const used = catUses(c).length;
+        const g = grupoOf(c);
         const editB = el("button", "btn", "Editar");
         editB.type = "button"; editB.dataset.variant = "outline"; editB.dataset.size = "sm";
         editB.addEventListener("click", () => openCat(c.id));
@@ -2481,11 +2483,11 @@ body { background: var(--ui-bg); color: var(--ui-text); }
         delB.addEventListener("click", () => confirmDeleteCat(c.id));
         box.append(el("div", "cat-item row between items-center",
           el("div", "",
-            el("div", "text-xs muted", g ? g.nome : "Sem grupo"),
+            el("div", "text-xs muted", c.tipo === "receita" ? "Receita" : (g ? g.nome : "Sem grupo")),
             el("div", "font-semibold", c.nome),
             el("div", "text-xs muted", c.tipo === "despesa"
               ? "Classificação: " + (c.budgetDefault ? BUDGET_LABELS[c.budgetDefault] : "não definida")
-              : "Receita"),
+              : (c.movimentacaoCapital ? "Movimentação de capital — não é receita efetiva" : "Receita")),
             el("div", "text-xs muted", used ? `${used} ${used === 1 ? "lançamento usa" : "lançamentos usam"} esta categoria` : "Sem lançamentos — pode ser excluída")),
           el("div", "row gap-2 items-center",
             el("span", "badge " + (used ? "" : ""), used ? `${used} uso${used === 1 ? "" : "s"}` : "Livre"),
@@ -2496,6 +2498,9 @@ body { background: var(--ui-bg); color: var(--ui-text); }
 
   // ---------- Category dialog ----------
   let editingCatId = null;
+  // true quando a pessoa clicou em "Editar": mudar o nome renomeia a categoria.
+  // false quando a categoria veio de uma sugestão enquanto criava uma nova.
+  let catEditLocked = false;
   function clearErrors(ids) { ids.forEach(id => { const e = document.getElementById(id); if (e) e.textContent = ""; }); }
   function normName(s) {
     return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -2538,12 +2543,10 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     closeSuggest();
     $("#cat-match").textContent = "";
     editingCatId = cat.id;
+    catEditLocked = false;
     $("#dlg-cat-title").textContent = "Editar categoria";
     $("#cat-nome").value = cat.nome;
-    document.querySelectorAll('input[name="cat-tipo"]').forEach(r => {
-      r.checked = r.value === cat.tipo;
-      r.disabled = db.lancamentos.some(l => l.catId === cat.id);
-    });
+    setCatDialogTipo(cat.tipo);
     $("#cat-match").textContent = `Categoria existente selecionada: ${cat.nome} - ${cat.tipo}. Você está visualizando/editando ela.`;
   }
   function updateMatchMessage() {
@@ -2593,7 +2596,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     else $("#cat-nome").removeAttribute("aria-activedescendant");
   }
   $("#cat-nome").addEventListener("input", () => {
-    if (editingCatId) {
+    if (editingCatId && !catEditLocked) {
       const c = db.categorias.find(x => x.id === editingCatId);
       if (c && normName($("#cat-nome").value) !== normName(c.nome)) { editingCatId = null; }
     }
@@ -2616,29 +2619,29 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     db.grupos.forEach(g => { const o = el("option", "", g.nome); o.value = g.id; selectEl.append(o); });
     selectEl.value = selectedId && db.grupos.some(g => g.id === selectedId) ? selectedId : "";
   }
+  // Receita não tem grupo nem classificação: esconde esses campos.
+  function setCatDialogTipo(tipo) {
+    $('input[name="cat-tipo"]').value = tipo;
+    const rec = tipo === "receita";
+    $("#cat-grupo").closest(".field").hidden = rec;
+    $("#cat-budget-wrap").hidden = rec;
+  }
   function openCat(id, preset) {
     editingCatId = id || null;
+    catEditLocked = !!id;
     closeSuggest();
     $("#cat-match").textContent = "";
     $("#cat-match").classList.remove("exact");
     const c = id ? db.categorias.find(x => x.id === id) : null;
+    setCatDialogTipo(c ? c.tipo : (preset && preset.tipo) || "despesa");
     $("#dlg-cat-title").textContent = c ? "Editar categoria" : "Criar nova categoria";
     $("#cat-nome").value = c ? c.nome : "";
     fillGroupSelect($("#cat-grupo"), c ? c.grupoId : (preset ? preset.grupoId : ""));
-    if (!c && preset && preset.tipo) {
-      const r = document.querySelector('input[name="cat-tipo"][value="' + preset.tipo + '"]');
-      if (r) r.checked = true;
-    }
     $("#cat-grupo-help").textContent = db.grupos.length
       ? "Escolha o grupo ao qual esta categoria pertence."
       : "Você ainda não tem grupos. Crie um para associar esta categoria.";
     $("#cat-grupo").disabled = !db.grupos.length;
     $("#cat-budget").value = c && c.budgetDefault ? c.budgetDefault : "";
-    $("#cat-budget-wrap").style.display = "";
-    document.querySelectorAll('input[name="cat-tipo"]').forEach(r => {
-      r.checked = !!c && r.value === c.tipo;
-      r.disabled = !!(c && db.lancamentos.some(l => l.catId === c.id));
-    });
     clearErrors(["err-cat-nome", "err-cat-tipo", "err-cat-grupo"]);
     $("#dlg-cat").showModal();
     setTimeout(() => $("#cat-nome").focus(), 30);
@@ -2647,15 +2650,13 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     e.preventDefault();
     clearErrors(["err-cat-nome", "err-cat-tipo"]);
     const nome = $("#cat-nome").value.trim();
-    const tipoRadio = document.querySelector('input[name="cat-tipo"]:checked');
-    const tipo = tipoRadio ? tipoRadio.value : "";
-    const grupoId = $("#cat-grupo").value;
+    const tipo = $('input[name="cat-tipo"]').value === "receita" ? "receita" : "despesa";
+    const grupoId = tipo === "receita" ? null : $("#cat-grupo").value;
     const budgetDefault = $("#cat-budget").value || null;
     let ok = true;
     clearErrors(["err-cat-grupo"]);
     if (!nome) { $("#err-cat-nome").textContent = "Informe o nome da categoria."; ok = false; }
-    if (!tipo) { $("#err-cat-tipo").textContent = "Escolha se a categoria é Receita ou Despesa."; ok = false; }
-    if (!grupoId) {
+    if (tipo === "despesa" && !grupoId) {
       $("#err-cat-grupo").textContent = db.grupos.length ? "Selecione um grupo para a categoria." : "Crie um grupo antes de salvar a categoria.";
       ok = false;
     }
@@ -2665,8 +2666,9 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     if (!ok) return;
     if (editingCatId) {
       const c = db.categorias.find(x => x.id === editingCatId);
-      const usedDifferentType = c.tipo !== tipo && db.lancamentos.some(l => l.catId === c.id);
-      if (usedDifferentType) { $("#err-cat-tipo").textContent = "Esta categoria já tem lançamentos; o tipo não pode ser alterado."; return; }
+      if (c.tipo !== tipo && catUses(c).length) { $("#err-cat-nome").textContent = "Esta categoria já tem lançamentos; o tipo não pode ser alterado."; return; }
+      // Receitas guardam o nome da categoria: renomear atualiza os lançamentos.
+      if (c.tipo === "receita") catUses(c).forEach(l => { l.categoria = nome; l.catId = c.id; });
       c.nome = nome; c.tipo = tipo; c.grupoId = grupoId;
       c.budgetDefault = tipo === "despesa" ? budgetDefault : null;
       toast("Categoria atualizada.");
@@ -3145,7 +3147,7 @@ parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: total, dataCompra: da
   function confirmDeleteCat(id) {
     const c = db.categorias.find(x => x.id === id);
     if (!c) return;
-    const used = db.lancamentos.filter(l => l.catId === id).length;
+    const used = catUses(c).length;
     if (used) {
       askConfirm("Não é possível excluir",
         `A categoria "${c.nome}" está sendo usada em ${used} ${used === 1 ? "lançamento" : "lançamentos"}. Exclua ou altere esses lançamentos antes de remover a categoria.`,
@@ -3248,12 +3250,12 @@ parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: total, dataCompra: da
     $("#cat-seg-despesa").setAttribute("aria-selected", String(d));
     $("#cat-seg-receita").setAttribute("aria-selected", String(!d));
     $("#cat-seg-title").textContent = d ? "Categorias de despesa" : "Categorias de receita";
-    $("#cat-seg-help").textContent = d ? "Categorias com lançamentos não podem ser excluídas." : "Categorias de receita aparecem no formulário Adicionar receita. Resgate de investimento é movimentação de capital.";
-    $("#btn-new-cat").hidden = !d;
+    $("#cat-seg-help").textContent = d ? "Categorias com lançamentos não podem ser excluídas." : "Categorias de receita aparecem no formulário Adicionar receita. Categorias com lançamentos não podem ser excluídas.";
+    $("#btn-new-cat").hidden = false;
   }
   $("#cat-seg-despesa").addEventListener("click", () => setCatSeg("despesa"));
   $("#cat-seg-receita").addEventListener("click", () => setCatSeg("receita"));
-  $("#btn-new-cat").addEventListener("click", () => openCat());
+  $("#btn-new-cat").addEventListener("click", () => openCat(null, { tipo: $("#cat-seg-switch").dataset.flow === "receita" ? "receita" : "despesa" }));
 
   $("#btn-cat-new-grp").addEventListener("click", () => promptCreateGroup(g => fillGroupSelect($("#cat-grupo"), g.id)));
   // Dentro do painel do Claude (página num iframe), downloads e impressão do
