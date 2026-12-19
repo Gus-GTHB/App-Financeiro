@@ -2201,12 +2201,13 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         db.contas = Array.isArray(db.contas) ? db.contas : [];
         db.faturas = Array.isArray(db.faturas) ? db.faturas : [];
         db.importacoes = Array.isArray(db.importacoes) ? db.importacoes : [];
+        db.pulados = Array.isArray(db.pulados) ? db.pulados : [];
         loadReceitaCats();
         migrar();
         return;
       }
     } catch (e) { /* ignore corrupted */ }
-    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], migracoes: { avulsas: true } };
+    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], pulados: [], migracoes: { avulsas: true } };
     loadBudgetStructure();
     loadReceitaCats();
     save();
@@ -3972,10 +3973,12 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     $("#err-fat").textContent = "";
     const dest = fatDestino();
     const marcaSujo = () => { fatDraft.dirty = true; atualizarTotalFat(); };
+    const pulBox = desenharPulados(dest);
     if (!fatDraft.rows.length) {
       box.append(el("p", "text-sm muted m-0", dest.cartaoId
         ? "Nenhuma compra no crédito deste cartão neste mês. Importe a fatura ou use Adicionar compra."
         : "Nenhum lançamento desta conta neste mês. Importe o extrato ou use os botões de adicionar."));
+      if (pulBox) box.append(pulBox);
       atualizarTotalFat();
       return;
     }
@@ -4017,7 +4020,38 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const table = el("table", "imp-table");
     table.append(el("thead", "", el("tr", "", ...["Data", "Descrição", "Valor (R$)", "Categoria", ""].map(t => el("th", "", t)))), tb);
     box.append(table);
+    if (pulBox) box.append(pulBox);
     atualizarTotalFat();
+  }
+  const MOTIVO_PULADO = { investimento: "Aplicação/resgate automático", duplicada: "Possível duplicada", pagfatura: "Pagamento da fatura",
+    estorno: "Estorno ou crédito", nova: "Desmarcada na importação" };
+  // Linhas que ficaram de fora na importação deste destino e mês.
+  function desenharPulados(dest) {
+    const ym = $("#fat-mes").value;
+    const usados = new Set(fatDraft.rows.map(r => r.puladoId).filter(Boolean));
+    const ps = db.pulados.filter(x => normDateMonth(x.data) === ym && !usados.has(x.id) &&
+      (dest.cartaoId ? x.cartaoId === dest.cartaoId : x.contaId === dest.contaId)).sort((a, b) => a.data.localeCompare(b.data));
+    if (!ps.length) return null;
+    const tb = el("tbody");
+    ps.forEach(x => {
+      const add = el("button", "btn", "Adicionar"); add.type = "button"; add.dataset.variant = "outline"; add.dataset.size = "sm";
+      add.addEventListener("click", () => {
+        fatDraft.rows.push({ id: null, kind: "lanc", tipo: x.tipo, data: x.data, desc: x.desc || "", valor: centsToInput(x.cents),
+          catId: db.categorias.some(c => c.id === x.catId && c.tipo === x.tipo) ? x.catId : "", removida: false, parcela: null, puladoId: x.id });
+        fatDraft.rows.sort((a, b) => a.data.localeCompare(b.data));
+        fatDraft.dirty = true;
+        drawFatura();
+      });
+      tb.append(el("tr", "dup", el("td", "", fmtDate(x.data)), el("td", "", x.desc || "Sem descrição"),
+        el("td", "num " + (x.tipo === "receita" ? "income" : "expense"), (x.tipo === "receita" ? "+ " : "− ") + fmtBRL(x.cents)),
+        el("td", "", el("span", "imp-tag dup", MOTIVO_PULADO[x.motivo] || "Fora da importação")), el("td", "", add)));
+    });
+    const table = el("table", "imp-table");
+    table.append(el("thead", "", el("tr", "", ...["Data", "Descrição", "Valor", "Motivo", ""].map(t => el("th", "", t)))), tb);
+    return el("div", "stack gap-1 mt-3",
+      el("div", "text-sm font-semibold", `Não importados (${ps.length})`),
+      el("p", "text-xs muted m-0", "Linhas do arquivo que ficaram de fora e não contam nos saldos. Clique em Adicionar, escolha a categoria e salve."),
+      table);
   }
   function atualizarTotalFat() {
     const vivos = fatDraft.rows.filter(r => !r.removida);
@@ -4073,15 +4107,20 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       else l.budget = cat.budgetDefault || null;
       if (dest.cartaoId) Object.assign(l, { pagamento: "credito", cartaoId: dest.cartaoId });
       else l.contaId = dest.contaId;
+      const pu = r.puladoId ? db.pulados.find(x => x.id === r.puladoId) : null;
+      if (pu) { l.importLote = pu.importLote; if (pu.importId) l.importId = pu.importId; }
       return l;
     });
+    const usadosP = new Set(ativos.map(r => r.puladoId).filter(Boolean));
+    const antesP = db.pulados;
     const faturas = antesF.filter(f => !remover.has(f.id)).map(f => {
       const r = porId.get(f.id);
       return r && r.kind === "fatura" ? Object.assign({}, f, { data: r.data, desc: limparDescricao(r.desc), cents: parseCents(r.valor) }) : f;
     });
     db.lancamentos = editados.concat(novos);
     db.faturas = faturas;
-    if (!save()) { db.lancamentos = antes; db.faturas = antesF; err.textContent = "Não foi possível salvar. Nada foi alterado. Tente novamente."; return; }
+    db.pulados = antesP.filter(x => !usadosP.has(x.id));
+    if (!save()) { db.lancamentos = antes; db.faturas = antesF; db.pulados = antesP; err.textContent = "Não foi possível salvar. Nada foi alterado. Tente novamente."; return; }
     fatDraft = null;
     renderAll();
     toast(dest.cartaoId ? "Fatura atualizada." : "Extrato atualizado.");
@@ -4109,12 +4148,13 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       });
       const desf = el("button", "btn", "Desfazer"); desf.type = "button"; desf.dataset.variant = "ghost"; desf.dataset.size = "sm";
       desf.addEventListener("click", () => askConfirm("Desfazer esta importação?",
-        `${ainda} lançamento(s) que vieram desta importação (${destino}, ${fmtDate(h.de)} a ${fmtDate(h.ate)}) serão excluídos, mesmo os que você editou depois. Os lançamentos feitos à mão não mudam.`, () => {
-          const antes = db.lancamentos, antesF = db.faturas, antesH = db.importacoes;
+        `${ainda} lançamento(s) que vieram desta importação (${destino}, ${fmtDate(h.de)} a ${fmtDate(h.ate)}) serão excluídos, mesmo os que você editou depois, junto com as linhas que ficaram de fora. Os lançamentos feitos à mão não mudam.`, () => {
+          const antes = db.lancamentos, antesF = db.faturas, antesH = db.importacoes, antesP = db.pulados;
           db.lancamentos = antes.filter(l => l.importLote !== h.id);
           db.faturas = antesF.filter(f => f.importLote !== h.id);
           db.importacoes = antesH.filter(x => x.id !== h.id);
-          if (!save()) { db.lancamentos = antes; db.faturas = antesF; db.importacoes = antesH; return false; }
+          db.pulados = antesP.filter(x => x.importLote !== h.id);
+          if (!save()) { db.lancamentos = antes; db.faturas = antesF; db.importacoes = antesH; db.pulados = antesP; return false; }
           fatDraft = null;
           toast("Importação desfeita."); renderAll();
         }, { okLabel: "Desfazer importação", errorMsg: "Não foi possível desfazer. Nada foi alterado. Tente novamente." }));
@@ -4124,7 +4164,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         el("td", "", destino),
         el("td", "", h.tipoArq + (h.banco ? " · " + h.banco : "")),
         el("td", "", `${fmtDate(h.de)} a ${fmtDate(h.ate)}`),
-        el("td", "num", String(ainda) + (ainda !== h.qtd ? ` de ${h.qtd}` : "")),
+        el("td", "num", String(ainda) + (ainda < h.qtd ? ` de ${h.qtd}` : "") + (db.pulados.some(x => x.importLote === h.id) ? ` (+${db.pulados.filter(x => x.importLote === h.id).length} fora)` : "")),
         el("td", "num", (h.entradas ? "+ " + fmtBRL(h.entradas) + " " : "") + (h.saidas ? "− " + fmtBRL(h.saidas) : "")),
         el("td", "", el("div", "row gap-1", ver, desf))));
     });
@@ -4517,8 +4557,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         else if (importId && db.lancamentos.some(l => l.cartaoId === cartaoId && l.importId === importId)) status = "importada";
         else if (db.lancamentos.some(l => l.tipo === "despesa" && l.pagamento === "credito" && l.data === x.data && Number(l.cents) === cents)) status = "duplicada";
       }
-      else if (ehInvestimento(x.desc)) status = "investimento";
       else if (contaId && importId && (db.lancamentos.some(l => l.contaId === contaId && l.importId === importId) || db.faturas.some(f => f.contaId === contaId && f.importId === importId))) status = "importada";
+      else if (ehInvestimento(x.desc)) status = "investimento";
       else if (tipo === "despesa" && db.faturas.some(f => f.data === x.data && Number(f.cents) === cents && (!contaId || f.contaId === contaId))) status = "duplicada";
       else if (db.lancamentos.some(l => l.tipo === tipo && l.data === x.data && Number(l.cents) === cents && (!contaId || !l.contaId || l.contaId === contaId))) status = "duplicada";
       else if (importId && vistos.has(importId)) status = "duplicada";   // mesmo id repetido no arquivo
@@ -4675,11 +4715,21 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       contaId: contaId || "", cartaoId: cartaoId || "", de: datasImp[0] || "", ate: datasImp[datasImp.length - 1] || "", qtd: todos.length,
       entradas: novos.filter(l => l.tipo === "receita").reduce((s, l) => s + l.cents, 0),
       saidas: novos.filter(l => l.tipo === "despesa").reduce((s, l) => s + l.cents, 0) + fats.reduce((s, f) => s + f.cents, 0) };
-    const antes = db.lancamentos.slice(), antesF = db.faturas.slice(), antesH = db.importacoes.slice();
+    // Linhas desmarcadas (menos as que já estão no app): ficam guardadas para adicionar depois.
+    const jaPulado = new Set(db.pulados.filter(x => x.importId && (contaId ? x.contaId === contaId : x.cartaoId === cartaoId)).map(x => x.importId));
+    const pul = imp.rows.filter(r => !r.sel && r.status !== "importada" && !(r.importId && jaPulado.has(r.importId))).map((r, k) => {
+      const x = { id: "p" + Date.now() + "_" + k + Math.floor(Math.random() * 1000), importLote: lote, tipo: r.tipo, data: r.data,
+        desc: r.desc, cents: r.cents, motivo: r.status, catId: String(r.catId || "").startsWith("fatura:") ? "" : (r.catId || "") };
+      if (contaId) x.contaId = contaId; else x.cartaoId = cartaoId;
+      if (r.importId) x.importId = r.importId;
+      return x;
+    });
+    hist.pulados = pul.length;
+    const antes = db.lancamentos.slice(), antesF = db.faturas.slice(), antesH = db.importacoes.slice(), antesP = db.pulados.slice();
     db.lancamentos = antes.concat(novos);
     db.faturas = antesF.concat(fats);
-    if (todos.length) db.importacoes = antesH.concat(hist);
-    if (!save()) { db.lancamentos = antes; db.faturas = antesF; db.importacoes = antesH; $("#err-imp-geral").textContent = "Não foi possível salvar. Nada foi importado. Tente novamente."; return; }
+    if (todos.length) { db.importacoes = antesH.concat(hist); db.pulados = antesP.concat(pul); }
+    if (!save()) { db.lancamentos = antes; db.faturas = antesF; db.importacoes = antesH; db.pulados = antesP; $("#err-imp-geral").textContent = "Não foi possível salvar. Nada foi importado. Tente novamente."; return; }
     renderAll();
     toast(`${novos.length + fats.length} item(ns) importado(s).`);
     // Resultado e conferência de saldo
@@ -4724,6 +4774,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (!Array.isArray(db.contas)) db.contas = [];
     if (!Array.isArray(db.faturas)) db.faturas = [];
     if (!Array.isArray(db.importacoes)) db.importacoes = [];
+    if (!Array.isArray(db.pulados)) db.pulados = [];
     renderContas();
     refreshPagFilter();
     renderCartoes();
@@ -5010,7 +5061,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       raw = localStorage.getItem(KEY);
       data = raw === null ? { grupos: [], categorias: [], lancamentos: [] } : JSON.parse(raw);
       if (!data || typeof data !== "object") throw new Error("estado inválido");
-      const colecoes = ["grupos", "categorias", "lancamentos", "cartoes", "contas", "faturas", "importacoes"];
+      const colecoes = ["grupos", "categorias", "lancamentos", "cartoes", "contas", "faturas", "importacoes", "pulados"];
       colecoes.forEach(c => { if (!Array.isArray(data[c])) data[c] = []; });
       const now = new Date();
       const pad = (n) => String(n).padStart(2, "0");
@@ -5030,7 +5081,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           cartoes: data.cartoes,
           contas: data.contas,
           faturas: data.faturas,
-          importacoes: data.importacoes
+          importacoes: data.importacoes,
+          pulados: data.pulados
         },
         contagens: {
           grupos: data.grupos.length,
@@ -5039,7 +5091,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           cartoes: data.cartoes.length,
           contas: data.contas.length,
           faturas: data.faturas.length,
-          importacoes: data.importacoes.length
+          importacoes: data.importacoes.length,
+          pulados: data.pulados.length
         }
       };
       const json = JSON.stringify(backup, null, 2);
@@ -5048,7 +5101,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         Array.isArray(reparsed.colecoes[c]) &&
         reparsed.colecoes[c].length === data[c].length &&
         reparsed.contagens[c] === data[c].length
-      ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos, cartoes: data.cartoes, contas: data.contas, faturas: data.faturas, importacoes: data.importacoes });
+      ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos, cartoes: data.cartoes, contas: data.contas, faturas: data.faturas, importacoes: data.importacoes, pulados: data.pulados });
       if (!ok) throw new Error("validação falhou");
       const r = await saveFile(`backup-financas-${stamp}.json`, json, "application/json");
       if (r === "declined") { status.textContent = "Exportação cancelada. Nenhum arquivo foi salvo."; return; }
@@ -5080,7 +5133,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         throw new Error("O backup parece corrompido (as contagens não batem).");
     });
     // Backups antigos não têm cartões: nesse caso os cartões atuais ficam como estão.
-    ["cartoes", "contas", "faturas", "importacoes"].forEach(k => {
+    ["cartoes", "contas", "faturas", "importacoes", "pulados"].forEach(k => {
       if (col[k] !== undefined && (!Array.isArray(col[k]) || !col[k].every(it => it && typeof it === "object" && !Array.isArray(it))))
         throw new Error(`O backup tem itens inválidos em "${k}".`);
     });
@@ -5089,6 +5142,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (Array.isArray(col.contas)) dados.contas = col.contas;
     if (Array.isArray(col.faturas)) dados.faturas = col.faturas;
     if (Array.isArray(col.importacoes)) dados.importacoes = col.importacoes;
+    if (Array.isArray(col.pulados)) dados.pulados = col.pulados;
     return { backup: b, dados };
   }
   function importBackupFile(file) {
