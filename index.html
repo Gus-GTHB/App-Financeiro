@@ -3032,11 +3032,22 @@ parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: total, dataCompra: da
   // ---------- Confirm dialog ----------
   let pendingConfirm = null;
   let confirmBusy = false;
-  function askConfirm(title, msg, fn) {
+  let confirmErrorMsg = "";
+  // opts (opcional): { okLabel, destructive, errorMsg, onCancel }
+  let confirmOnCancel = null;
+  function askConfirm(title, msg, fn, opts) {
+    opts = opts || {};
     $("#confirm-title").textContent = title;
     $("#confirm-msg").textContent = msg;
+    $("#confirm-msg").style.whiteSpace = "pre-line";
     $("#confirm-error").textContent = "";
-    $("#confirm-ok").disabled = false;
+    const ok = $("#confirm-ok");
+    ok.disabled = false;
+    ok.textContent = opts.okLabel || "Excluir";
+    if (opts.destructive === false) ok.removeAttribute("data-variant");
+    else ok.setAttribute("data-variant", "destructive");
+    confirmErrorMsg = opts.errorMsg || "Não foi possível excluir o lançamento. Nada foi removido. Tente novamente.";
+    confirmOnCancel = opts.onCancel || null;
     pendingConfirm = fn;
     $("#dlg-confirm").showModal();
   }
@@ -3056,14 +3067,18 @@ parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: total, dataCompra: da
     confirmBusy = false;
     if (removed) {
       $("#confirm-ok").disabled = false;
+      confirmOnCancel = null;
       $("#dlg-confirm").close();
     } else {
       pendingConfirm = fn;
       $("#confirm-ok").disabled = false;
-      $("#confirm-error").textContent = "Não foi possível excluir o lançamento. Nada foi removido. Tente novamente.";
+      $("#confirm-error").textContent = confirmErrorMsg;
     }
   });
   $("#dlg-confirm").addEventListener("close", () => {
+    const onCancel = confirmOnCancel;
+    confirmOnCancel = null;
+    if (onCancel) { try { onCancel(); } catch (e) { /* ignore */ } }
     pendingConfirm = null;
     confirmBusy = false;
     $("#confirm-ok").disabled = false;
@@ -3238,8 +3253,55 @@ parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: total, dataCompra: da
   $("#btn-new-cat").addEventListener("click", () => openCat());
 
   $("#btn-cat-new-grp").addEventListener("click", () => promptCreateGroup(g => fillGroupSelect($("#cat-grupo"), g.id)));
-  $("#btn-print").addEventListener("click", () => { toast("Abrindo impressão do resumo…"); window.print(); });
-  function exportBackup() {
+  // Dentro do painel do Claude (página num iframe), downloads e impressão do
+  // navegador são bloqueados: usamos claude.use("downloads") quando existe.
+  function inFrame() { try { return window.self !== window.top; } catch (e) { return true; } }
+  async function claudeDownloads() {
+    if (!inFrame() || !window.claude || typeof window.claude.use !== "function") return null;
+    try { return await window.claude.use("downloads"); } catch (e) { return null; }
+  }
+  // Resolve "saved" (salvo), "declined" (pessoa cancelou) ou lança erro.
+  async function saveFile(filename, text, mime) {
+    const dl = await claudeDownloads();
+    if (dl) {
+      try { await dl.save({ filename, data: text }); return "saved"; }
+      catch (e) { if (e && e.code === "declined") return "declined"; throw e; }
+    }
+    const url = URL.createObjectURL(new Blob([text], { type: mime }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return "saved";
+  }
+  function fileStamp() {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
+  }
+  // Cópia do resumo como página própria, que abre a impressão ao ser aberta.
+  function printableResumo() {
+    const doc = document.documentElement.cloneNode(true);
+    doc.querySelectorAll("script, dialog, .toaster").forEach(n => n.remove());
+    const body = doc.querySelector("body");
+    const sc = document.createElement("script");
+    sc.textContent = "addEventListener('load',function(){setTimeout(function(){window.print()},300)})";
+    body.appendChild(sc);
+    return "<!DOCTYPE html>\n" + doc.outerHTML;
+  }
+  $("#btn-print").addEventListener("click", async () => {
+    if (!inFrame()) { toast("Abrindo impressão do resumo…"); window.print(); return; }
+    try {
+      const r = await saveFile(`resumo-financas-${fileStamp()}.html`, printableResumo(), "text/html");
+      if (r === "saved") toast("Resumo salvo. Abra o arquivo no navegador para imprimir ou salvar em PDF.");
+    } catch (e) {
+      toast("Não foi possível salvar o resumo para impressão aqui. Abra o app fora do Claude para imprimir.", "error");
+    }
+  });
+  async function exportBackup() {
     const status = $("#backup-status");
     status.textContent = "";
     let raw;
@@ -3280,15 +3342,8 @@ parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: total, dataCompra: da
         reparsed.contagens[c] === data[c].length
       ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos });
       if (!ok) throw new Error("validação falhou");
-      const blob = new Blob([json], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `backup-financas-${stamp}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const r = await saveFile(`backup-financas-${stamp}.json`, json, "application/json");
+      if (r === "declined") { status.textContent = "Exportação cancelada. Nenhum arquivo foi salvo."; return; }
       status.textContent = vazio ? "Backup vazio exportado." : "Backup exportado.";
     } catch (e) {
       status.textContent = "Falha ao ler ou gerar o backup. Nenhum arquivo foi baixado. Tente novamente.";
@@ -3332,22 +3387,28 @@ parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: total, dataCompra: da
       let quando = "";
       const dt = parsed.backup.exportadoEm ? new Date(parsed.backup.exportadoEm) : null;
       if (dt && !isNaN(dt)) quando = ` exportado em ${dt.toLocaleString("pt-BR")}`;
-      const msg = `Restaurar o backup${quando}?\n\n` +
+      const msg = `Backup${quando}.\n\n` +
         `Ele contém ${d.lancamentos.length} lançamento(s), ${d.categorias.length} categoria(s) e ${d.grupos.length} grupo(s).\n\n` +
         `Os dados atuais deste navegador (${db.lancamentos.length} lançamento(s)) serão SUBSTITUÍDOS. ` +
         `Se quiser guardar os dados atuais, cancele e use "Exportar backup" antes.`;
-      if (!confirm(msg)) { status.textContent = "Importação cancelada. Nada foi alterado."; return; }
-      const anterior = db;
-      db = Object.assign({}, anterior, JSON.parse(JSON.stringify(d)));
-      loadReceitaCats();
-      if (!save()) {
-        db = anterior;
-        status.textContent = "Não foi possível salvar o backup neste navegador. Nada foi alterado.";
-        return;
-      }
-      renderAll();
-      status.textContent = `Backup restaurado: ${d.lancamentos.length} lançamento(s).`;
-      toast("Backup restaurado.");
+      askConfirm("Restaurar backup?", msg, () => {
+        const anterior = db;
+        db = Object.assign({}, anterior, JSON.parse(JSON.stringify(d)));
+        loadReceitaCats();
+        if (!save()) {
+          db = anterior;
+          loadReceitaCats();
+          status.textContent = "Não foi possível salvar o backup neste navegador. Nada foi alterado.";
+          return false;
+        }
+        renderAll();
+        status.textContent = `Backup restaurado: ${d.lancamentos.length} lançamento(s).`;
+        toast("Backup restaurado.");
+      }, {
+        okLabel: "Substituir dados",
+        errorMsg: "Não foi possível salvar o backup neste navegador. Nada foi alterado. Tente novamente.",
+        onCancel: () => { status.textContent = "Importação cancelada. Nada foi alterado."; }
+      });
     };
     reader.readAsText(file);
   }
@@ -3358,7 +3419,10 @@ parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: total, dataCompra: da
   });
   $("#input-import-backup").addEventListener("change", (ev) => importBackupFile(ev.target.files && ev.target.files[0]));
   $("#btn-load-structure").addEventListener("click", () => {
-    if (confirm("Cadastrar a estrutura de despesas da planilha? Itens existentes não serão duplicados.")) window.__loadBudgetStructure();
+    askConfirm("Cadastrar categorias sugeridas?",
+      "Cadastrar a estrutura de despesas da planilha? Itens existentes não serão duplicados.",
+      () => { window.__loadBudgetStructure(); },
+      { okLabel: "Cadastrar", destructive: false, errorMsg: "Não foi possível cadastrar as categorias. Tente novamente." });
   });
 
   function applyTheme(mode) {
