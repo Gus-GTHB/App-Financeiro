@@ -1727,7 +1727,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   </section>
 
   <footer class="shell-footer mt-6 pt-4 text-center muted text-xs" style="border-top:1px solid #1e293b;">
-    Finanças pessoais — MVP • Dados armazenados somente neste navegador (localStorage). Nenhuma informação é enviada a servidores.
+    Finanças pessoais — MVP • Dentro do Claude, os dados ficam na sua área privada da conta do Claude; fora dele, só neste navegador. Backups podem ser protegidos com senha.
   </footer>
 </main>
 
@@ -2007,6 +2007,30 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
 </dialog>
 
 <!-- Dialog: conta -->
+<dialog class="dialog" id="dlg-senha">
+  <form id="form-senha" novalidate>
+    <header>
+      <h2 id="senha-titulo">Senha do backup</h2>
+      <p class="muted text-sm" id="senha-msg"></p>
+    </header>
+    <section class="stack gap-3 mt-3">
+      <div class="field">
+        <label for="senha-1" class="text-sm font-medium">Senha</label>
+        <input class="input" id="senha-1" type="password" autocomplete="new-password" minlength="8">
+      </div>
+      <div class="field" id="senha-2-wrap">
+        <label for="senha-2" class="text-sm font-medium">Repita a senha</label>
+        <input class="input" id="senha-2" type="password" autocomplete="new-password">
+      </div>
+      <span class="field-error" id="err-senha"></span>
+    </section>
+    <footer class="row justify-end gap-2 mt-4">
+      <button type="button" class="btn" data-variant="ghost" id="senha-cancelar">Cancelar</button>
+      <button type="submit" class="btn" id="senha-ok">Continuar</button>
+    </footer>
+  </form>
+</dialog>
+
 <dialog class="dialog" id="dlg-cores">
   <div>
     <header>
@@ -2278,6 +2302,13 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       const raw = localStorage.getItem(KEY);
       if (raw) {
         db = JSON.parse(raw);
+        normalizarDb();
+        return;
+      }
+    } catch (e) { /* ignore corrupted */ }
+    novoDb();
+  }
+  function normalizarDb() {
         db.grupos = Array.isArray(db.grupos) ? db.grupos : [];
         db.categorias = Array.isArray(db.categorias) ? db.categorias : [];
         db.lancamentos = Array.isArray(db.lancamentos) ? db.lancamentos : [];
@@ -2290,9 +2321,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         db.config = db.config && typeof db.config === "object" ? db.config : {};
         loadReceitaCats();
         migrar();
-        return;
-      }
-    } catch (e) { /* ignore corrupted */ }
+  }
+  function novoDb() {
     db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], pulados: [], transfs: [], config: {}, migracoes: { avulsas: true, classeRec: true } };
     loadBudgetStructure();
     loadReceitaCats();
@@ -2353,6 +2383,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     renderAll();
   };
   function save() {
+    if (nuvem.estado === "nuvem") { agendarNuvem(); return true; }
+    if (nuvem.iniciado) nuvem.editouAntes = true;
     try {
       localStorage.setItem(KEY, JSON.stringify(db));
       return true;
@@ -2360,6 +2392,184 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       toast("Não foi possível salvar neste navegador. Tente novamente.", "error");
       return false;
     }
+  }
+
+  // ---------- Dados na conta do Claude ----------
+  // Dentro do Claude, os dados ficam na área privada da pessoa (data/users/<id>),
+  // que só ela lê, no PC e no celular. Fora do Claude, o app usa este navegador.
+  // O estado é guardado em partes de até ~80 mil caracteres (limite de 256 KiB por documento);
+  // o documento "meta" lista as partes da versão atual.
+  const PEND_KEY = KEY + "-pendente", ANTIGO_KEY = KEY + "-antes-do-claude";
+  const PARTE = 80000;
+  const nuvem = { estado: "local", cdb: null, base: "", device: "d" + Math.random().toString(36).slice(2, 10),
+    partes: [], rev: 0, savedAt: "", gravando: false, denovo: false, timer: null, erroTent: 0, iniciado: false, editouAntes: false };
+  const localAntes = (() => { try { return localStorage.getItem(KEY); } catch (e) { return null; } })();
+  const colNuvem = () => nuvem.cdb.collection(nuvem.base);
+  function pillNuvem(est) {
+    nuvem.pill = est;
+    const p = document.getElementById("storage-pill");
+    if (!p) return;
+    p.textContent = {
+      local: "🔒 Dados salvos apenas neste navegador/dispositivo",
+      conectando: "⏳ Carregando seus dados do Claude…",
+      ok: "🔒 Dados salvos na sua conta do Claude (privados)",
+      salvando: "⏳ Salvando na sua conta do Claude…",
+      erro: "⚠️ Não consegui salvar no Claude. Tentando de novo (há uma cópia neste aparelho)",
+      cheio: "⚠️ O espaço do Claude para o app acabou. Exporte um backup.",
+      semconexao: "⚠️ Sem conexão com o Claude: usando os dados deste navegador"
+    }[est] || "";
+  }
+  async function hashTxt(t) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+    return [...new Uint8Array(buf)].slice(0, 16).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+  async function escreverEstado(json) {
+    const obj = JSON.parse(json);
+    const partes = [];
+    for (const k of Object.keys(obj)) {
+      const str = JSON.stringify(obj[k]);
+      for (let i = 0, n = 0; i < str.length; i += PARTE, n++) {
+        const pedaco = str.slice(i, i + PARTE);
+        partes.push({ k, n, pedaco, id: "p-" + (await hashTxt(k + "|" + n + "|" + pedaco)) });
+      }
+    }
+    const ja = new Set(nuvem.partes);
+    for (const pt of partes) if (!ja.has(pt.id)) await colNuvem().doc(pt.id).set({ k: pt.k, n: pt.n, s: pt.pedaco });
+    const rev = Date.now(), savedAt = new Date().toISOString();
+    await colNuvem().doc("meta").set({ v: 1, rev, savedAt, device: nuvem.device, partes: partes.map(pt => pt.id) });
+    const usados = new Set(partes.map(pt => pt.id));
+    const velhas = nuvem.partes.filter(id => !usados.has(id));
+    nuvem.partes = partes.map(pt => pt.id); nuvem.rev = rev; nuvem.savedAt = savedAt;
+    for (const id of velhas) { try { await colNuvem().doc(id).delete(); } catch (e) { /* sobra apagada depois */ } }
+  }
+  async function lerEstado(meta) {
+    const ids = Array.isArray(meta.partes) ? meta.partes : [];
+    const porId = {};
+    for (const id of ids) {
+      const sn = await colNuvem().doc(id).get();
+      if (!sn.exists) throw new Error("Parte dos dados não encontrada.");
+      porId[id] = sn.data();
+    }
+    const porK = {};
+    ids.forEach(id => { const d = porId[id]; (porK[d.k] = porK[d.k] || []).push(d); });
+    const out = {};
+    Object.keys(porK).forEach(k => { out[k] = JSON.parse(porK[k].slice().sort((a, b) => a.n - b.n).map(x => x.s).join("")); });
+    return out;
+  }
+  function agendarNuvem() {
+    clearTimeout(nuvem.timer);
+    pillNuvem("salvando");
+    nuvem.timer = setTimeout(() => { nuvem.timer = null; gravarNuvem(); }, 700);
+  }
+  async function gravarNuvem() {
+    if (nuvem.gravando) { nuvem.denovo = true; return; }
+    nuvem.gravando = true; nuvem.denovo = false;
+    const json = JSON.stringify(db);
+    try {
+      await escreverEstado(json);
+      nuvem.erroTent = 0;
+      try { localStorage.removeItem(PEND_KEY); } catch (e) { /* ignore */ }
+      pillNuvem("ok");
+    } catch (e) {
+      // Cópia de segurança neste aparelho até o Claude aceitar a gravação.
+      try { localStorage.setItem(PEND_KEY, JSON.stringify({ savedAt: new Date().toISOString(), json })); } catch (e2) { /* ignore */ }
+      if (e && e.code === "quota_exceeded") { pillNuvem("cheio"); toast("O espaço do Claude para o app acabou. Exporte um backup.", "error"); }
+      else {
+        pillNuvem("erro");
+        nuvem.erroTent++;
+        setTimeout(() => { if (!nuvem.gravando && !nuvem.timer) gravarNuvem(); }, Math.min(60000, 2000 * 2 ** nuvem.erroTent));
+      }
+    } finally {
+      nuvem.gravando = false;
+      if (nuvem.denovo) gravarNuvem();
+    }
+  }
+  // Outro aparelho salvou: carrega a versão nova, se não houver gravação nossa pendente.
+  function aoMudarMeta(sn) {
+    if (!sn.exists || sn.metadata.hasPendingWrites || nuvem.estado !== "nuvem") return;
+    const d = sn.data();
+    if (!d || d.device === nuvem.device || d.rev === nuvem.rev || nuvem.gravando || nuvem.timer) return;
+    lerEstado(d).then(obj => {
+      if (nuvem.gravando || nuvem.timer) return;
+      db = obj; normalizarDb();
+      nuvem.partes = d.partes.slice(); nuvem.rev = d.rev; nuvem.savedAt = d.savedAt;
+      fatDraft = null;
+      renderAll();
+      toast("Dados atualizados com o que foi salvo em outro aparelho.");
+    }).catch(() => { /* tenta na próxima mudança */ });
+  }
+  async function conectarNuvem() {
+    if (!(window.claude && typeof window.claude.use === "function")) return;
+    nuvem.estado = "conectando"; pillNuvem("conectando");
+    let cdb = null, user = null, uid = null;
+    try { cdb = await window.claude.use("db"); user = await window.claude.use("user"); } catch (e) { /* sem nuvem */ }
+    try { uid = user && typeof user.id === "function" ? await user.id() : null; } catch (e) { uid = null; }
+    if (!cdb || !uid) { nuvem.estado = "local"; pillNuvem("local"); return; }
+    nuvem.cdb = cdb; nuvem.base = "data/users/" + uid;
+    // Só decide com a resposta do servidor (não do cache): nunca grava por cima sem saber o que há lá.
+    const meta = await new Promise(resolve => {
+      let fim = false;
+      const t = setTimeout(() => { if (!fim) { fim = true; resolve(undefined); } }, 15000);
+      try {
+        nuvem.unsub = colNuvem().doc("meta").onSnapshot(sn => {
+          if (!fim) {
+            if (sn.metadata && sn.metadata.fromCache) return;
+            fim = true; clearTimeout(t); resolve(sn.exists ? sn.data() : null); return;
+          }
+          aoMudarMeta(sn);
+        }, () => { if (!fim) { fim = true; clearTimeout(t); resolve(undefined); } });
+      } catch (e) { fim = true; clearTimeout(t); resolve(undefined); }
+    });
+    if (meta === undefined) { nuvem.estado = "local"; pillNuvem("semconexao"); return; }
+    let pend = null;
+    try { pend = JSON.parse(localStorage.getItem(PEND_KEY) || "null"); } catch (e) { pend = null; }
+    let localAtual = null;
+    try { localAtual = localStorage.getItem(KEY); } catch (e) { localAtual = null; }
+    const temLocal = !!localAtual && (!!localAntes || nuvem.editouAntes);
+    try {
+      if (meta) {
+        let obj;
+        if (pend && pend.json && (!meta.savedAt || pend.savedAt > meta.savedAt)) obj = JSON.parse(pend.json);
+        else obj = await lerEstado(meta);
+        nuvem.partes = Array.isArray(meta.partes) ? meta.partes.slice() : []; nuvem.rev = meta.rev; nuvem.savedAt = meta.savedAt;
+        if (temLocal && localAtual !== JSON.stringify(obj)) {
+          // Este aparelho tinha dados próprios: guarda à parte, sem misturar.
+          try { localStorage.setItem(ANTIGO_KEY, localAtual); } catch (e) { /* ignore */ }
+          setTimeout(() => toast("Este aparelho tinha dados próprios no navegador. Usei os dados da sua conta do Claude; os do navegador ficaram guardados à parte."), 300);
+        }
+        try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+        db = obj; normalizarDb();
+        nuvem.estado = "nuvem";
+        if (pend && obj && pend.json === JSON.stringify(obj)) gravarNuvem(); else pillNuvem("ok");
+      } else {
+        const fonte = pend && pend.json ? pend.json : temLocal ? localAtual : null;
+        nuvem.estado = "nuvem";
+        if (fonte) {
+          // Primeira vez: copia os dados do navegador e só apaga daqui depois de conferir a cópia.
+          pillNuvem("salvando");
+          db = JSON.parse(fonte); normalizarDb();
+          const json = JSON.stringify(db);
+          await escreverEstado(json);
+          const conf = await colNuvem().doc("meta").get();
+          const lido = conf.exists ? await lerEstado(conf.data()) : null;
+          if (lido && JSON.stringify(lido) === json) {
+            try { localStorage.removeItem(KEY); localStorage.removeItem(PEND_KEY); } catch (e) { /* ignore */ }
+            setTimeout(() => toast("Seus dados foram copiados para a sua conta do Claude. Agora valem no PC e no celular."), 300);
+            pillNuvem("ok");
+          } else throw new Error("A cópia não conferiu.");
+        } else {
+          // Nada salvo em lugar nenhum: não grava nada até a primeira mudança.
+          try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+          pillNuvem("ok");
+        }
+      }
+    } catch (e) {
+      nuvem.estado = "local"; pillNuvem("semconexao");
+      toast("Não consegui usar a sua conta do Claude agora. Os dados continuam neste navegador.", "error");
+      return;
+    }
+    fatDraft = null;
+    renderAll();
   }
 
   // ---------- Cores personalizadas ----------
@@ -5301,8 +5511,9 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       },
       { okLabel: "Usar sugestões", destructive: false, errorMsg: "Não foi possível salvar as metas. Tente novamente." });
   });
-  window.addEventListener("pageshow", () => { try { load(); } catch (e) {} renderAll(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { try { load(); } catch (e) {} renderAll(); } });
+  // Recarrega do navegador só no modo local (na nuvem, outro aparelho avisa pelo "meta").
+  window.addEventListener("pageshow", () => { if (nuvem.estado === "local") { try { load(); } catch (e) {} } renderAll(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (nuvem.estado === "local") { try { load(); } catch (e) {} } renderAll(); } });
 
   // ---------- Wiring ----------
   document.querySelectorAll(".nav-tab[data-view]").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
@@ -5419,14 +5630,61 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       toast("Não foi possível salvar o resumo para impressão aqui. Abra o app fora do Claude para imprimir.", "error");
     }
   });
+  // ---------- Criptografia do backup (WebCrypto: PBKDF2-SHA256 + AES-GCM 256) ----------
+  const CRIPTO_FORMATO = "financas-pessoais-backup-cripto";
+  const b64 = (u8) => { let t = ""; u8.forEach(b => { t += String.fromCharCode(b); }); return btoa(t); };
+  const deB64 = (t) => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+  async function chaveDe(senha, salt, iter) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(senha), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  }
+  async function cifrarBackup(texto, senha) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), iter = 310000;
+    const k = await chaveDe(senha, salt, iter);
+    const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, new TextEncoder().encode(texto));
+    return JSON.stringify({ formato: CRIPTO_FORMATO, versao: 1, exportadoEm: new Date().toISOString(),
+      kdf: { nome: "PBKDF2", hash: "SHA-256", iteracoes: iter, salt: b64(salt) }, cifra: { nome: "AES-GCM", iv: b64(iv) }, dados: b64(new Uint8Array(c)) }, null, 2);
+  }
+  async function decifrarBackup(obj, senha) {
+    if (!obj.kdf || !obj.cifra || typeof obj.dados !== "string") throw new Error("O backup protegido está incompleto.");
+    const k = await chaveDe(senha, deB64(obj.kdf.salt), Number(obj.kdf.iteracoes) || 310000);
+    try {
+      const p = await crypto.subtle.decrypt({ name: "AES-GCM", iv: deB64(obj.cifra.iv) }, k, deB64(obj.dados));
+      return new TextDecoder().decode(p);
+    } catch (e) { throw new Error("Senha incorreta, ou o arquivo foi alterado."); }
+  }
+  // Pede a senha num diálogo do app (o painel do Claude bloqueia prompt()).
+  function pedirSenha({ titulo, msg, confirmar }) {
+    return new Promise(resolve => {
+      const dlg = $("#dlg-senha");
+      $("#senha-titulo").textContent = titulo; $("#senha-msg").textContent = msg;
+      $("#senha-2-wrap").hidden = !confirmar;
+      $("#senha-1").value = ""; $("#senha-2").value = ""; $("#err-senha").textContent = "";
+      $("#senha-1").autocomplete = confirmar ? "new-password" : "current-password";
+      let feito = false;
+      const fim = (v) => { if (feito) return; feito = true; $("#form-senha").onsubmit = null; $("#senha-cancelar").onclick = null; dlg.close(); resolve(v); };
+      $("#form-senha").onsubmit = (e) => {
+        e.preventDefault();
+        const a = $("#senha-1").value, b = $("#senha-2").value;
+        if (confirmar && a.length < 8) { $("#err-senha").textContent = "Use pelo menos 8 caracteres."; return; }
+        if (!a) { $("#err-senha").textContent = "Digite a senha."; return; }
+        if (confirmar && a !== b) { $("#err-senha").textContent = "As duas senhas não são iguais."; return; }
+        fim(a);
+      };
+      $("#senha-cancelar").onclick = () => fim(null);
+      dlg.addEventListener("close", () => fim(null), { once: true });
+      dlg.showModal();
+      setTimeout(() => $("#senha-1").focus(), 30);
+    });
+  }
   async function exportBackup() {
     const status = $("#backup-status");
     status.textContent = "";
     let raw;
     let data;
     try {
-      raw = localStorage.getItem(KEY);
-      data = raw === null ? { grupos: [], categorias: [], lancamentos: [] } : JSON.parse(raw);
+      raw = JSON.stringify(db || { grupos: [], categorias: [], lancamentos: [] });
+      data = JSON.parse(raw);
       if (!data || typeof data !== "object") throw new Error("estado inválido");
       const colecoes = ["grupos", "categorias", "lancamentos", "cartoes", "contas", "faturas", "importacoes", "pulados", "transfs"];
       colecoes.forEach(c => { if (!Array.isArray(data[c])) data[c] = []; });
@@ -5473,9 +5731,13 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         reparsed.contagens[c] === data[c].length
       ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos, cartoes: data.cartoes, contas: data.contas, faturas: data.faturas, importacoes: data.importacoes, pulados: data.pulados, transfs: data.transfs });
       if (!ok) throw new Error("validação falhou");
-      const r = await saveFile(`backup-financas-${stamp}.json`, json, "application/json");
+      const senha = await pedirSenha({ titulo: "Proteger o backup com senha",
+        msg: "O arquivo sai criptografado: sem a senha, ninguém consegue ler. Guarde a senha num lugar seguro, porque sem ela não dá para recuperar o backup.", confirmar: true });
+      if (senha === null) { status.textContent = "Exportação cancelada. Nenhum arquivo foi salvo."; return; }
+      const cifrado = await cifrarBackup(json, senha);
+      const r = await saveFile(`backup-financas-${stamp}.json`, cifrado, "application/json");
       if (r === "declined") { status.textContent = "Exportação cancelada. Nenhum arquivo foi salvo."; return; }
-      status.textContent = vazio ? "Backup vazio exportado." : "Backup exportado.";
+      status.textContent = vazio ? "Backup vazio exportado (protegido com senha)." : "Backup exportado, protegido com senha.";
     } catch (e) {
       status.textContent = "Falha ao ler ou gerar o backup. Nenhum arquivo foi baixado. Tente novamente.";
     }
@@ -5523,9 +5785,19 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (!file) return;
     const reader = new FileReader();
     reader.onerror = () => { status.textContent = "Não foi possível ler o arquivo. Nada foi alterado."; };
-    reader.onload = () => {
+    reader.onload = async () => {
       let parsed;
-      try { parsed = parseBackup(String(reader.result || "")); }
+      try {
+        let texto = String(reader.result || "");
+        let bruto = null;
+        try { bruto = JSON.parse(texto); } catch (e) { bruto = null; }
+        if (bruto && bruto.formato === CRIPTO_FORMATO) {
+          const senha = await pedirSenha({ titulo: "Backup protegido", msg: "Digite a senha usada quando este backup foi exportado.", confirmar: false });
+          if (senha === null) { status.textContent = "Importação cancelada. Nada foi alterado."; return; }
+          texto = await decifrarBackup(bruto, senha);
+        }
+        parsed = parseBackup(texto);
+      }
       catch (e) { status.textContent = e.message + " Nada foi alterado."; toast(e.message, "error"); return; }
       const d = parsed.dados;
       let quando = "";
@@ -5591,6 +5863,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   initTheme();
 
   load();
+  nuvem.iniciado = true;
+  setTimeout(conectarNuvem, 0);
   renderAll();
 })();
 </script>
