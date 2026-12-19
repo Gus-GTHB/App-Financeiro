@@ -1705,7 +1705,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
 <dialog class="dialog" id="dlg-rec">
   <div>
     <header>
-      <h2>Adicionar receita</h2>
+      <h2 id="dlg-rec-title">Adicionar receita</h2>
       <p class="muted text-sm">Receitas entram nos totais de entrada e não contam como despesas.</p>
     </header>
     <form id="form-rec" novalidate>
@@ -1722,11 +1722,6 @@ body { background: var(--ui-bg); color: var(--ui-text); }
           <span class="field-error" id="err-rec-data"></span>
         </div>
         <div class="field">
-          <label for="rec-desc" class="text-sm font-medium">Descrição</label>
-          <input class="input" id="rec-desc" type="text" maxlength="80" placeholder="Ex.: Salário" required>
-          <span class="field-error" id="err-rec-desc"></span>
-        </div>
-        <div class="field">
           <label for="rec-cat" class="text-sm font-medium">Categoria da receita</label>
           <select class="input" id="rec-cat">
             <option value="">Selecione…</option>
@@ -1735,8 +1730,8 @@ body { background: var(--ui-bg); color: var(--ui-text); }
           <span class="field-error" id="err-rec-cat"></span>
         </div>
         <div class="field">
-          <label for="rec-desc-obs" class="text-sm font-medium">Descrição/Observação (opcional)</label>
-          <input class="input" id="rec-desc-obs" type="text" maxlength="80" placeholder="Ex.: Holerite de janeiro">
+          <label for="rec-desc" class="text-sm font-medium">Descrição (opcional)</label>
+          <input class="input" id="rec-desc" type="text" maxlength="80" placeholder="Ex.: Holerite de janeiro">
           <span class="text-xs muted">Até 80 caracteres.</span>
         </div>
       </section>
@@ -2356,7 +2351,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       if (withActions) {
         const editBtn = el("button", "btn", "Editar");
         editBtn.type = "button"; editBtn.dataset.variant = "outline"; editBtn.dataset.size = "sm";
-        editBtn.addEventListener("click", () => openLanc(l.id));
+        editBtn.addEventListener("click", () => (l.tipo === "receita" ? openRec(l.id) : openLanc(l.id)));
         const delBtn = el("button", "btn", "Excluir");
         delBtn.type = "button"; delBtn.dataset.variant = "ghost"; delBtn.dataset.size = "sm";
         delBtn.addEventListener("click", () => confirmDeleteLanc(l.id));
@@ -2922,36 +2917,40 @@ body { background: var(--ui-bg); color: var(--ui-text); }
   }
   $("#lanc-cat").addEventListener("change", updateAutoFields);
 
-  function openRec() {
-    $("#rec-valor").value = "";
-    $("#rec-data").value = todayISO();
-    $("#rec-desc").value = "";
-    fillRecCatSelect("");
-    $("#rec-desc-obs").value = "";
-    clearErrors(["err-rec-valor", "err-rec-data", "err-rec-desc", "err-rec-geral"]);
+  let editingRecId = null;
+  function openRec(id) {
+    const l = id ? db.lancamentos.find(x => x.id === id && x.tipo === "receita") : null;
+    editingRecId = l ? l.id : null;
+    $("#dlg-rec-title").textContent = l ? "Editar receita" : "Adicionar receita";
+    $("#rec-valor").value = l ? (l.cents / 100).toFixed(2).replace(".", ",") : "";
+    $("#rec-data").value = l ? l.data : todayISO();
+    // Receitas antigas tinham descrição e observação separadas: junta as duas.
+    $("#rec-desc").value = l ? [l.desc, l.obs].filter(Boolean).join(" — ") : "";
+    fillRecCatSelect(l ? (recCatOf(l) || {}).nome || l.categoria : "");
+    clearErrors(["err-rec-valor", "err-rec-data", "err-rec-cat", "err-rec-geral"]);
     $("#dlg-rec").showModal();
     setTimeout(() => $("#rec-valor").focus(), 30);
   }
   $("#form-rec").addEventListener("submit", (e) => {
     e.preventDefault();
-    clearErrors(["err-rec-valor", "err-rec-data", "err-rec-desc", "err-rec-cat", "err-rec-geral"]);
+    clearErrors(["err-rec-valor", "err-rec-data", "err-rec-cat", "err-rec-geral"]);
     const data = $("#rec-data").value;
     const desc = $("#rec-desc").value.trim();
-    const obs = $("#rec-desc-obs").value.trim();
     const categoria = $("#rec-cat").value;
     const cents = parseCents($("#rec-valor").value);
     const catRec = db.categorias.find(c => c.tipo === "receita" && c.nome === categoria);
     let ok = true;
     if (cents === null) { $("#err-rec-valor").textContent = "Informe um valor positivo, por exemplo 1500,00."; ok = false; }
     if (!data) { $("#err-rec-data").textContent = "Informe a data da receita."; ok = false; }
-    if (!desc) { $("#err-rec-desc").textContent = "Informe a descrição da receita."; ok = false; }
     if (!categoria) { $("#err-rec-cat").textContent = "Selecione a categoria da receita."; ok = false; }
     if (!ok) return;
     const prev = db.lancamentos.slice();
-    db.lancamentos.push({
-      id: "r" + Date.now() + Math.floor(Math.random() * 1000),
-      tipo: "receita", cents, data, categoria, desc, obs, catId: catRec ? catRec.id : null, budget: null
-    });
+    const nova = {
+      id: editingRecId || "r" + Date.now() + Math.floor(Math.random() * 1000),
+      tipo: "receita", cents, data, categoria, desc, catId: catRec ? catRec.id : null, budget: null
+    };
+    if (editingRecId) db.lancamentos = prev.map(x => (x.id === editingRecId ? nova : x));
+    else db.lancamentos.push(nova);
     if (!save()) {
       db.lancamentos = prev;
       $("#err-rec-geral").textContent = "Não foi possível salvar a receita. Nada foi gravado. Tente novamente.";
@@ -2962,7 +2961,8 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     $("#filtro-mes").value = ym;
     $("#dlg-rec").close();
     renderAll();
-    toast("Receita salva com sucesso.");
+    toast(editingRecId ? "Receita atualizada." : "Receita salva com sucesso.");
+    editingRecId = null;
   });
 
   $("#form-lanc").addEventListener("submit", (e) => {
