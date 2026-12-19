@@ -2333,6 +2333,44 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
 </dialog>
 
 <!-- Dialog: atualizar valor de bem ou saldo de dívida -->
+<dialog class="dialog" id="dlg-rend">
+  <div>
+    <header>
+      <h2 id="dlg-rend-title">Lançar rendimento</h2>
+      <p class="muted text-sm">Quanto o investimento rendeu (ou a taxa e o IR descontados) no período. Use a data do fim do período. Não é receita: muda só o valor do investimento.</p>
+    </header>
+    <form id="form-rend" novalidate>
+      <section class="shell-grid cols-2 gap-3 pag-grid mt-3">
+        <div class="field">
+          <label for="rend-tipo" class="text-sm font-medium">Tipo</label>
+          <select class="input" id="rend-tipo">
+            <option value="rendimento">Rendimento do período</option>
+            <option value="taxa">Taxa (administração, carregamento)</option>
+            <option value="ir">IR retido</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="rend-cents" class="text-sm font-medium">Valor (R$)</label>
+          <input class="input" id="rend-cents" type="text" inputmode="decimal" placeholder="0,00">
+          <span class="field-error" id="err-rend-cents"></span>
+        </div>
+        <div class="field">
+          <label for="rend-data" class="text-sm font-medium">Data</label>
+          <input class="input" id="rend-data" type="date">
+          <span class="field-error" id="err-rend-data"></span>
+        </div>
+        <div class="field">
+          <label for="rend-desc" class="text-sm font-medium">Descrição (opcional)</label>
+          <input class="input" id="rend-desc" type="text" maxlength="80" placeholder="Ex.: rentabilidade de dezembro">
+        </div>
+      </section>
+      <footer class="row justify-end gap-2 mt-4">
+        <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
+        <button type="submit" class="btn">Salvar</button>
+      </footer>
+    </form>
+  </div>
+</dialog>
 <dialog class="dialog" id="dlg-valor">
   <div>
     <header>
@@ -2636,12 +2674,13 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         db.bens = Array.isArray(db.bens) ? db.bens : [];
         db.dividas = Array.isArray(db.dividas) ? db.dividas : [];
         db.pessoas = Array.isArray(db.pessoas) ? db.pessoas : [];
+        db.rendimentos = Array.isArray(db.rendimentos) ? db.rendimentos : [];
         db.config = db.config && typeof db.config === "object" ? db.config : {};
         loadReceitaCats();
         migrar();
   }
   function novoDb() {
-    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], pulados: [], transfs: [], bens: [], dividas: [], pessoas: [], config: {}, migracoes: { avulsas: true, classeRec: true } };
+    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], pulados: [], transfs: [], bens: [], dividas: [], pessoas: [], rendimentos: [], config: {}, migracoes: { avulsas: true, classeRec: true } };
     loadBudgetStructure();
     loadReceitaCats();
     aplicarClasseRecPadrao();
@@ -4577,7 +4616,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     return c.id;
   }
   // Opções especiais na categoria: "fatura:cartão", "apl:conta", "res:conta", "trf:conta".
-  const ehEspecial = (catId) => /^(fatura|apl|res|trf|bem|pes):/.test(String(catId || ""));
+  const ehEspecial = (catId) => /^(fatura|apl|res|trf|bem|pes|aj):/.test(String(catId || ""));
   function transfDe(catId, tipo, contaId, nomeNova, data) {
     const [pre, alvo0] = [String(catId).split(":")[0], String(catId).split(":").slice(1).join(":")];
     if (pre === "bem") return tipo === "despesa" ? { origem: contaId, destino: "bem:" + alvo0 } : { origem: "bem:" + alvo0, destino: contaId };
@@ -4654,7 +4693,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const c = contaOf(id);
     if (!c) return;
     const used = db.lancamentos.filter(l => l.contaId === id).length + (db.faturas || []).filter(f => f.contaId === id).length
-      + db.transfs.filter(t => t.origem === id || t.destino === id).length;
+      + db.transfs.filter(t => t.origem === id || t.destino === id).length + (db.rendimentos || []).filter(r => r.contaId === id).length;
     if (used) {
       askConfirm("Não é possível excluir",
         `A conta "${c.nome}" tem ${used} ${used === 1 ? "lançamento" : "lançamentos"}. Troque a conta desses lançamentos ou exclua-os antes de remover a conta.`, () => {});
@@ -4717,7 +4756,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         el("div", "row between items-center", el("div", "font-semibold", c.nome), c.foraTotais ? el("span", "imp-tag nova", "Fora dos totais") : c.prev ? el("span", "imp-tag inv", "Previdência · " + (c.prev.plano || "VGBL")) : ehInv ? el("span", "imp-tag inv", "Investimentos") : ""),
         el("div", "saldo " + (ehInv ? "invest" : sHoje < 0 ? "expense" : ""), fmtSigned(sHoje)),
         el("div", "text-xs muted", ehInv ? "Saldo aplicado (pelo que entrou e saiu, sem rendimento)" : "Saldo hoje"),
-        ehInv ? infoInvest(c, hoje) : "",
+        ehInv ? infoInvest(c, hoje, ym) : "",
         aplMes ? el("div", "linha", el("span", "muted", `↓ Aplicado em ${monthLabel(ym)}`), el("span", "invest", fmtBRL(aplMes))) : "",
         resMes ? el("div", "linha", el("span", "muted", `↑ Resgatado em ${monthLabel(ym)}`), el("span", "resgate", fmtBRL(resMes))) : "",
         ehInv && !ent ? "" : el("div", "linha", el("span", "muted", `Entradas em ${monthLabel(ym)}`), el("span", "income", fmtBRL(ent))),
@@ -4725,7 +4764,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         fatMes ? el("div", "linha", el("span", "muted", `Faturas pagas em ${monthLabel(ym)}`), el("span", "", fmtBRL(fatMes))) : "",
         el("div", "linha", el("span", "muted", "Previsto"), el("span", "", fmtSigned(sPrev))),
         el("div", "linha", el("span", "muted", "Saldo inicial"), el("span", "", `${fmtSigned(Number(c.saldoInicial) || 0)} em ${fmtDate(c.dataSaldo)}`)),
-        ehInv ? el("div", "row gap-1 mt-1", btnPat("Atualizar saldo", "outline", () => abrirValor("conta", c.id))) : "",
+        ehInv ? el("div", "row gap-1 mt-1", btnPat("Atualizar saldo", "outline", () => abrirValor("conta", c.id)), btnPat("Lançar rendimento", "outline", () => abrirRend(c.id))) : "",
+        ehInv ? painelRends(c) : "",
         c.prev ? painelPrev(c, hoje) : "",
         el("div", "row gap-1 mt-1", ed, imp, del)));
     });
@@ -5011,7 +5051,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     hs.forEach(h => {
       const conta = h.contaId ? contaOf(h.contaId) : null, cart = h.cartaoId ? cartaoOf(h.cartaoId) : null;
       const destino = conta ? conta.nome : cart ? "Fatura · " + cart.nome : "Removido";
-      const ainda = db.lancamentos.filter(l => l.importLote === h.id).length + db.faturas.filter(f => f.importLote === h.id).length + db.transfs.filter(t => t.importLote === h.id).length;
+      const ainda = db.lancamentos.filter(l => l.importLote === h.id).length + db.faturas.filter(f => f.importLote === h.id).length + db.transfs.filter(t => t.importLote === h.id).length + (db.rendimentos || []).filter(y => y.importLote === h.id).length;
       const ver = el("button", "btn", "Ver"); ver.type = "button"; ver.dataset.variant = "outline"; ver.dataset.size = "sm";
       ver.disabled = !conta && !cart;
       ver.addEventListener("click", () => {
@@ -5023,7 +5063,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       const desf = el("button", "btn", "Desfazer"); desf.type = "button"; desf.dataset.variant = "ghost"; desf.dataset.size = "sm";
       desf.addEventListener("click", () => askConfirm("Desfazer esta importação?",
         `${ainda} lançamento(s) que vieram desta importação (${destino}, ${fmtDate(h.de)} a ${fmtDate(h.ate)}) serão excluídos, mesmo os que você editou depois, junto com as linhas que ficaram de fora. Os lançamentos feitos à mão não mudam.`, () => {
-          const antes = db.lancamentos, antesF = db.faturas, antesH = db.importacoes, antesP = db.pulados, antesT = db.transfs;
+          const antes = db.lancamentos, antesF = db.faturas, antesH = db.importacoes, antesP = db.pulados, antesT = db.transfs, antesY = db.rendimentos;
+          db.rendimentos = antesY.filter(y => y.importLote !== h.id);
           const devolver = antesT.filter(t => t.importLote === h.id && t.lancPar).map(t => t.lancPar);
           db.transfs = antesT.filter(t => t.importLote !== h.id || (t.completou && t.completou.lote !== h.id)).map(t => {
             // Transferência desta importação que a outra conta completou: fica só com a ponta da outra conta.
@@ -5051,7 +5092,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           db.faturas = antesF.filter(f => f.importLote !== h.id);
           db.importacoes = antesH.filter(x => x.id !== h.id);
           db.pulados = antesP.filter(x => x.importLote !== h.id);
-          if (!save()) { db.lancamentos = antes; db.faturas = antesF; db.importacoes = antesH; db.pulados = antesP; db.transfs = antesT; return false; }
+          if (!save()) { db.lancamentos = antes; db.faturas = antesF; db.importacoes = antesH; db.pulados = antesP; db.transfs = antesT; db.rendimentos = antesY; return false; }
           fatDraft = null;
           toast("Importação desfeita."); renderAll();
         }, { okLabel: "Desfazer importação", errorMsg: "Não foi possível desfazer. Nada foi alterado. Tente novamente." }));
@@ -5063,7 +5104,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         el("td", "", `${fmtDate(h.de)} a ${fmtDate(h.ate)}`),
         el("td", "num", String(ainda) + (ainda < h.qtd ? ` de ${h.qtd}` : "") + (db.pulados.some(x => x.importLote === h.id) ? ` (+${db.pulados.filter(x => x.importLote === h.id).length} fora)` : "")),
         el("td", "num", (h.entradas ? "+ " + fmtBRL(h.entradas) + " " : "") + (h.saidas ? "− " + fmtBRL(h.saidas) : ""),
-          h.aplicado ? el("div", "invest text-xs", "↓ " + fmtBRL(h.aplicado)) : "", h.resgatado ? el("div", "resgate text-xs", "↑ " + fmtBRL(h.resgatado)) : ""),
+          h.aplicado ? el("div", "invest text-xs", "↓ " + fmtBRL(h.aplicado)) : "", h.resgatado ? el("div", "resgate text-xs", "↑ " + fmtBRL(h.resgatado)) : "", h.rendimento ? el("div", "invest text-xs", "Rendimento " + fmtSigned(h.rendimento)) : ""),
         el("td", "", el("div", "row gap-1", ver, desf))));
     });
     const table = el("table", "imp-table");
@@ -5310,6 +5351,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     map.entrada = find(/credito|entrada/, [map.data, map.desc, map.desc2]);
     map.saida = find(/debito|saida/, [map.data, map.desc, map.desc2]);
     map.tipo = find(/^tipo/, [map.data, map.desc, map.desc2]);
+    map.saldo = find(/^saldo/, [map.data, map.desc, map.desc2, map.valor]);
     if (map.valor >= 0) { map.entrada = -1; map.saida = -1; }
     const col = (i) => rows.slice(0, 20).map(r => r[i]);
     if (map.data < 0) map.data = header.findIndex((_, i) => col(i).filter(v => parseDataBR(v)).length >= Math.min(3, rows.length));
@@ -5337,7 +5379,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       const d1 = map.desc >= 0 ? r[map.desc] || "" : "", d2 = map.desc2 >= 0 ? r[map.desc2] || "" : "";
       const desc = [d1, d2].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" · ");
       if (cents === null || cents === 0 || ehLinhaDeSaldo(d1)) return;
-      out.push({ data, cents, desc, fitid: "" });
+      const sd = map.saldo >= 0 ? parseValor(r[map.saldo]) : null;
+      out.push({ data, cents, desc, fitid: "", saldo: sd });
     });
     // Identificador para reconhecer a mesma linha numa nova importação.
     const vistos = {};
@@ -5424,14 +5467,14 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const box = $("#imp-map");
     box.replaceChildren();
     box.hidden = false;
-    const campos = [["data", "Data"], ["desc", "Descrição"], ["desc2", "Detalhe (opcional)"], ["valor", "Valor (com sinal)"], ["entrada", "Entrada (crédito)"], ["saida", "Saída (débito)"]];
+    const campos = [["data", "Data"], ["desc", "Descrição"], ["desc2", "Detalhe (opcional)"], ["valor", "Valor (com sinal)"], ["entrada", "Entrada (crédito)"], ["saida", "Saída (débito)"], ["saldo", "Saldo (opcional)"]];
     const grid = el("div", "shell-grid cols-3 gap-3 pag-grid");
     campos.forEach(([k, label]) => {
       const sel = el("select", "input");
       sel.id = "imp-map-" + k;
       const o0 = el("option", "", "—"); o0.value = "-1"; sel.append(o0);
       imp.csv.header.forEach((h, i) => { const o = el("option", "", h || "Coluna " + (i + 1)); o.value = String(i); sel.append(o); });
-      sel.value = String(imp.map[k]);
+      sel.value = String(imp.map[k] == null ? -1 : imp.map[k]);
       sel.addEventListener("change", () => {
         imp.map[k] = Number(sel.value);
         imp.linhas = csvToLinhas(imp.csv.rows, imp.map);
@@ -5442,10 +5485,32 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     });
     box.append(el("p", "text-xs muted m-0", "CSV: confira quais colunas são a data, a descrição e o valor. Use \"Valor\" quando há uma coluna só (saídas negativas), ou \"Entrada\" e \"Saída\" quando são duas."), grid);
   }
+  // Saldo informado no CSV (coluna Saldo): o da data mais recente, respeitando a ordem do arquivo.
+  function saldoDasLinhas(linhas) {
+    const com = linhas.filter(x => x.saldo != null);
+    if (!com.length) return null;
+    const max = com.reduce((m, x) => (x.data > m ? x.data : m), "");
+    const doDia = com.filter(x => x.data === max);
+    const desc = linhas.length > 1 && linhas[0].data > linhas[linhas.length - 1].data;
+    const x = desc ? doDia[0] : doDia[doDia.length - 1];
+    return { cents: x.saldo, data: max };
+  }
+  // Linha do extrato de um investimento ou previdência: rendimento, taxa ou IR mudam só o valor.
+  function tipoAjusteInv(desc, tipo) {
+    const n = impNorm(desc);
+    if (/\bir\b|irrf|imposto|\birpf\b/.test(n)) return tipo === "despesa" ? "ir" : "";
+    if (/taxa|tarifa|carregamento|administra|custodia|custeio/.test(n)) return tipo === "despesa" ? "taxa" : "";
+    if (/rendiment|rentabil|valoriz|desvaloriz|atualiza|correcao|juros|variacao|cota/.test(n)) return "rendimento";
+    return "";
+  }
   function montarLinhas() {
     const { contaId, cartaoId } = impDestino();
     imp.cartaoId = cartaoId;
     imp.aviso = "";
+    if (imp.tipoArq === "CSV") imp.saldo = saldoDasLinhas(imp.linhas);
+    const contaInv = !!(contaId && contaOf(contaId) && contaOf(contaId).tipo === "investimento");
+    imp.contaInv = contaInv;
+    const correntesMinhas = db.contas.filter(c => c.tipo !== "investimento" && !c.foraTotais && c.id !== contaId);
     if (imp.ehFatura && contaId) imp.aviso = "Este arquivo parece ser a fatura de um cartão. Em \"Para onde\", escolha o cartão.";
     else if (cartaoId && imp.tipoArq === "OFX" && !imp.ehFatura) imp.aviso = "Este arquivo parece ser o extrato de uma conta, não a fatura do cartão. Em \"Para onde\", escolha a conta.";
     // Na fatura, o sinal das compras muda de banco para banco: as compras são a maioria.
@@ -5474,6 +5539,11 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       }
       else if (contaId && importId && (db.lancamentos.some(l => l.contaId === contaId && l.importId === importId) || db.faturas.some(f => f.contaId === contaId && f.importId === importId)
         || db.transfs.some(t => (t.importId === importId || t.importIdPar === importId) && (t.origem === contaId || t.destino === contaId)))) status = "importada";
+      else if (contaInv) {
+        const aj = tipoAjusteInv(x.desc, tipo);
+        if (aj && importId && (db.rendimentos || []).some(r => r.contaId === contaId && r.importId === importId)) status = "importada";
+        else if (aj && (db.rendimentos || []).some(r => r.contaId === contaId && r.data === x.data && Math.abs(Number(r.cents)) === cents && r.tipo === aj)) status = "duplicada";
+      }
       else if (ehInvestimento(x.desc)) status = "investimento";
       else if (tipo === "despesa" && db.faturas.some(f => f.data === x.data && Number(f.cents) === cents && (!contaId || f.contaId === contaId))) status = "duplicada";
       else if (db.lancamentos.some(l => l.tipo === tipo && l.data === x.data && Number(l.cents) === cents && (!contaId || !l.contaId || l.contaId === contaId))) status = "duplicada";
@@ -5482,7 +5552,18 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       const sug = sugerir(desc, tipo, historico);
       if (status === "investimento" && tipo === "receita") { const mc = db.categorias.find(c => c.tipo === "receita" && c.movimentacaoCapital); if (mc) sug.catId = mc.id; }
       let fatura = false, especial = "", dica = "";
-      if (!cartaoId && tipo === "despesa" && ehPagFatura(x.desc)) { fatura = true; sug.catId = "fatura:" + cartaoDaFatura(x.desc); }
+      if (contaInv) {
+        const aj = tipoAjusteInv(x.desc, tipo);
+        if (aj) { especial = "aj"; sug.catId = "aj:" + aj; }
+        else {
+          // Aporte (entrada) ou resgate (saída): movimento com uma conta corrente sua.
+          especial = "trf"; sug.catId = "trf:" + (correntesMinhas.length === 1 ? correntesMinhas[0].id : "");
+          dica = tipo === "receita" ? "Aporte: de qual conta saiu o dinheiro?" : "Resgate: para qual conta foi?";
+          if (correntesMinhas.length === 1) dica = "";
+        }
+        if (status === "duplicada" && especial === "trf") status = "nova";
+      }
+      else if (!cartaoId && tipo === "despesa" && ehPagFatura(x.desc)) { fatura = true; sug.catId = "fatura:" + cartaoDaFatura(x.desc); }
       else if (contaId && status !== "investimento") {
         const nd = impNorm(x.desc);
         const prevC = db.contas.find(c => c.prev && c.id !== contaId);
@@ -5505,13 +5586,13 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       }
       // A outra ponta já está no app como transferência (importada no extrato da outra conta)?
       let parTransf = "", parLanc = "", parInfo = "";
-      if (contaId && status !== "importada" && status !== "investimento") {
+      if (contaId && status !== "importada" && status !== "investimento" && especial !== "aj") {
         const t = db.transfs.find(t => !usadosT.has(t.id) && Number(t.cents) === cents && perto(t.data, x.data) && !ehBem(t.origem) && !ehBem(t.destino) && !t.importIdPar &&
           (tipo === "receita" ? (t.destino === contaId || t.destino === "") && t.origem !== contaId : (t.origem === contaId || t.origem === "") && t.destino !== contaId));
         if (t) { status = "transfja"; parTransf = t.id; usadosT.add(t.id); parInfo = nomeLocal(tipo === "receita" ? t.origem : t.destino); }
       }
       // A outra ponta está como despesa/receita comum em outra conta sua? Sugere juntar numa transferência só.
-      if (contaId && !parTransf && (status === "nova" || status === "duplicada") && !fatura && especial !== "apl" && especial !== "res") {
+      if (contaId && !parTransf && (status === "nova" || status === "duplicada") && !fatura && especial !== "apl" && especial !== "res" && especial !== "aj") {
         const outroTipo = tipo === "despesa" ? "receita" : "despesa";
         const l = db.lancamentos.find(l => !usadosL.has(l.id) && l.contaId && l.contaId !== contaId && contaOf(l.contaId) && l.tipo === outroTipo && !l.pessoaId &&
           l.pagamento !== "credito" && Number(l.cents) === cents && perto(l.data, x.data) &&
@@ -5521,7 +5602,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       if (cartaoId) sug.pagamento = "credito";
       return { i, data: x.data, desc, cents, tipo, importId, status, fatura, especial, sel: status === "nova", catId: sug.catId, pagamento: sug.pagamento, parTransf, parLanc, parInfo, dica };
     });
-    if (contaId) marcarRepasses(imp.rows, contaId);
+    if (contaId && !contaInv) marcarRepasses(imp.rows, contaId);
     renderImpPreview();
   }
   // Repasses: entrada com palavra da regra de uma conta fora dos totais (ex.: "artesofas") e a saída de mesmo valor para ela.
@@ -5585,6 +5666,13 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       else { invs.forEach(c => add("res:" + c.id, "↑ Resgate · " + c.nome)); add("res:novo", "↑ Resgate · nova conta de investimentos"); }
       db.contas.filter(c => c.tipo !== "investimento" && c.id !== contaId).forEach(c => add("trf:" + c.id, (tipo === "despesa" ? "⇄ Transferência para " : "⇄ Transferência de ") + c.nome));
       add("trf:", "⇄ Transferência entre minhas contas (outra conta)");
+      if ((contaOf(contaId) || {}).tipo === "investimento") {
+        const oa = el("optgroup"); oa.label = "Dentro do investimento (muda só o valor)";
+        const a2 = (v, t) => { const o = el("option", "", t); o.value = v; oa.append(o); };
+        if (tipo === "receita") a2("aj:rendimento", "＋ Rendimento");
+        else { a2("aj:rendimento", "− Rendimento negativo"); a2("aj:taxa", "− Taxa (administração, carregamento)"); a2("aj:ir", "− IR retido"); }
+        sel.append(oa);
+      }
       (db.bens || []).filter(b => tipo === "despesa" ? !b.dataVenda : true)
         .forEach(b => add("bem:" + b.id, (tipo === "despesa" ? "◆ Compra de bem · " : "◆ Venda de bem · ") + b.nome));
       sel.append(og);
@@ -5619,7 +5707,9 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     info.append(el("p", "m-0", `${imp.tipoArq}${imp.banco ? " do " + imp.banco : ""}${cart ? " (fatura " + cart.nome + ")" : ""}: ${rows.length} transação(ões) de ${fmtDate(datas[0])} a ${fmtDate(datas[datas.length - 1])}.` +
       (nDup ? ` ${nDup} parece(m) já estar no app e ficou(aram) desmarcada(s).` : "") + " Confira a categoria de cada linha antes de importar."));
     if (cart) info.append(el("p", "text-sm muted m-0", "As compras entram como despesas no crédito deste cartão, na data da compra." + (nPagCart ? ` ${nPagCart} linha(s) de pagamento da fatura ou estorno ficaram desmarcadas: o pagamento já aparece no extrato da conta.` : "")));
-    if (nEsp) info.append(el("p", "text-sm m-0 invest", `${nEsp} linha(s) são aplicação, resgate ou transferência entre suas contas. Elas entram como movimento de investimento (↓ azul aplicado, ↑ roxo resgatado) ou transferência: mudam o saldo das contas, mas não contam como receita nem despesa. Se não for, troque a categoria.`));
+    const nAj = rows.filter(r => String(r.catId).startsWith("aj:") && r.status === "nova").length;
+    if (imp.contaInv) info.append(el("p", "text-sm m-0 invest", `Extrato de investimento: entradas são aportes e saídas são resgates (escolha a conta corrente de onde veio ou para onde foi). ${nAj ? nAj + " linha(s) de rendimento, taxa ou IR mudam só o valor do investimento, sem ser receita nem despesa." : "Rendimento, taxa e IR entram pela categoria \"Dentro do investimento\"."} Aportes que já vieram pelo extrato do banco aparecem como já registrados.`));
+    if (nEsp && !imp.contaInv) info.append(el("p", "text-sm m-0 invest", `${nEsp} linha(s) são aplicação, resgate ou transferência entre suas contas. Elas entram como movimento de investimento (↓ azul aplicado, ↑ roxo resgatado) ou transferência: mudam o saldo das contas, mas não contam como receita nem despesa. Se não for, troque a categoria.`));
     if (nFat) info.append(el("p", "text-sm muted m-0", `${nFat} linha(s) parecem pagamento de fatura de cartão. Elas entram como "Pagamento de fatura": saem do saldo da conta, mas não contam como despesa, porque as compras entram pela fatura do cartão. Se não for, troque a categoria.`));
     if (nInv) info.append(el("p", "text-sm muted m-0", `${nInv} linha(s) são aplicação ou resgate automático (como o BB Rende Fácil) e ficaram desmarcadas: é dinheiro indo e voltando do investimento, não gasto nem receita. Deixando de fora, o saldo da conta no app soma a conta corrente e o que está aplicado automaticamente.`));
     $("#imp-tools").hidden = false;
@@ -5649,6 +5739,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         : r.status === "nova" && r.parLanc ? el("span", "imp-tag nova", `⇄ Transferência · junta com o lançamento de ${r.parInfo}`)
         : r.status === "nova" && r.especial === "apl" ? el("span", "imp-tag inv", "↓ Aplicação")
         : r.status === "nova" && r.especial === "res" ? el("span", "imp-tag res", "↑ Resgate")
+        : r.status === "nova" && r.especial === "aj" ? el("span", "imp-tag inv", REND_LABEL[String(r.catId).slice(3)] || "Rendimento")
+        : r.status === "nova" && r.especial === "trf" && imp.contaInv ? el("span", "imp-tag " + (r.tipo === "receita" ? "inv" : "res"), r.tipo === "receita" ? "↓ Aporte" : "↑ Resgate")
         : r.status === "nova" && r.especial === "trf" ? el("span", "imp-tag nova", "⇄ Transferência")
         : r.status === "pagfatura" ? el("span", "imp-tag dup", "Pagamento da fatura")
         : r.status === "estorno" ? el("span", "imp-tag dup", "Estorno ou crédito")
@@ -5705,6 +5797,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     }
     const ehFat = (r) => String(r.catId).startsWith("fatura:");
     const ehTr = (r) => /^(apl|res|trf|bem):/.test(String(r.catId));
+    const ehAj = (r) => String(r.catId).startsWith("aj:");
     const antesC = db.contas;
     const nomeInv = "Investimentos " + (imp.banco ? imp.banco.replace(/^Banco /, "") : (conta ? conta.nome : ""));
     const datasTr = sel.filter(ehTr).map(r => r.data).sort();
@@ -5724,7 +5817,14 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     }) : [];
     // Linhas cuja outra ponta já é uma transferência: completa a conta que faltava e guarda o id desta linha.
     const completar = contaId ? imp.rows.filter(r => r.status === "transfja" && r.parTransf && !r.sel) : [];
-    const novos = sel.filter(r => !ehFat(r) && !ehTr(r)).map((r, k) => {
+    const rends = conta && conta.tipo === "investimento" ? sel.filter(ehAj).map((r, k) => {
+      const tp = r.catId.slice(3);
+      const y = { id: "y" + Date.now() + "_" + k + Math.floor(Math.random() * 1000), contaId, data: r.data, desc: r.desc, tipo: tp,
+        cents: tp === "rendimento" && r.tipo === "receita" ? r.cents : -r.cents };
+      if (r.importId) y.importId = r.importId;
+      return y;
+    }) : [];
+    const novos = sel.filter(r => !ehFat(r) && !ehTr(r) && !ehAj(r)).map((r, k) => {
       const pes = pesDe(r.catId);
       const cat = pes ? { id: "", nome: "", budgetDefault: null } : db.categorias.find(c => c.id === r.catId);
       const base = { id: (r.tipo === "receita" ? "r" : "l") + Date.now() + "_" + k + Math.floor(Math.random() * 1000),
@@ -5749,13 +5849,15 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     novos.forEach(l => { l.importLote = lote; });
     fats.forEach(f => { f.importLote = lote; });
     trs.forEach(t => { t.importLote = lote; });
-    const todos = novos.concat(fats, trs);
+    rends.forEach(y => { y.importLote = lote; });
+    const todos = novos.concat(fats, trs, rends);
     const datasImp = todos.map(x => x.data).sort();
     const hist = { id: lote, quando: new Date().toISOString(), tipoArq: imp.tipoArq, banco: imp.banco || "",
       contaId: contaId || "", cartaoId: cartaoId || "", de: datasImp[0] || "", ate: datasImp[datasImp.length - 1] || "", qtd: todos.length,
       entradas: novos.filter(l => l.tipo === "receita").reduce((s, l) => s + l.cents, 0),
       saidas: novos.filter(l => l.tipo === "despesa").reduce((s, l) => s + l.cents, 0) + fats.reduce((s, f) => s + f.cents, 0),
-      aplicado: trs.filter(t => t.origem === contaId).reduce((s, t) => s + t.cents, 0), resgatado: trs.filter(t => t.destino === contaId).reduce((s, t) => s + t.cents, 0) };
+      aplicado: trs.filter(t => t.origem === contaId).reduce((s, t) => s + t.cents, 0), resgatado: trs.filter(t => t.destino === contaId).reduce((s, t) => s + t.cents, 0),
+      rendimento: rends.reduce((s, y) => s + y.cents, 0) };
     // Linhas desmarcadas (menos as que já estão no app): ficam guardadas para adicionar depois.
     const pul = impPulaveis().filter(r => !completar.includes(r)).map((r, k) => {
       const x = { id: "p" + Date.now() + "_" + k + Math.floor(Math.random() * 1000), importLote: lote, tipo: r.tipo, data: r.data,
@@ -5766,8 +5868,9 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     });
     hist.pulados = pul.length;
     if (!todos.length && pul.length) { const dp = pul.map(x => x.data).sort(); hist.de = dp[0]; hist.ate = dp[dp.length - 1]; }
-    const antes = db.lancamentos.slice(), antesF = db.faturas.slice(), antesH = db.importacoes.slice(), antesP = db.pulados.slice(), antesT = db.transfs.slice();
+    const antes = db.lancamentos.slice(), antesF = db.faturas.slice(), antesH = db.importacoes.slice(), antesP = db.pulados.slice(), antesT = db.transfs.slice(), antesY = db.rendimentos.slice();
     db.lancamentos = antes.filter(l => !juntados.has(l.id)).concat(novos);
+    db.rendimentos = antesY.concat(rends);
     db.faturas = antesF.concat(fats);
     db.transfs = antesT.map(t => {
       const r = completar.find(x => x.parTransf === t.id);
@@ -5780,7 +5883,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       return n;
     }).concat(trs);
     if (todos.length || pul.length || completar.length) { db.importacoes = antesH.concat(hist); db.pulados = antesP.concat(pul); }
-    if (!save()) { db.lancamentos = antes; db.faturas = antesF; db.importacoes = antesH; db.pulados = antesP; db.transfs = antesT; db.contas = antesC; $("#err-imp-geral").textContent = "Não foi possível salvar. Nada foi importado. Tente novamente."; return; }
+    if (!save()) { db.lancamentos = antes; db.faturas = antesF; db.importacoes = antesH; db.pulados = antesP; db.transfs = antesT; db.contas = antesC; db.rendimentos = antesY; $("#err-imp-geral").textContent = "Não foi possível salvar. Nada foi importado. Tente novamente."; return; }
     renderAll();
     toast(`${novos.length + fats.length} item(ns) importado(s).`);
     // Resultado e conferência de saldo
@@ -5792,12 +5895,28 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (completar.length) res.append(el("p", "text-sm m-0", `${completar.length} transferência(s) já registrada(s) pela outra conta: completei com esta conta, sem lançar de novo.`));
     if (trs.length) res.append(el("p", "text-sm m-0 invest", `${trs.length} movimento(s) de investimento ou transferência registrado(s).` +
       (db.contas.length > antesC.length ? ` Criei a conta "${db.contas[db.contas.length - 1].nome}"; ajuste o saldo inicial dela na aba Contas com o valor que estava aplicado.` : "")));
+    if (rends.length) res.append(el("p", "text-sm m-0 invest", `${rends.length} rendimento(s), taxa(s) ou IR registrado(s): ${fmtSigned(hist.rendimento)} no valor do investimento.`));
     if (fats.length) res.append(el("p", "text-sm m-0", `${fats.length} pagamento(s) de fatura registrado(s): descontam do saldo da conta, sem contar como despesa. Para detalhar as compras, importe a fatura escolhendo o cartão em "Para onde".`));
     if (!conta) { imp.rows = []; $("#imp-preview").replaceChildren(); $("#imp-tools").hidden = true; $("#imp-map").hidden = true; $("#imp-info").replaceChildren(); $("#imp-file").value = ""; $("#imp-go").disabled = true; $("#imp-go").textContent = "Importar selecionados"; return; }
     const antigos = novos.concat(fats, trs).filter(l => l.data < conta.dataSaldo).length;
     if (antigos) res.append(el("p", "text-sm m-0", `${antigos} deles são de antes da data do saldo inicial da conta (${fmtDate(conta.dataSaldo)}) e não entram no saldo.`));
     const temInvest = imp.rows.some(r => r.status === "investimento");
-    if (imp.saldo && temInvest) res.append(el("p", "text-sm m-0 muted", "Não conferi o saldo: com aplicação automática, o saldo do extrato mostra só a conta corrente, sem o que está aplicado."));
+    if (imp.saldo && conta.tipo === "investimento") {
+      const sd = imp.saldo, app = valorInvest(conta, sd.data), diff = sd.cents - app;
+      if (sd.data < conta.dataSaldo) res.append(el("p", "text-sm m-0 muted", `O saldo do extrato (${fmtDate(sd.data)}) é de antes da data do saldo inicial da conta, então não conferi.`));
+      else if (diff === 0) res.append(el("p", "text-sm m-0 income", `Saldo conferido: o extrato e o app mostram ${fmtSigned(app)} em ${fmtDate(sd.data)}.`));
+      else {
+        const us = btnPat("Usar o saldo do extrato", "outline", () => {
+          const antesC2 = db.contas;
+          db.contas = antesC2.map(c => (c.id === conta.id ? Object.assign({}, c, { valores: (c.valores || []).filter(v => v.data !== sd.data).concat({ data: sd.data, cents: sd.cents }) }) : c));
+          if (!save()) { db.contas = antesC2; toast("Não foi possível salvar o saldo.", "error"); return; }
+          renderAll(); us.remove();
+          res.append(el("p", "text-sm m-0 income", `Saldo de ${fmtDate(sd.data)} guardado. O rendimento passa a contar a partir dele.`));
+        });
+        res.append(el("p", "text-sm m-0", `O extrato informa saldo de ${fmtSigned(sd.cents)} em ${fmtDate(sd.data)}, e o app calcula ${fmtSigned(app)} (diferença de ${fmtSigned(diff)}). Se o extrato não traz o rendimento linha a linha, use o saldo dele: a diferença vira rendimento.`), us);
+      }
+    }
+    else if (imp.saldo && temInvest) res.append(el("p", "text-sm m-0 muted", "Não conferi o saldo: com aplicação automática, o saldo do extrato mostra só a conta corrente, sem o que está aplicado."));
     else if (imp.saldo && imp.saldo.data >= conta.dataSaldo) {
       const app = contaSaldo(conta, imp.saldo.data);
       const diff = imp.saldo.cents - app;
@@ -5875,10 +5994,10 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       const ultImp = imps[imps.length - 1];
       itens.push({ k: "conta:" + c.id, conta: c, app, banco: saldos[c.id],
         t: `${c.nome}: ${ehInv ? "saldo atualizado" : "extratos importados"} até 31/12 e saldo conferido`,
-        d: (c.prev ? "Previdência: use Atualizar saldo com o valor do app da instituição em 31/12." : ehInv ? "Atualize o saldo com o valor do app do banco em 31/12." : ultImp ? `Último extrato importado vai até ${fmtDate(ultImp)}.` : "Nenhum extrato importado ainda nesta conta.")
+        d: (c.prev ? "Previdência: importe o extrato ou use Atualizar saldo com o valor do app da instituição em 31/12." : ehInv ? "Importe o extrato ou atualize o saldo com o valor do app do banco em 31/12." : ultImp ? `Último extrato importado vai até ${fmtDate(ultImp)}.` : "Nenhum extrato importado ainda nesta conta.")
           + (fim > hoje ? " Faça depois do dia 31." : ""),
         ir: ehInv ? ["Atualizar saldo", () => irPara("contas", () => abrirValor("conta", c.id))] : ["Importar extrato", () => irPara("contas", () => openImport(c.id))],
-        ir2: ehInv ? null : ["Ver extrato de dezembro", () => irFatura("conta:" + c.id, dez)] });
+        ir2: ehInv ? ["Importar extrato", () => irPara("contas", () => openImport(c.id))] : ["Ver extrato de dezembro", () => irFatura("conta:" + c.id, dez)] });
     });
     db.cartoes.forEach(k => {
       const n = db.lancamentos.filter(l => l.pagamento === "credito" && l.cartaoId === k.id && normDateMonth(l.data) === dez).length;
@@ -5952,20 +6071,108 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
 
   // ---------- Investimentos: saldo informado e previdência ----------
   // conta.valores [{data, cents}] = saldo que a pessoa informou (com rendimento). Depois dele, somam-se aplicações e resgates.
+  // db.rendimentos [{id, contaId, data, cents (± efeito no valor), tipo rendimento|taxa|ir, desc, importId, importLote}]
+  // = o que muda o valor do investimento sem ser aplicação nem resgate.
+  const contaRends = (c) => (db.rendimentos || []).filter(r => r.contaId === c.id && r.data >= (c.dataSaldo || "0000-00-00"));
   function valorInvest(c, d) {
     const ult = ultimoValor(c.valores, d);
-    if (!ult) return contaSaldo(c, d);
-    return Number(ult.cents) + contaTransfs(c).filter(t => t.data > ult.data && t.data <= d).reduce((s, t) => s + efeitoTransf(t, c.id), 0);
+    const rends = (desde) => contaRends(c).filter(r => r.data > desde && r.data <= d).reduce((s, r) => s + (Number(r.cents) || 0), 0);
+    if (!ult) return contaSaldo(c, d) + rends("");
+    return Number(ult.cents) + contaTransfs(c).filter(t => t.data > ult.data && t.data <= d).reduce((s, t) => s + efeitoTransf(t, c.id), 0) + rends(ult.data);
   }
-  function infoInvest(c, hoje) {
+  const vespera = (iso) => { const [y, m, d] = iso.split("-").map(Number); const dt = new Date(y, m - 1, d - 1); return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`; };
+  const temValorInv = (c) => (c.valores || []).length > 0 || contaRends(c).length > 0;
+  // Rendimento no período (de..ate): quanto o valor mudou, tirando aplicações e resgates. Já vem líquido de taxas e IR.
+  function rendPeriodo(c, de, ate) {
+    if (de < (c.dataSaldo || "")) de = c.dataSaldo;
+    if (de > ate) return null;
+    const ini = valorInvest(c, vespera(de)), fim = valorInvest(c, ate);
+    const mov = contaTransfs(c).filter(t => t.data >= de && t.data <= ate).reduce((s, t) => s + efeitoTransf(t, c.id), 0);
+    const rend = fim - ini - mov;
+    const base = ini + Math.max(0, mov);
+    const det = { rendimento: 0, taxa: 0, ir: 0 };
+    contaRends(c).filter(r => r.data >= de && r.data <= ate).forEach(r => { det[r.tipo] = (det[r.tipo] || 0) + (Number(r.cents) || 0); });
+    return { rend, pct: base > 0 ? rend / base * 100 : null, det };
+  }
+  function infoInvest(c, hoje, ym) {
     const ult = ultimoValor(c.valores, hoje);
-    if (!ult) return el("div", "text-xs muted", "Use Atualizar saldo com o valor do app da instituição para ver o rendimento.");
+    if (!temValorInv(c) || (!ult && !contaRends(c).some(r => r.data <= hoje))) return el("div", "text-xs muted", "Use Atualizar saldo com o valor do app da instituição, importe o extrato ou lance o rendimento para ver quanto rendeu.");
     const aplicado = contaSaldo(c, hoje), valor = valorInvest(c, hoje), rend = valor - aplicado;
+    const ano = hoje.slice(0, 4);
+    const linhaRend = (rot, r) => {
+      if (!r) return "";
+      const pct = r.pct == null ? "" : ` (${r.pct.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%)`;
+      const partes = [r.det.taxa ? `taxas ${fmtSigned(r.det.taxa)}` : "", r.det.ir ? `IR ${fmtSigned(r.det.ir)}` : ""].filter(Boolean).join(" · ");
+      return el("div", "", el("div", "linha", el("span", "muted", rot), el("span", r.rend < 0 ? "expense" : "income", fmtSigned(r.rend) + pct)),
+        partes ? el("div", "text-xs muted", "Já descontados: " + partes) : "");
+    };
+    const fimMes = fimDoMes(ym) < hoje ? fimDoMes(ym) : hoje;
     return el("div", "stack gap-1",
-      el("div", "linha", el("span", "muted", `Saldo informado em ${fmtDate(ult.data)}`), el("span", "invest font-semibold", fmtBRL(Number(ult.cents)))),
-      el("div", "linha", el("span", "muted", "Valor hoje (com aplicações e resgates depois)"), el("span", "invest", fmtSigned(valor))),
-      el("div", "linha", el("span", "muted", "Rendimento (valor − aplicado)"), el("span", rend < 0 ? "expense" : "income", fmtSigned(rend))));
+      ult ? el("div", "linha", el("span", "muted", `Saldo informado em ${fmtDate(ult.data)}`), el("span", "invest font-semibold", fmtBRL(Number(ult.cents)))) : "",
+      el("div", "linha", el("span", "muted", ult ? "Valor hoje (com o que entrou e saiu depois)" : "Valor hoje (aplicado + rendimentos lançados)"), el("span", "invest", fmtSigned(valor))),
+      el("div", "linha", el("span", "muted", "Rendimento total (valor − aplicado)"), el("span", rend < 0 ? "expense" : "income", fmtSigned(rend))),
+      ym + "-01" <= hoje ? linhaRend(`Rendimento em ${monthLabel(ym)}`, rendPeriodo(c, ym + "-01", fimMes)) : "",
+      linhaRend(`Rendimento em ${ano}`, rendPeriodo(c, ano + "-01-01", hoje)));
   }
+  // Lista de rendimentos, taxas e IR lançados (à mão ou pelo extrato).
+  const REND_LABEL = { rendimento: "Rendimento", taxa: "Taxa", ir: "IR retido" };
+  function painelRends(c) {
+    const rs = contaRends(c).slice().sort((a, b) => b.data.localeCompare(a.data));
+    if (!rs.length) return "";
+    const det = el("details", "mt-1");
+    det.append(el("summary", "text-xs font-medium", `Rendimentos, taxas e IR lançados (${rs.length})`));
+    const g = el("div", "stack gap-1 mt-2");
+    rs.slice(0, 24).forEach(r => {
+      const x = el("button", "btn", "Excluir"); x.type = "button"; x.dataset.variant = "ghost"; x.dataset.size = "sm";
+      x.setAttribute("aria-label", `Excluir ${REND_LABEL[r.tipo] || "rendimento"} de ${fmtDate(r.data)}`);
+      x.addEventListener("click", () => askConfirm("Excluir este lançamento?", `${REND_LABEL[r.tipo] || "Rendimento"} de ${fmtSigned(Number(r.cents))} em ${fmtDate(r.data)} sai do valor de ${c.nome}.`, () => {
+        const antes = db.rendimentos;
+        db.rendimentos = antes.filter(y => y.id !== r.id);
+        if (!save()) { db.rendimentos = antes; return false; }
+        toast("Excluído."); renderAll();
+      }, { okLabel: "Excluir", errorMsg: "Não foi possível excluir. Tente novamente." }));
+      g.append(el("div", "row between items-center gap-2",
+        el("span", "text-xs", `${fmtDate(r.data)} · ${REND_LABEL[r.tipo] || "Rendimento"}${r.desc ? " · " + r.desc : ""}`),
+        el("span", "row items-center gap-1", el("span", "text-xs num " + (Number(r.cents) < 0 ? "expense" : "income"), fmtSigned(Number(r.cents))), x)));
+    });
+    if (rs.length > 24) g.append(el("p", "text-xs muted m-0", `Mostrando os 24 mais recentes de ${rs.length}.`));
+    det.append(g);
+    return det;
+  }
+  let rendContaId = null;
+  function abrirRend(contaId) {
+    const c = contaOf(contaId);
+    if (!c) return;
+    rendContaId = c.id;
+    $("#dlg-rend-title").textContent = `Lançar rendimento: ${c.nome}`;
+    $("#rend-tipo").value = "rendimento";
+    $("#rend-cents").value = "";
+    $("#rend-data").value = todayISO();
+    $("#rend-desc").value = "";
+    clearErrors(["err-rend-cents", "err-rend-data"]);
+    $("#dlg-rend").showModal();
+    setTimeout(() => $("#rend-cents").focus(), 30);
+  }
+  $("#form-rend").addEventListener("submit", (e) => {
+    e.preventDefault();
+    clearErrors(["err-rend-cents", "err-rend-data"]);
+    const tipo = $("#rend-tipo").value, data = $("#rend-data").value, raw = $("#rend-cents").value.trim();
+    let v = raw ? parseSignedCents(raw) : null;
+    let ok = true;
+    if (v === null || v === 0) { $("#err-rend-cents").textContent = "Informe o valor. Exemplo: 152,30 (use − para rendimento negativo)."; ok = false; }
+    if (!data) { $("#err-rend-data").textContent = "Informe a data."; ok = false; }
+    const c = contaOf(rendContaId);
+    if (c && data && data < c.dataSaldo) { $("#err-rend-data").textContent = `A data precisa ser a partir de ${fmtDate(c.dataSaldo)} (data do saldo inicial da conta).`; ok = false; }
+    if (!ok || !c) return;
+    if (tipo !== "rendimento") v = -Math.abs(v);   // taxa e IR sempre diminuem o valor
+    const r = { id: "y" + Date.now() + Math.floor(Math.random() * 1000), contaId: c.id, data, cents: v, tipo, desc: $("#rend-desc").value.trim().slice(0, 80) };
+    const antes = db.rendimentos;
+    db.rendimentos = antes.concat(r);
+    if (!save()) { db.rendimentos = antes; $("#err-rend-cents").textContent = "Não foi possível salvar. Tente novamente."; return; }
+    $("#dlg-rend").close();
+    toast(tipo === "rendimento" ? "Rendimento lançado." : tipo === "taxa" ? "Taxa lançada." : "IR lançado.");
+    renderAll();
+  });
   // Tabela regressiva (Lei 11.053/2004): alíquota pelo tempo de cada aporte.
   const PREV_FAIXAS = [[2, 35], [4, 30], [6, 25], [8, 20], [10, 15]];
   function aliqRegressiva(anos) { const f = PREV_FAIXAS.find(([lim]) => anos < lim); return f ? f[1] : 10; }
@@ -6689,6 +6896,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (!Array.isArray(db.bens)) db.bens = [];
     if (!Array.isArray(db.dividas)) db.dividas = [];
     if (!Array.isArray(db.pessoas)) db.pessoas = [];
+    if (!Array.isArray(db.rendimentos)) db.rendimentos = [];
     if (!db.config || typeof db.config !== "object") db.config = {};
     aplicarCores();
     renderContas();
@@ -7028,7 +7236,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       raw = JSON.stringify(db || { grupos: [], categorias: [], lancamentos: [] });
       data = JSON.parse(raw);
       if (!data || typeof data !== "object") throw new Error("estado inválido");
-      const colecoes = ["grupos", "categorias", "lancamentos", "cartoes", "contas", "faturas", "importacoes", "pulados", "transfs", "bens", "dividas", "pessoas"];
+      const colecoes = ["grupos", "categorias", "lancamentos", "cartoes", "contas", "faturas", "importacoes", "pulados", "transfs", "bens", "dividas", "pessoas", "rendimentos"];
       colecoes.forEach(c => { if (!Array.isArray(data[c])) data[c] = []; });
       const now = new Date();
       const pad = (n) => String(n).padStart(2, "0");
@@ -7054,7 +7262,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           transfs: data.transfs,
           bens: data.bens,
           dividas: data.dividas,
-          pessoas: data.pessoas
+          pessoas: data.pessoas,
+          rendimentos: data.rendimentos
         },
         contagens: {
           grupos: data.grupos.length,
@@ -7068,7 +7277,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           transfs: data.transfs.length,
           bens: data.bens.length,
           dividas: data.dividas.length,
-          pessoas: data.pessoas.length
+          pessoas: data.pessoas.length,
+          rendimentos: data.rendimentos.length
         }
       };
       const json = JSON.stringify(backup, null, 2);
@@ -7077,7 +7287,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         Array.isArray(reparsed.colecoes[c]) &&
         reparsed.colecoes[c].length === data[c].length &&
         reparsed.contagens[c] === data[c].length
-      ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos, cartoes: data.cartoes, contas: data.contas, faturas: data.faturas, importacoes: data.importacoes, pulados: data.pulados, transfs: data.transfs, bens: data.bens, dividas: data.dividas, pessoas: data.pessoas });
+      ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos, cartoes: data.cartoes, contas: data.contas, faturas: data.faturas, importacoes: data.importacoes, pulados: data.pulados, transfs: data.transfs, bens: data.bens, dividas: data.dividas, pessoas: data.pessoas, rendimentos: data.rendimentos });
       if (!ok) throw new Error("validação falhou");
       const senha = await pedirSenha({ titulo: "Proteger o backup com senha",
         msg: "O arquivo sai criptografado: sem a senha, ninguém consegue ler. Guarde a senha num lugar seguro, porque sem ela não dá para recuperar o backup.", confirmar: true });
@@ -7113,7 +7323,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         throw new Error("O backup parece corrompido (as contagens não batem).");
     });
     // Backups antigos não têm cartões: nesse caso os cartões atuais ficam como estão.
-    ["cartoes", "contas", "faturas", "importacoes", "pulados", "transfs", "bens", "dividas", "pessoas"].forEach(k => {
+    ["cartoes", "contas", "faturas", "importacoes", "pulados", "transfs", "bens", "dividas", "pessoas", "rendimentos"].forEach(k => {
       if (col[k] !== undefined && (!Array.isArray(col[k]) || !col[k].every(it => it && typeof it === "object" && !Array.isArray(it))))
         throw new Error(`O backup tem itens inválidos em "${k}".`);
     });
@@ -7127,6 +7337,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (Array.isArray(col.bens)) dados.bens = col.bens;
     if (Array.isArray(col.dividas)) dados.dividas = col.dividas;
     if (Array.isArray(col.pessoas)) dados.pessoas = col.pessoas;
+    if (Array.isArray(col.rendimentos)) dados.rendimentos = col.rendimentos;
     if (b.cores && typeof b.cores === "object") dados.config = Object.assign({}, db.config, { cores: b.cores });
     return { backup: b, dados };
   }
