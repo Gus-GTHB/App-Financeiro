@@ -1601,6 +1601,28 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     </div>
     <div class="panel p-4 mb-4" id="contas-total"></div>
     <div id="contas-list" class="shell-grid cols-3 gap-4"></div>
+    <div id="fatura-edit" class="panel p-4 mt-4 stack gap-3" hidden>
+      <div class="row between items-center metas-head">
+        <div>
+          <div class="font-semibold">Fatura do cartão</div>
+          <p class="text-xs muted m-0 mt-1">As compras no crédito do cartão no mês escolhido (pela data da compra). Altere o que precisar e clique em Salvar alterações.</p>
+        </div>
+        <div class="row gap-2 items-end">
+          <div class="field"><label for="fat-cartao" class="text-xs font-medium">Cartão</label><select class="input" id="fat-cartao"></select></div>
+          <div class="field"><label for="fat-mes" class="text-xs font-medium">Mês</label><input class="input" id="fat-mes" type="month"></div>
+        </div>
+      </div>
+      <div id="fat-tabela" class="table-scroll"></div>
+      <p class="field-error m-0" id="err-fat" role="alert"></p>
+      <div class="row between items-center gap-2 metas-head">
+        <button type="button" class="btn" data-variant="outline" data-size="sm" id="fat-add">Adicionar compra</button>
+        <div class="row gap-2 items-center">
+          <span class="text-sm" id="fat-total"></span>
+          <button type="button" class="btn" data-variant="ghost" data-size="sm" id="fat-descartar">Descartar</button>
+          <button type="button" class="btn" data-size="sm" id="fat-salvar">Salvar alterações</button>
+        </div>
+      </div>
+    </div>
     <div id="faturas-list" class="panel p-4 mt-4" hidden></div>
     <p class="muted text-xs mt-4" id="contas-nota">Saldo hoje = saldo inicial + receitas − despesas da conta, da data do saldo inicial até hoje. Despesas no crédito não mexem no saldo da conta. Previsto inclui lançamentos com data futura, como parcelas.</p>
   </section>
@@ -3841,6 +3863,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (!db.contas.length) {
       tot.append(el("div", "", el("strong", "", "Nenhuma conta cadastrada"),
         el("p", "muted text-sm m-0 mt-1", "Cadastre suas contas (por exemplo, \"Itaú corrente\" ou \"Carteira\") com o saldo de hoje. Depois escolha a conta em cada lançamento ou importe o extrato.")));
+      renderFaturas(); renderFaturaEdit();
       return;
     }
     const hojeTotal = db.contas.reduce((s, c) => s + contaSaldo(c, hoje), 0);
@@ -3875,7 +3898,129 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         el("div", "row gap-1 mt-1", ed, imp, del)));
     });
     renderFaturas();
+    renderFaturaEdit();
   }
+  // ---------- Editar a fatura de um cartão (compras no crédito do mês) ----------
+  let fatDraft = null; // { key, dirty, rows:[{id, data, desc, valor, catId, removida, parcela}] }
+  function fatCompras(cartaoId, ym) {
+    return db.lancamentos.filter(l => l.tipo === "despesa" && l.pagamento === "credito" && l.cartaoId === cartaoId && normDateMonth(l.data) === ym)
+      .sort((a, b) => a.data.localeCompare(b.data));
+  }
+  const centsToInput = (c) => (Number(c) / 100).toFixed(2).replace(".", ",");
+  function renderFaturaEdit(forcar) {
+    const box = $("#fatura-edit");
+    if (!box) return;
+    box.hidden = !db.cartoes.length;
+    if (!db.cartoes.length) { fatDraft = null; return; }
+    const selC = $("#fat-cartao");
+    const atual = selC.value;
+    selC.replaceChildren();
+    db.cartoes.forEach(c => { const o = el("option", "", c.nome); o.value = c.id; selC.append(o); });
+    selC.value = db.cartoes.some(c => c.id === atual) ? atual : db.cartoes[0].id;
+    if (!$("#fat-mes").value) {
+      const meses = db.lancamentos.filter(l => l.pagamento === "credito" && l.cartaoId === selC.value).map(l => normDateMonth(l.data)).sort();
+      $("#fat-mes").value = meses.length ? meses[meses.length - 1] : currentMonth;
+    }
+    const key = selC.value + "|" + $("#fat-mes").value;
+    if (forcar || !fatDraft || fatDraft.key !== key || !fatDraft.dirty) {
+      fatDraft = { key, dirty: false, rows: fatCompras(selC.value, $("#fat-mes").value).map(l => ({
+        id: l.id, data: l.data, desc: l.desc || "", valor: centsToInput(l.cents), catId: l.catId, removida: false, parcela: l.parcela || null })) };
+    }
+    drawFatura();
+  }
+  function drawFatura() {
+    const box = $("#fat-tabela");
+    box.replaceChildren();
+    $("#err-fat").textContent = "";
+    const marcaSujo = () => { fatDraft.dirty = true; atualizarTotalFat(); };
+    if (!fatDraft.rows.length) {
+      box.append(el("p", "text-sm muted m-0", "Nenhuma compra no crédito deste cartão neste mês. Importe a fatura ou use Adicionar compra."));
+      atualizarTotalFat();
+      return;
+    }
+    const tb = el("tbody");
+    fatDraft.rows.forEach(r => {
+      let tr;
+      if (r.parcela) {
+        const ed = el("button", "btn", "Editar compra"); ed.type = "button"; ed.dataset.variant = "outline"; ed.dataset.size = "sm";
+        ed.addEventListener("click", () => openLanc(r.id));
+        const cat = db.categorias.find(c => c.id === r.catId);
+        tr = el("tr", "", el("td", "", fmtDate(r.data)), el("td", "", `${r.desc || "Sem descrição"} (parcela ${r.parcela.n}/${r.parcela.total})`),
+          el("td", "num", "R$ " + r.valor), el("td", "", cat ? cat.nome : "—"), el("td", "", ed));
+      } else {
+        const dt = el("input", "input"); dt.type = "date"; dt.value = r.data; dt.setAttribute("aria-label", "Data");
+        dt.addEventListener("change", () => { r.data = dt.value; marcaSujo(); });
+        const ds = el("input", "input"); ds.type = "text"; ds.maxLength = 80; ds.value = r.desc; ds.setAttribute("aria-label", "Descrição");
+        ds.addEventListener("input", () => { r.desc = ds.value; marcaSujo(); });
+        const vl = el("input", "input"); vl.type = "text"; vl.inputMode = "decimal"; vl.value = r.valor; vl.setAttribute("aria-label", "Valor"); vl.style.width = "7.5rem";
+        vl.addEventListener("input", () => { r.valor = vl.value; marcaSujo(); });
+        const cs = el("select", "input"); catOptions(cs, "despesa", r.catId); cs.setAttribute("aria-label", "Categoria");
+        cs.addEventListener("change", () => { r.catId = cs.value; marcaSujo(); });
+        const del = el("button", "btn", r.removida ? "Desfazer" : "Excluir"); del.type = "button"; del.dataset.variant = "ghost"; del.dataset.size = "sm";
+        del.addEventListener("click", () => {
+          if (!r.id) fatDraft.rows = fatDraft.rows.filter(x => x !== r); else r.removida = !r.removida;
+          fatDraft.dirty = true; drawFatura();
+        });
+        [dt, ds, vl, cs].forEach(i => { i.disabled = r.removida; });
+        tr = el("tr", r.removida ? "dup" : "", el("td", "", dt), el("td", "", ds), el("td", "", vl), el("td", "", cs), el("td", "", del));
+      }
+      tb.append(tr);
+    });
+    const table = el("table", "imp-table");
+    table.append(el("thead", "", el("tr", "", ...["Data", "Descrição", "Valor (R$)", "Categoria", ""].map(t => el("th", "", t)))), tb);
+    box.append(table);
+    atualizarTotalFat();
+  }
+  function atualizarTotalFat() {
+    const tot = fatDraft.rows.filter(r => !r.removida).reduce((s, r) => s + (parseCents(r.valor) || 0), 0);
+    $("#fat-total").textContent = `Total: ${fmtBRL(tot)}` + (fatDraft.dirty ? " · alterações não salvas" : "");
+    $("#fat-salvar").disabled = !fatDraft.dirty;
+    $("#fat-descartar").disabled = !fatDraft.dirty;
+  }
+  $("#fat-cartao").addEventListener("change", () => { $("#fat-mes").value = ""; renderFaturaEdit(true); });
+  $("#fat-mes").addEventListener("change", () => renderFaturaEdit(true));
+  $("#fat-descartar").addEventListener("click", () => renderFaturaEdit(true));
+  $("#fat-add").addEventListener("click", () => {
+    const ym = $("#fat-mes").value || currentMonth;
+    const hoje = todayISO();
+    fatDraft.rows.push({ id: null, data: normDateMonth(hoje) === ym ? hoje : ym + "-01", desc: "", valor: "", catId: "", removida: false, parcela: null });
+    fatDraft.dirty = true;
+    drawFatura();
+    const ins = document.querySelectorAll("#fat-tabela tbody tr:last-child input");
+    if (ins[1]) ins[1].focus();
+  });
+  $("#fat-salvar").addEventListener("click", () => {
+    const err = $("#err-fat");
+    err.textContent = "";
+    const cartaoId = $("#fat-cartao").value;
+    const ativos = fatDraft.rows.filter(r => !r.removida && !r.parcela);
+    for (const r of ativos) {
+      const n = (r.desc || "").trim() || "a compra nova";
+      if (!r.data) { err.textContent = `Informe a data de "${n}".`; return; }
+      if (parseCents(r.valor) === null) { err.textContent = `Valor inválido em "${n}". Exemplo: 45,90.`; return; }
+      if (!db.categorias.some(c => c.id === r.catId && c.tipo === "despesa")) { err.textContent = `Escolha a categoria de "${n}".`; return; }
+    }
+    const remover = new Set(fatDraft.rows.filter(r => r.removida && r.id).map(r => r.id));
+    const porId = new Map(ativos.filter(r => r.id).map(r => [r.id, r]));
+    const antes = db.lancamentos;
+    const editados = antes.filter(l => !remover.has(l.id)).map(l => {
+      const r = porId.get(l.id);
+      if (!r) return l;
+      const cat = db.categorias.find(c => c.id === r.catId);
+      return Object.assign({}, l, { data: r.data, desc: limparDescricao(r.desc), cents: parseCents(r.valor), catId: cat.id,
+        budget: l.catId === cat.id ? l.budget : (cat.budgetDefault || null) });
+    });
+    const novos = ativos.filter(r => !r.id).map((r, k) => {
+      const cat = db.categorias.find(c => c.id === r.catId);
+      return { id: "l" + Date.now() + "_f" + k + Math.floor(Math.random() * 1000), tipo: "despesa", cents: parseCents(r.valor), data: r.data,
+        catId: cat.id, desc: limparDescricao(r.desc), budget: cat.budgetDefault || null, pagamento: "credito", cartaoId };
+    });
+    db.lancamentos = editados.concat(novos);
+    if (!save()) { db.lancamentos = antes; err.textContent = "Não foi possível salvar. Nada foi alterado. Tente novamente."; return; }
+    fatDraft = null;
+    renderAll();
+    toast("Fatura atualizada.");
+  });
   function renderFaturas() {
     const box = $("#faturas-list");
     if (!box) return;
