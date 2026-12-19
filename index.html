@@ -1375,6 +1375,8 @@ body { background: var(--ui-bg); color: var(--ui-text); }
 .meta-status.perto { color: #b45309; font-weight: 600; }
 :root[data-theme="dark"] .meta-status.perto { color: #fbbf24; }
 @media (max-width: 760px) { .meta-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr); } }
+.pag-grid { align-items: start; }
+.pag-grid .input { height: 2.5rem; }
 /* Filtros de Lançamentos: rótulos e campos na mesma linha, todos da mesma altura */
 .filtros-lanc { align-items: start; }
 .filtros-lanc .input { height: 2.5rem; box-sizing: border-box; }
@@ -1481,6 +1483,14 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       </div>
       <div class="panel p-4">
         <div class="row between items-center mb-1">
+          <h3 class="text-base font-semibold m-0">Despesas por meio de pagamento</h3>
+          <span class="badge" data-variant="outline" id="badge-pag">0 meios</span>
+        </div>
+        <p class="muted text-xs mb-3">Quanto saiu em dinheiro, Pix, débito, débito automático e em cada cartão de crédito.</p>
+        <div id="expense-by-pag" class="stack gap-3"></div>
+      </div>
+      <div class="panel p-4">
+        <div class="row between items-center mb-1">
           <h3 class="text-base font-semibold m-0">Próximos passos</h3>
           <span class="badge" data-variant="secondary" id="badge-progress">Progresso</span>
         </div>
@@ -1522,7 +1532,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     </div>
 
     <div class="panel p-4 mb-4">
-      <div class="shell-grid cols-4 gap-3 filtros-lanc">
+      <div class="shell-grid cols-5 gap-3 filtros-lanc">
         <div class="field">
           <label for="filtro-mes" class="text-xs font-medium">Período (mês)</label>
           <input class="input" type="month" id="filtro-mes">
@@ -1545,6 +1555,10 @@ body { background: var(--ui-bg); color: var(--ui-text); }
             <option value="extra">Extra</option>
             <option value="adicional">Adicional</option>
           </select>
+        </div>
+        <div class="field">
+          <label for="filtro-pag" class="text-xs font-medium">Pagamento</label>
+          <select class="input" id="filtro-pag"></select>
         </div>
       </div>
     </div>
@@ -1593,6 +1607,15 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       <h3 class="text-base font-semibold m-0 mb-1">Grupos</h3>
       <p class="muted text-xs mb-3">Estrutura: Grupo → Categoria → Lançamento. Um grupo pode reunir categorias de receita e de despesa separadamente.</p>
       <div id="grp-list" class="stack gap-2"></div>
+    </div>
+
+    <div class="panel p-4 mb-4">
+      <div class="row between items-center mb-1">
+        <h3 class="text-base font-semibold m-0">Cartões de crédito</h3>
+        <button type="button" class="btn" data-variant="outline" data-size="sm" id="btn-new-cartao">Cadastrar cartão</button>
+      </div>
+      <p class="muted text-xs mb-3">Use um apelido, como "Nubank" ou "Itaú Visa". Não digite o número do cartão. Cartões com despesas não podem ser excluídos.</p>
+      <div id="cartao-list" class="stack gap-2"></div>
     </div>
 
   <div class="panel p-4">
@@ -1709,6 +1732,25 @@ body { background: var(--ui-bg); color: var(--ui-text); }
           <span class="text-xs muted">Use vírgula para centavos.</span>
           <span class="field-error" id="err-lanc-valor"></span>
         </div>
+        <div class="shell-grid cols-2 gap-3 pag-grid">
+          <div class="field">
+            <label for="lanc-pag" class="text-sm font-medium">Meio de pagamento</label>
+            <select class="input" id="lanc-pag">
+              <option value="">Não informado</option>
+              <option value="dinheiro">Dinheiro</option>
+              <option value="pix">Pix</option>
+              <option value="debito">Débito</option>
+              <option value="credito">Crédito</option>
+              <option value="debito_auto">Débito automático</option>
+            </select>
+          </div>
+          <div class="field" id="lanc-cartao-wrap" hidden>
+            <label for="lanc-cartao" class="text-sm font-medium">Cartão</label>
+            <select class="input" id="lanc-cartao"></select>
+            <span class="field-error" id="err-lanc-cartao"></span>
+            <div class="row"><button type="button" class="btn" data-variant="link" data-size="sm" id="btn-lanc-novo-cartao">Cadastrar cartão</button></div>
+          </div>
+        </div>
         <div class="field">
           <label class="row gap-2 text-sm font-medium" for="lanc-parcelado"><input type="checkbox" id="lanc-parcelado"> Gasto parcelado</label>
           <p class="text-xs muted m-0" id="lanc-group-note" hidden></p>
@@ -1806,6 +1848,29 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       <footer class="row justify-end gap-2 mt-4">
         <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
         <button type="submit" class="btn">Salvar grupo</button>
+      </footer>
+    </form>
+  </div>
+</dialog>
+
+<!-- Dialog: cartão -->
+<dialog class="dialog" id="dlg-cartao">
+  <div>
+    <header>
+      <h2 id="dlg-cartao-title">Cadastrar cartão</h2>
+      <p class="muted text-sm">Dê um apelido para reconhecer o cartão. Não digite o número.</p>
+    </header>
+    <form id="form-cartao" novalidate>
+      <section class="stack gap-3 mt-3">
+        <div class="field">
+          <label for="cartao-nome" class="text-sm font-medium">Apelido do cartão</label>
+          <input class="input" id="cartao-nome" type="text" maxlength="30" placeholder="Ex.: Nubank" autocomplete="off" required>
+          <span class="field-error" id="err-cartao-nome"></span>
+        </div>
+      </section>
+      <footer class="row justify-end gap-2 mt-4">
+        <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
+        <button type="submit" class="btn">Salvar cartão</button>
       </footer>
     </form>
   </div>
@@ -1985,11 +2050,12 @@ body { background: var(--ui-bg); color: var(--ui-text); }
         db.grupos = Array.isArray(db.grupos) ? db.grupos : [];
         db.categorias = Array.isArray(db.categorias) ? db.categorias : [];
         db.lancamentos = Array.isArray(db.lancamentos) ? db.lancamentos : [];
+        db.cartoes = Array.isArray(db.cartoes) ? db.cartoes : [];
         loadReceitaCats();
         return;
       }
     } catch (e) { /* ignore corrupted */ }
-    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice() };
+    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [] };
     loadBudgetStructure();
     loadReceitaCats();
     save();
@@ -2170,6 +2236,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     }
 
     renderBudgetBreakdown(exp, totalExp);
+    renderPagBreakdown(exp, totalExp);
 
     renderIncomeByCategory(incs, totalInc);
 
@@ -2441,6 +2508,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
         el("td", "", fmtDate(l.data)),
         el("td", "", el("div", "", (l.desc || "Sem descrição") + parcLabel(l)),
           l.obs ? el("div", "text-xs muted", l.obs) : "",
+          l.tipo === "despesa" && pagLabel(l) ? el("div", "text-xs muted", pagLabel(l)) : "",
           l.tipo === "receita" && l.competencia && l.competencia !== normDateMonth(l.data)
             ? el("div", "text-xs muted", "Referência: " + monthLabel(l.competencia)) : "",
           el("span", "badge" + (l.tipo === "receita" ? " rec-badge" : ""), rowTipo)),
@@ -2486,18 +2554,20 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     const grupoF = $("#filtro-grupo").value;
     const catF = $("#filtro-cat").value;
     const budgetF = $("#filtro-budget").value;
+    const pagF = $("#filtro-pag").value || "todos";
     let list = db.lancamentos.filter(l => {
       const cat = db.categorias.find(c => c.id === l.catId);
       if (l.tipo === "receita") {
         return (!mes || monthOf(l.data) === mes) &&
           (grupoF === "todos") && (catF === "todos" || l.catId === catF) &&
-          (budgetF === "todos");
+          (budgetF === "todos") && (pagF === "todos");
       }
       if (l.tipo !== "despesa") return false;
       return (!mes || monthOf(l.data) === mes) &&
         (grupoF === "todos" || (cat && cat.grupoId === grupoF)) &&
         (catF === "todos" || l.catId === catF) &&
-        (budgetF === "todos" || l.budget === budgetF);
+        (budgetF === "todos" || l.budget === budgetF) &&
+        matchPagFilter(l, pagF);
     });
     list = sortByDateDesc(list);
     const table = $("#lanc-table");
@@ -3032,6 +3102,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     $("#lanc-valor").value = l ? (l.cents / 100).toFixed(2).replace(".", ",") : "";
     $("#lanc-data").value = l ? l.data : todayISO();
     $("#lanc-desc").value = l ? (l.desc || "") : "";
+    setPagFields(l);
     buildCatOptionsSimple(l ? l.catId : "");
     updateAutoFields();
     clearErrors(["err-lanc-valor", "err-lanc-data", "err-lanc-cat"]);
@@ -3057,6 +3128,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     $("#lanc-data-label").textContent = "Data da compra (1ª parcela)";
     $("#lanc-data").value = normDateMonth(p.dataCompra) ? p.dataCompra : first.data;
     $("#lanc-desc").value = first.desc || "";
+    setPagFields(first);
     buildCatOptionsSimple(first.catId || "");
     updateAutoFields();
     const note = $("#lanc-group-note");
@@ -3130,6 +3202,9 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     const desc = $("#lanc-desc").value.trim();
 
     let ok = true;
+    $("#err-lanc-cartao").textContent = "";
+    const pag = readPagFields();
+    if (!pag) ok = false;
     if (!data) { $("#err-lanc-data").textContent = "Informe a data da despesa."; ok = false; }
     if (!catId) { $("#err-lanc-cat").textContent = "Selecione uma categoria."; ok = false; }
 
@@ -3143,11 +3218,11 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       const grupoEditado = editingGroupId;
       const antigas = grupoEditado ? groupMembers(grupoEditado) : [];
       const groupId = grupoEditado || "p" + Date.now() + Math.floor(Math.random() * 1000);
-      const novas = parts.map((cents, i) => ({
+      const novas = parts.map((cents, i) => applyPag({
         id: antigas[i] ? antigas[i].id : "l" + Date.now() + "_" + i + Math.floor(Math.random() * 1000),
         tipo: "despesa", cents, data: addMonthsKeepDay(data, i), catId, desc, budget,
         parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: total, dataCompra: data }
-      }));
+      }, pag));
       const prevLancs = db.lancamentos.slice();
       db.lancamentos = (grupoEditado
         ? prevLancs.filter(x => !(x.parcela && x.parcela.grupo === grupoEditado))
@@ -3177,10 +3252,10 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     if (editingLancId) {
       const l = db.lancamentos.find(x => x.id === editingLancId);
       if (!l) { toast("Este lançamento não existe mais.", "error"); return; }
-      const nova = Object.assign({}, l, { tipo: "despesa", cents, data, catId, desc, budget });
+      const nova = applyPag(Object.assign({}, l, { tipo: "despesa", cents, data, catId, desc, budget }), pag);
       db.lancamentos = prevLancs.map(x => (x.id === editingLancId ? nova : x));
     } else {
-      db.lancamentos.push({ id: "l" + Date.now() + Math.floor(Math.random() * 1000), tipo: "despesa", cents, data, catId, desc, budget });
+      db.lancamentos.push(applyPag({ id: "l" + Date.now() + Math.floor(Math.random() * 1000), tipo: "despesa", cents, data, catId, desc, budget }, pag));
     }
     if (!save()) {
       db.lancamentos = prevLancs;
@@ -3343,8 +3418,181 @@ body { background: var(--ui-bg); color: var(--ui-text); }
   }
 
   // ---------- Render all ----------
+  // ---------- Meio de pagamento e cartões ----------
+  const PAG_LABELS = { dinheiro: "Dinheiro", pix: "Pix", debito: "Débito", credito: "Crédito", debito_auto: "Débito automático" };
+  const cartaoOf = (id) => (db.cartoes || []).find(c => c.id === id) || null;
+  function pagLabel(l) {
+    if (!l.pagamento || !PAG_LABELS[l.pagamento]) return "";
+    if (l.pagamento === "credito") { const c = cartaoOf(l.cartaoId); return "Crédito · " + (c ? c.nome : "cartão removido"); }
+    return PAG_LABELS[l.pagamento];
+  }
+  // Chave para somar e filtrar: "credito:<id do cartão>" separa cada cartão.
+  function pagKey(l) {
+    if (!l.pagamento || !PAG_LABELS[l.pagamento]) return "nao";
+    return l.pagamento === "credito" ? "credito:" + (l.cartaoId || "") : l.pagamento;
+  }
+  function pagKeyLabel(k) {
+    if (k === "nao") return "Não informado";
+    if (k.startsWith("credito:")) { const c = cartaoOf(k.slice(8)); return "Crédito · " + (c ? c.nome : "cartão removido"); }
+    return PAG_LABELS[k] || k;
+  }
+  function fillCartaoSelect(sel, selected) {
+    sel.replaceChildren();
+    const o0 = el("option", "", db.cartoes.length ? "Selecione…" : "Nenhum cartão cadastrado");
+    o0.value = "";
+    sel.append(o0);
+    db.cartoes.forEach(c => { const o = el("option", "", c.nome); o.value = c.id; sel.append(o); });
+    sel.value = selected && db.cartoes.some(c => c.id === selected) ? selected : "";
+  }
+  function syncPagFields() {
+    const cred = $("#lanc-pag").value === "credito";
+    $("#lanc-cartao-wrap").hidden = !cred;
+    if (!cred) $("#err-lanc-cartao").textContent = "";
+  }
+  $("#lanc-pag").addEventListener("change", syncPagFields);
+  function setPagFields(l) {
+    $("#lanc-pag").value = l && l.pagamento && PAG_LABELS[l.pagamento] ? l.pagamento : "";
+    fillCartaoSelect($("#lanc-cartao"), l ? l.cartaoId : "");
+    $("#err-lanc-cartao").textContent = "";
+    syncPagFields();
+  }
+  // Lê o meio de pagamento do formulário; devolve null se faltar o cartão.
+  function readPagFields() {
+    const pagamento = $("#lanc-pag").value;
+    if (pagamento !== "credito") return { pagamento: pagamento || undefined, cartaoId: undefined };
+    const cartaoId = $("#lanc-cartao").value;
+    if (!cartaoId) { $("#err-lanc-cartao").textContent = "Escolha o cartão ou cadastre um."; return null; }
+    return { pagamento, cartaoId };
+  }
+  function applyPag(obj, pag) {
+    if (pag.pagamento) obj.pagamento = pag.pagamento; else delete obj.pagamento;
+    if (pag.cartaoId) obj.cartaoId = pag.cartaoId; else delete obj.cartaoId;
+    return obj;
+  }
+  let editingCartaoId = null;
+  function openCartao(id, onSaved) {
+    const c = id ? cartaoOf(id) : null;
+    editingCartaoId = c ? c.id : null;
+    $("#dlg-cartao-title").textContent = c ? "Editar cartão" : "Cadastrar cartão";
+    $("#cartao-nome").value = c ? c.nome : "";
+    $("#err-cartao-nome").textContent = "";
+    $("#dlg-cartao")._onSaved = onSaved || null;
+    $("#dlg-cartao").showModal();
+    setTimeout(() => $("#cartao-nome").focus(), 30);
+  }
+  $("#form-cartao").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const nome = $("#cartao-nome").value.trim();
+    $("#err-cartao-nome").textContent = "";
+    if (!nome) { $("#err-cartao-nome").textContent = "Informe o apelido do cartão."; return; }
+    if (/\d{6,}/.test(nome.replace(/[\s.-]/g, ""))) { $("#err-cartao-nome").textContent = "Não use o número do cartão. Use só um apelido."; return; }
+    if (db.cartoes.some(c => c.id !== editingCartaoId && normName(c.nome) === normName(nome))) { $("#err-cartao-nome").textContent = "Já existe um cartão com este apelido."; return; }
+    const antes = db.cartoes.slice();
+    let card;
+    if (editingCartaoId) {
+      card = Object.assign({}, cartaoOf(editingCartaoId), { nome });
+      db.cartoes = antes.map(c => (c.id === editingCartaoId ? card : c));
+    } else {
+      card = { id: "k" + Date.now() + Math.floor(Math.random() * 1000), nome };
+      db.cartoes = antes.concat(card);
+    }
+    if (!save()) { db.cartoes = antes; $("#err-cartao-nome").textContent = "Não foi possível salvar o cartão. Tente novamente."; return; }
+    toast(editingCartaoId ? "Cartão atualizado." : "Cartão cadastrado.");
+    const cb = $("#dlg-cartao")._onSaved;
+    $("#dlg-cartao")._onSaved = null;
+    $("#dlg-cartao").close();
+    renderAll();
+    if (cb) cb(card);
+  });
+  function confirmDeleteCartao(id) {
+    const c = cartaoOf(id);
+    if (!c) return;
+    const used = db.lancamentos.filter(l => l.pagamento === "credito" && l.cartaoId === id).length;
+    if (used) {
+      askConfirm("Não é possível excluir",
+        `O cartão "${c.nome}" está em ${used} ${used === 1 ? "despesa" : "despesas"}. Troque o meio de pagamento dessas despesas antes de excluir o cartão.`, () => {});
+      $("#confirm-ok").style.display = "none";
+      $("#dlg-confirm").addEventListener("close", () => { $("#confirm-ok").style.display = ""; }, { once: true });
+      return;
+    }
+    askConfirm("Excluir cartão?", `O cartão "${c.nome}" será removido.`, () => {
+      const antes = db.cartoes;
+      db.cartoes = antes.filter(x => x.id !== id);
+      if (!save()) { db.cartoes = antes; return false; }
+      toast("Cartão excluído."); renderAll();
+    }, { errorMsg: "Não foi possível excluir o cartão. Tente novamente." });
+  }
+  function renderCartoes() {
+    const box = $("#cartao-list");
+    box.replaceChildren();
+    if (!db.cartoes.length) {
+      box.append(el("div", "empty-state", el("strong", "", "Nenhum cartão cadastrado"), "Cadastre seus cartões para escolher qual foi usado em cada compra no crédito."));
+      return;
+    }
+    db.cartoes.forEach(c => {
+      const used = db.lancamentos.filter(l => l.pagamento === "credito" && l.cartaoId === c.id).length;
+      const ed = el("button", "btn", "Editar"); ed.type = "button"; ed.dataset.variant = "outline"; ed.dataset.size = "sm";
+      ed.addEventListener("click", () => openCartao(c.id));
+      const del = el("button", "btn", "Excluir"); del.type = "button"; del.dataset.variant = "ghost"; del.dataset.size = "sm";
+      del.addEventListener("click", () => confirmDeleteCartao(c.id));
+      box.append(el("div", "cat-item row between items-center",
+        el("div", "", el("div", "font-semibold", c.nome),
+          el("div", "text-xs muted", used ? `${used} ${used === 1 ? "despesa usa" : "despesas usam"} este cartão` : "Sem despesas — pode ser excluído")),
+        el("div", "row gap-2 items-center", ed, del)));
+    });
+  }
+  $("#btn-new-cartao").addEventListener("click", () => openCartao());
+  $("#btn-lanc-novo-cartao").addEventListener("click", () => openCartao(null, (card) => {
+    fillCartaoSelect($("#lanc-cartao"), card.id);
+    $("#err-lanc-cartao").textContent = "";
+  }));
+  function refreshPagFilter() {
+    const sel = $("#filtro-pag");
+    const prev = sel.value || "todos";
+    sel.replaceChildren();
+    const opts = [["todos", "Todos"], ["dinheiro", "Dinheiro"], ["pix", "Pix"], ["debito", "Débito"], ["credito", "Crédito (todos os cartões)"]]
+      .concat(db.cartoes.map(c => ["credito:" + c.id, "Crédito · " + c.nome]))
+      .concat([["debito_auto", "Débito automático"], ["nao", "Não informado"]]);
+    opts.forEach(([v, t]) => { const o = el("option", "", t); o.value = v; sel.append(o); });
+    sel.value = opts.some(o => o[0] === prev) ? prev : "todos";
+  }
+  function matchPagFilter(l, f) {
+    if (f === "todos") return true;
+    if (f === "credito") return l.pagamento === "credito";
+    return pagKey(l) === f;
+  }
+  function renderPagBreakdown(exp, totalExp) {
+    const box = $("#expense-by-pag");
+    if (!box) return;
+    box.replaceChildren();
+    const map = {};
+    exp.forEach(l => { const k = pagKey(l); map[k] = (map[k] || 0) + Number(l.cents); });
+    const ordem = ["dinheiro", "pix", "debito", "debito_auto"];
+    const keys = Object.keys(map).sort((a, b) => map[b] - map[a]);
+    $("#badge-pag").textContent = `${keys.length} ${keys.length === 1 ? "meio" : "meios"}`;
+    if (!keys.length) {
+      box.append(el("div", "empty-state", el("strong", "", "Nenhuma despesa neste período"), "Ao registrar uma despesa, escolha o meio de pagamento para ver a divisão aqui."));
+      return;
+    }
+    const credito = keys.filter(k => k.startsWith("credito:")).reduce((s, k) => s + map[k], 0);
+    keys.forEach(k => {
+      const pct = totalExp ? Math.round(map[k] / totalExp * 100) : 0;
+      const row = el("div", "",
+        el("div", "row between text-sm mb-1", el("span", "", pagKeyLabel(k)), el("span", "", `${fmtBRL(map[k])} • ${pct}%`)),
+        el("div", "cat-bar", el("span")));
+      row.querySelector(".cat-bar > span").style.width = pct + "%";
+      box.append(row);
+    });
+    if (credito && keys.filter(k => k.startsWith("credito:")).length > 1) {
+      box.append(el("p", "text-xs muted m-0", `Total no crédito (todos os cartões): ${fmtBRL(credito)}`));
+    }
+  }
+
   function renderAll() {
     db = db || { grupos: [], categorias: [], lancamentos: [] };
+    if (!Array.isArray(db.cartoes)) db.cartoes = [];
+    refreshPagFilter();
+    renderCartoes();
     refreshListFilters();
     renderSummary();
     renderLancList();
@@ -3505,7 +3753,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { try { load(); } catch (e) {} renderAll(); } });
 
   // ---------- Wiring ----------
-  document.querySelectorAll(".nav-tab").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
+  document.querySelectorAll(".nav-tab[data-view]").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
   $("#resumo-mes").value = currentMonth;
   function shiftMonth(ym, delta) {
     const [y, m] = ym.split("-").map(Number);
@@ -3542,7 +3790,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
   $("#resumo-next").addEventListener("click", () => setResumoMonth(shiftMonth($("#resumo-mes").value || currentMonth, 1)));
   $("#mode-caixa").addEventListener("click", () => setSummaryMode("caixa"));
   $("#mode-competencia").addEventListener("click", () => setSummaryMode("competencia"));
-  ["#filtro-grupo", "#filtro-cat", "#filtro-budget"].forEach(s => $(s).addEventListener("input", renderLancList));
+  ["#filtro-grupo", "#filtro-cat", "#filtro-budget", "#filtro-pag"].forEach(s => $(s).addEventListener("input", renderLancList));
   $("#filtro-mes").addEventListener("input", () => {
     const v = $("#filtro-mes").value;
     if (v) setResumoMonth(v);
@@ -3628,7 +3876,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       raw = localStorage.getItem(KEY);
       data = raw === null ? { grupos: [], categorias: [], lancamentos: [] } : JSON.parse(raw);
       if (!data || typeof data !== "object") throw new Error("estado inválido");
-      const colecoes = ["grupos", "categorias", "lancamentos"];
+      const colecoes = ["grupos", "categorias", "lancamentos", "cartoes"];
       colecoes.forEach(c => { if (!Array.isArray(data[c])) data[c] = []; });
       const now = new Date();
       const pad = (n) => String(n).padStart(2, "0");
@@ -3644,12 +3892,14 @@ body { background: var(--ui-bg); color: var(--ui-text); }
         colecoes: {
           grupos: data.grupos,
           categorias: data.categorias,
-          lancamentos: data.lancamentos
+          lancamentos: data.lancamentos,
+          cartoes: data.cartoes
         },
         contagens: {
           grupos: data.grupos.length,
           categorias: data.categorias.length,
-          lancamentos: data.lancamentos.length
+          lancamentos: data.lancamentos.length,
+          cartoes: data.cartoes.length
         }
       };
       const json = JSON.stringify(backup, null, 2);
@@ -3658,7 +3908,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
         Array.isArray(reparsed.colecoes[c]) &&
         reparsed.colecoes[c].length === data[c].length &&
         reparsed.contagens[c] === data[c].length
-      ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos });
+      ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos, cartoes: data.cartoes });
       if (!ok) throw new Error("validação falhou");
       const r = await saveFile(`backup-financas-${stamp}.json`, json, "application/json");
       if (r === "declined") { status.textContent = "Exportação cancelada. Nenhum arquivo foi salvo."; return; }
@@ -3689,7 +3939,12 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       if (b.contagens && typeof b.contagens[c] === "number" && b.contagens[c] !== col[c].length)
         throw new Error("O backup parece corrompido (as contagens não batem).");
     });
-    return { backup: b, dados: { grupos: col.grupos, categorias: col.categorias, lancamentos: col.lancamentos } };
+    // Backups antigos não têm cartões: nesse caso os cartões atuais ficam como estão.
+    if (col.cartoes !== undefined && (!Array.isArray(col.cartoes) || !col.cartoes.every(it => it && typeof it === "object" && !Array.isArray(it))))
+      throw new Error('O backup tem itens inválidos em "cartoes".');
+    const dados = { grupos: col.grupos, categorias: col.categorias, lancamentos: col.lancamentos };
+    if (Array.isArray(col.cartoes)) dados.cartoes = col.cartoes;
+    return { backup: b, dados };
   }
   function importBackupFile(file) {
     const status = $("#backup-status");
