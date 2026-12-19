@@ -1123,6 +1123,8 @@ body { background: var(--ui-bg); color: var(--ui-text); }
 .hero-value.income, .text-2xl.income { color: var(--ui-rec); }
 .expense { color: var(--ui-expense); }
 .invest { color: var(--ui-inv); }
+.cores-grid { display: grid; grid-template-columns: 1fr 5.5rem 5.5rem; gap: .6rem 1rem; align-items: center; }
+.cores-grid input[type="color"] { width: 100%; height: 2.25rem; padding: .15rem; border: 1px solid var(--ui-border); border-radius: .5rem; background: var(--ui-surface); cursor: pointer; }
 .resgate { color: var(--ui-res); }
 .imp-tag.inv { background: var(--ui-inv-bg); color: var(--ui-inv); }
 .imp-tag.res { background: var(--ui-res-bg); color: var(--ui-res); }
@@ -1422,6 +1424,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       <span class="theme-track" aria-hidden="true"></span>
       <span class="theme-label" id="theme-label">Modo noturno</span>
     </button>
+    <button type="button" class="btn no-print" data-variant="outline" data-size="sm" id="btn-cores" style="margin-right:auto;margin-left:.5rem">Cores</button>
     <div class="stack gap-1">
       <span class="pill-storage" id="storage-pill">🔒 Dados salvos apenas neste navegador/dispositivo</span>
       <div class="row items-center gap-2">
@@ -2004,6 +2007,22 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
 </dialog>
 
 <!-- Dialog: conta -->
+<dialog class="dialog" id="dlg-cores">
+  <div>
+    <header>
+      <h2>Cores do app</h2>
+      <p class="muted text-sm">Escolha a cor de cada tipo de movimento, no modo claro e no noturno. A mudança aparece na hora e fica guardada neste navegador (e no backup).</p>
+    </header>
+    <section class="mt-3">
+      <div class="cores-grid" id="cores-grid"></div>
+    </section>
+    <footer class="row between gap-2 mt-4">
+      <button type="button" class="btn" data-variant="ghost" id="cores-padrao">Restaurar cores padrão</button>
+      <button type="button" class="btn" data-dialog-close>Fechar</button>
+    </footer>
+  </div>
+</dialog>
+
 <dialog class="dialog" id="dlg-conta">
   <div>
     <header>
@@ -2343,6 +2362,51 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     }
   }
 
+  // ---------- Cores personalizadas ----------
+  // Padrões iguais aos do CSS. A pessoa pode trocar cada um no botão "Cores".
+  const CORES_PADRAO = {
+    light: { despesa: "#be123c", receita: "#047857", inv: "#1d4ed8", res: "#7e22ce" },
+    dark: { despesa: "#fda4af", receita: "#6ee7b7", inv: "#93c5fd", res: "#d8b4fe" }
+  };
+  const CORES_NOMES = [["despesa", "Despesa"], ["receita", "Receita"], ["inv", "Investido (↓ aplicado)"], ["res", "Resgatado (↑)"]];
+  const corValida = (c) => /^#[0-9a-f]{6}$/i.test(String(c || ""));
+  function corDe(modo, k) {
+    const c = db && db.config && db.config.cores && db.config.cores[modo] && db.config.cores[modo][k];
+    return corValida(c) ? c : CORES_PADRAO[modo][k];
+  }
+  function aplicarCores() {
+    let st = document.getElementById("cores-custom");
+    if (!st) { st = document.createElement("style"); st.id = "cores-custom"; document.head.append(st); }
+    const mix = (c, p) => `color-mix(in srgb, ${c} ${p}%, transparent)`;
+    st.textContent = ["light", "dark"].map(m => {
+      const custom = (db && db.config && db.config.cores && db.config.cores[m]) || {};
+      const v = [];
+      if (corValida(custom.despesa)) { const c = custom.despesa; v.push(`--ui-expense:${c}`, `--ui-desp-bar:${c}`); }
+      if (corValida(custom.receita)) { const c = custom.receita; v.push(`--ui-income:${c}`, `--ui-rec:${c}`, `--ui-rec-strong:${c}`, `--ui-rec-text:${c}`, `--ui-rec-sel:${c}`, `--ui-rec-bg:${mix(c, 14)}`, `--ui-rec-border:${mix(c, 45)}`, `--ui-rec-hover:${mix(c, 25)}`); }
+      if (corValida(custom.inv)) v.push(`--ui-inv:${custom.inv}`, `--ui-inv-bg:${mix(custom.inv, 16)}`);
+      if (corValida(custom.res)) v.push(`--ui-res:${custom.res}`, `--ui-res-bg:${mix(custom.res, 16)}`);
+      return v.length ? `:root[data-mode="${m}"]{${v.join(";")}}` : "";
+    }).join("\n") + "\n.cat-bar > span:not([class]) { background: var(--ui-desp-bar, var(--accent)); }";
+  }
+  function renderCoresDlg() {
+    const g = $("#cores-grid");
+    g.replaceChildren(el("span", "text-xs muted font-semibold", "Tipo"), el("span", "text-xs muted font-semibold", "Modo claro"), el("span", "text-xs muted font-semibold", "Modo noturno"));
+    CORES_NOMES.forEach(([k, nome]) => {
+      g.append(el("span", "text-sm font-medium", nome));
+      ["light", "dark"].forEach(m => {
+        const inp = el("input"); inp.type = "color"; inp.value = corDe(m, k);
+        inp.setAttribute("aria-label", `${nome}, modo ${m === "light" ? "claro" : "noturno"}`);
+        inp.addEventListener("input", () => {
+          db.config = Object.assign({}, db.config);
+          db.config.cores = Object.assign({ light: {}, dark: {} }, db.config.cores);
+          db.config.cores[m] = Object.assign({}, db.config.cores[m], { [k]: inp.value });
+          aplicarCores();
+        });
+        inp.addEventListener("change", () => { save(); renderAll(); });
+        g.append(inp);
+      });
+    });
+  }
   // ---------- Toast ----------
   function toast(msg, type) {
     if (window.skipUI && window.skipUI.toast) window.skipUI.toast(msg, { type: type === "error" ? "error" : "success" });
@@ -5061,6 +5125,13 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     $("#imp-go").textContent = "Importar selecionados";
   });
 
+  $("#btn-cores").addEventListener("click", () => { renderCoresDlg(); $("#dlg-cores").showModal(); });
+  $("#cores-padrao").addEventListener("click", () => {
+    db.config = Object.assign({}, db.config);
+    delete db.config.cores;
+    save(); aplicarCores(); renderCoresDlg(); renderAll();
+    toast("Cores padrão restauradas.");
+  });
   function renderAll() {
     db = db || { grupos: [], categorias: [], lancamentos: [] };
     if (!Array.isArray(db.cartoes)) db.cartoes = [];
@@ -5070,6 +5141,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (!Array.isArray(db.pulados)) db.pulados = [];
     if (!Array.isArray(db.transfs)) db.transfs = [];
     if (!db.config || typeof db.config !== "object") db.config = {};
+    aplicarCores();
     renderContas();
     refreshPagFilter();
     renderCartoes();
@@ -5369,6 +5441,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         chaveArmazenamento: KEY,
         vazio: vazio,
         observacao: vazio ? "Backup vazio: nenhum dado estava salvo neste navegador no momento da exportação." : undefined,
+        cores: data.config && data.config.cores ? data.config.cores : undefined,
         colecoes: {
           grupos: data.grupos,
           categorias: data.categorias,
@@ -5441,6 +5514,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (Array.isArray(col.importacoes)) dados.importacoes = col.importacoes;
     if (Array.isArray(col.pulados)) dados.pulados = col.pulados;
     if (Array.isArray(col.transfs)) dados.transfs = col.transfs;
+    if (b.cores && typeof b.cores === "object") dados.config = Object.assign({}, db.config, { cores: b.cores });
     return { backup: b, dados };
   }
   function importBackupFile(file) {
