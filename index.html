@@ -1377,6 +1377,10 @@ body { background: var(--ui-bg); color: var(--ui-text); }
 @media (max-width: 760px) { .meta-row { grid-template-columns: minmax(0,1fr) minmax(0,1fr); } }
 .pag-grid { align-items: start; }
 .pag-grid .input { height: 2.5rem; }
+/* Contas */
+.conta-card .saldo { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
+.conta-card .linha { display: flex; justify-content: space-between; gap: .5rem; font-size: .8rem; }
+.contas-total-valor { font-size: 2.2rem; font-weight: 700; line-height: 1.05; }
 /* Filtros de Lançamentos: rótulos e campos na mesma linha, todos da mesma altura */
 .filtros-lanc { align-items: start; }
 .filtros-lanc .input { height: 2.5rem; box-sizing: border-box; }
@@ -1406,6 +1410,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     <nav class="nav-tabs-row no-print" aria-label="Navegação principal">
       <button class="nav-tab" data-view="resumo" aria-current="page">Resumo</button>
       <button class="nav-tab" data-view="lancamentos">Lançamentos</button>
+      <button class="nav-tab" data-view="contas">Contas</button>
       <button class="nav-tab" data-view="categorias">Categorias</button>
       <button class="nav-tab" data-view="metas">Metas</button>
       <button class="nav-tab" id="btn-export-backup" type="button">Exportar backup</button>
@@ -1567,6 +1572,23 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       <div id="lanc-table" class="table-scroll"></div>
     </div>
     <div id="lanc-empty" class="mt-4"></div>
+  </section>
+
+  <!-- CONTAS -->
+  <section class="view" id="view-contas" aria-label="Contas">
+    <div class="row between items-center mb-4 metas-head">
+      <div>
+        <h2 class="text-2xl font-bold m-0">Contas</h2>
+        <p class="muted text-sm mt-1 mb-0">O saldo de cada conta e de todas juntas, num lugar só.</p>
+      </div>
+      <div class="row gap-2 no-print">
+        <button class="btn" data-variant="outline" id="btn-import-extrato" hidden>Importar extrato</button>
+        <button class="btn" id="btn-new-conta">Nova conta</button>
+      </div>
+    </div>
+    <div class="panel p-4 mb-4" id="contas-total"></div>
+    <div id="contas-list" class="shell-grid cols-3 gap-4"></div>
+    <p class="muted text-xs mt-4" id="contas-nota">Saldo hoje = saldo inicial + receitas − despesas da conta, da data do saldo inicial até hoje. Despesas no crédito não mexem no saldo da conta. Previsto inclui lançamentos com data futura, como parcelas.</p>
   </section>
 
   <!-- METAS -->
@@ -1744,6 +1766,11 @@ body { background: var(--ui-bg); color: var(--ui-text); }
               <option value="debito_auto">Débito automático</option>
             </select>
           </div>
+          <div class="field" id="lanc-conta-wrap">
+            <label for="lanc-conta" class="text-sm font-medium">Conta</label>
+            <select class="input" id="lanc-conta"></select>
+            <span class="text-xs muted">De onde o dinheiro saiu.</span>
+          </div>
           <div class="field" id="lanc-cartao-wrap" hidden>
             <label for="lanc-cartao" class="text-sm font-medium">Cartão</label>
             <select class="input" id="lanc-cartao"></select>
@@ -1808,6 +1835,11 @@ body { background: var(--ui-bg); color: var(--ui-text); }
           <span class="text-xs muted">Usado no modo Competência. Ex.: salário de dezembro pago em janeiro → dezembro. Vazio usa o mês da data.</span>
         </div>
         <div class="field">
+          <label for="rec-conta" class="text-sm font-medium">Conta</label>
+          <select class="input" id="rec-conta"></select>
+          <span class="text-xs muted">Para onde o dinheiro entrou.</span>
+        </div>
+        <div class="field">
           <label for="rec-cat" class="text-sm font-medium">Categoria da receita</label>
           <select class="input" id="rec-cat">
             <option value="">Selecione…</option>
@@ -1848,6 +1880,41 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       <footer class="row justify-end gap-2 mt-4">
         <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
         <button type="submit" class="btn">Salvar grupo</button>
+      </footer>
+    </form>
+  </div>
+</dialog>
+
+<!-- Dialog: conta -->
+<dialog class="dialog" id="dlg-conta">
+  <div>
+    <header>
+      <h2 id="dlg-conta-title">Nova conta</h2>
+      <p class="muted text-sm">Use um apelido, como "Itaú corrente" ou "Carteira". Não digite o número da conta.</p>
+    </header>
+    <form id="form-conta" novalidate>
+      <section class="stack gap-3 mt-3">
+        <div class="field">
+          <label for="conta-nome" class="text-sm font-medium">Nome da conta</label>
+          <input class="input" id="conta-nome" type="text" maxlength="30" placeholder="Ex.: Itaú corrente" autocomplete="off" required>
+          <span class="field-error" id="err-conta-nome"></span>
+        </div>
+        <div class="field">
+          <label for="conta-saldo" class="text-sm font-medium">Saldo inicial (R$)</label>
+          <input class="input" id="conta-saldo" type="text" inputmode="decimal" placeholder="0,00">
+          <span class="text-xs muted">Quanto tinha na conta no começo do dia abaixo. Use − na frente se estava negativo.</span>
+          <span class="field-error" id="err-conta-saldo"></span>
+        </div>
+        <div class="field">
+          <label for="conta-data" class="text-sm font-medium">Data do saldo inicial</label>
+          <input class="input" id="conta-data" type="date" required>
+          <span class="text-xs muted">Só lançamentos a partir desta data entram no saldo.</span>
+          <span class="field-error" id="err-conta-data"></span>
+        </div>
+      </section>
+      <footer class="row justify-end gap-2 mt-4">
+        <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
+        <button type="submit" class="btn">Salvar conta</button>
       </footer>
     </form>
   </div>
@@ -2051,11 +2118,12 @@ body { background: var(--ui-bg); color: var(--ui-text); }
         db.categorias = Array.isArray(db.categorias) ? db.categorias : [];
         db.lancamentos = Array.isArray(db.lancamentos) ? db.lancamentos : [];
         db.cartoes = Array.isArray(db.cartoes) ? db.cartoes : [];
+        db.contas = Array.isArray(db.contas) ? db.contas : [];
         loadReceitaCats();
         return;
       }
     } catch (e) { /* ignore corrupted */ }
-    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [] };
+    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [] };
     loadBudgetStructure();
     loadReceitaCats();
     save();
@@ -2509,6 +2577,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
         el("td", "", el("div", "", (l.desc || "Sem descrição") + parcLabel(l)),
           l.obs ? el("div", "text-xs muted", l.obs) : "",
           l.tipo === "despesa" && pagLabel(l) ? el("div", "text-xs muted", pagLabel(l)) : "",
+          l.contaId && contaOf(l.contaId) ? el("div", "text-xs muted", "Conta: " + contaOf(l.contaId).nome) : "",
           l.tipo === "receita" && l.competencia && l.competencia !== normDateMonth(l.data)
             ? el("div", "text-xs muted", "Referência: " + monthLabel(l.competencia)) : "",
           el("span", "badge" + (l.tipo === "receita" ? " rec-badge" : ""), rowTipo)),
@@ -3151,6 +3220,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     // Receitas antigas tinham descrição e observação separadas: junta as duas.
     $("#rec-desc").value = l ? [l.desc, l.obs].filter(Boolean).join(" — ") : "";
     fillRecCatSelect(l ? (recCatOf(l) || {}).nome || l.categoria : "");
+    fillContaSelect($("#rec-conta"), l ? l.contaId : (db.contas.length === 1 ? db.contas[0].id : ""));
     clearErrors(["err-rec-valor", "err-rec-data", "err-rec-cat", "err-rec-geral"]);
     $("#dlg-rec").showModal();
     setTimeout(() => $("#rec-valor").focus(), 30);
@@ -3175,6 +3245,8 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       tipo: "receita", cents, data, categoria, desc, catId: catRec ? catRec.id : null, budget: null
     };
     if (ref && ref !== normDateMonth(data)) nova.competencia = ref;
+    if (editingRecId) { const old = db.lancamentos.find(x => x.id === editingRecId); if (old && old.importId) nova.importId = old.importId; }
+    applyConta(nova, $("#rec-conta").value);
     if (editingRecId) db.lancamentos = prev.map(x => (x.id === editingRecId ? nova : x));
     else db.lancamentos.push(nova);
     if (!save()) {
@@ -3218,11 +3290,12 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       const grupoEditado = editingGroupId;
       const antigas = grupoEditado ? groupMembers(grupoEditado) : [];
       const groupId = grupoEditado || "p" + Date.now() + Math.floor(Math.random() * 1000);
-      const novas = parts.map((cents, i) => applyPag({
+      const contaSel = $("#lanc-conta").value;
+      const novas = parts.map((cents, i) => applyConta(applyPag({
         id: antigas[i] ? antigas[i].id : "l" + Date.now() + "_" + i + Math.floor(Math.random() * 1000),
         tipo: "despesa", cents, data: addMonthsKeepDay(data, i), catId, desc, budget,
         parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: total, dataCompra: data }
-      }, pag));
+      }, pag), contaSel));
       const prevLancs = db.lancamentos.slice();
       db.lancamentos = (grupoEditado
         ? prevLancs.filter(x => !(x.parcela && x.parcela.grupo === grupoEditado))
@@ -3252,10 +3325,10 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     if (editingLancId) {
       const l = db.lancamentos.find(x => x.id === editingLancId);
       if (!l) { toast("Este lançamento não existe mais.", "error"); return; }
-      const nova = applyPag(Object.assign({}, l, { tipo: "despesa", cents, data, catId, desc, budget }), pag);
+      const nova = applyConta(applyPag(Object.assign({}, l, { tipo: "despesa", cents, data, catId, desc, budget }), pag), $("#lanc-conta").value);
       db.lancamentos = prevLancs.map(x => (x.id === editingLancId ? nova : x));
     } else {
-      db.lancamentos.push(applyPag({ id: "l" + Date.now() + Math.floor(Math.random() * 1000), tipo: "despesa", cents, data, catId, desc, budget }, pag));
+      db.lancamentos.push(applyConta(applyPag({ id: "l" + Date.now() + Math.floor(Math.random() * 1000), tipo: "despesa", cents, data, catId, desc, budget }, pag), $("#lanc-conta").value));
     }
     if (!save()) {
       db.lancamentos = prevLancs;
@@ -3447,12 +3520,14 @@ body { background: var(--ui-bg); color: var(--ui-text); }
   function syncPagFields() {
     const cred = $("#lanc-pag").value === "credito";
     $("#lanc-cartao-wrap").hidden = !cred;
+    $("#lanc-conta-wrap").hidden = cred;
     if (!cred) $("#err-lanc-cartao").textContent = "";
   }
   $("#lanc-pag").addEventListener("change", syncPagFields);
   function setPagFields(l) {
     $("#lanc-pag").value = l && l.pagamento && PAG_LABELS[l.pagamento] ? l.pagamento : "";
     fillCartaoSelect($("#lanc-cartao"), l ? l.cartaoId : "");
+    fillContaSelect($("#lanc-conta"), l ? l.contaId : (db.contas.length === 1 ? db.contas[0].id : ""));
     $("#err-lanc-cartao").textContent = "";
     syncPagFields();
   }
@@ -3588,9 +3663,149 @@ body { background: var(--ui-bg); color: var(--ui-text); }
     }
   }
 
+  // ---------- Contas ----------
+  const contaOf = (id) => (db.contas || []).find(c => c.id === id) || null;
+  // Aceita "1.234,56", "-50,00", "−50" (sinal de menos tipográfico) e "0".
+  function parseSignedCents(raw) {
+    let t = String(raw || "").trim().replace(/\s/g, "").replace(/^R\$/i, "").replace(/[\u2212\u2013]/g, "-");
+    if (!t) return 0;
+    const neg = t.startsWith("-");
+    t = t.replace(/^[-+]/, "");
+    if (/^0+([.,]0+)?$/.test(t)) return 0;
+    const v = parseCents(t);
+    if (v === null) return null;
+    return neg ? -v : v;
+  }
+  const fmtSigned = (c) => (c < 0 ? "− " : "") + fmtBRL(Math.abs(c));
+  // Efeito do lançamento no saldo da conta (crédito não mexe na conta).
+  function efeitoConta(l) {
+    if (l.tipo === "receita") return Number(l.cents) || 0;
+    if (l.tipo === "despesa" && l.pagamento !== "credito") return -(Number(l.cents) || 0);
+    return 0;
+  }
+  function contaLancs(c) {
+    return db.lancamentos.filter(l => l.contaId === c.id && l.data >= (c.dataSaldo || "0000-00-00"));
+  }
+  function contaSaldo(c, ate) {
+    return contaLancs(c).filter(l => !ate || l.data <= ate).reduce((s, l) => s + efeitoConta(l), Number(c.saldoInicial) || 0);
+  }
+  function fillContaSelect(sel, selected) {
+    sel.replaceChildren();
+    const o0 = el("option", "", db.contas.length ? "Nenhuma conta" : "Nenhuma conta cadastrada");
+    o0.value = "";
+    sel.append(o0);
+    db.contas.forEach(c => { const o = el("option", "", c.nome); o.value = c.id; sel.append(o); });
+    sel.value = selected && contaOf(selected) ? selected : "";
+  }
+  function applyConta(obj, contaId) {
+    if (contaId && !(obj.tipo === "despesa" && obj.pagamento === "credito")) obj.contaId = contaId; else delete obj.contaId;
+    return obj;
+  }
+  let editingContaId = null;
+  function openConta(id) {
+    const c = id ? contaOf(id) : null;
+    editingContaId = c ? c.id : null;
+    $("#dlg-conta-title").textContent = c ? "Editar conta" : "Nova conta";
+    $("#conta-nome").value = c ? c.nome : "";
+    $("#conta-saldo").value = c ? (c.saldoInicial < 0 ? "-" : "") + (Math.abs(c.saldoInicial) / 100).toFixed(2).replace(".", ",") : "";
+    $("#conta-data").value = c ? c.dataSaldo : todayISO();
+    clearErrors(["err-conta-nome", "err-conta-saldo", "err-conta-data"]);
+    $("#dlg-conta").showModal();
+    setTimeout(() => $("#conta-nome").focus(), 30);
+  }
+  $("#form-conta").addEventListener("submit", (e) => {
+    e.preventDefault();
+    clearErrors(["err-conta-nome", "err-conta-saldo", "err-conta-data"]);
+    const nome = $("#conta-nome").value.trim();
+    const saldo = parseSignedCents($("#conta-saldo").value);
+    const data = $("#conta-data").value;
+    let ok = true;
+    if (!nome) { $("#err-conta-nome").textContent = "Informe o nome da conta."; ok = false; }
+    else if (/\d{5,}/.test(nome.replace(/[\s.\-\/]/g, ""))) { $("#err-conta-nome").textContent = "Não use o número da conta. Use só um apelido."; ok = false; }
+    else if (db.contas.some(c => c.id !== editingContaId && normName(c.nome) === normName(nome))) { $("#err-conta-nome").textContent = "Já existe uma conta com este nome."; ok = false; }
+    if (saldo === null) { $("#err-conta-saldo").textContent = "Valor inválido. Exemplos: 1500,00 ou -200,00."; ok = false; }
+    if (!data) { $("#err-conta-data").textContent = "Informe a data do saldo inicial."; ok = false; }
+    if (!ok) return;
+    const antes = db.contas.slice();
+    if (editingContaId) {
+      db.contas = antes.map(c => (c.id === editingContaId ? Object.assign({}, c, { nome, saldoInicial: saldo, dataSaldo: data }) : c));
+    } else {
+      db.contas = antes.concat({ id: "a" + Date.now() + Math.floor(Math.random() * 1000), nome, saldoInicial: saldo, dataSaldo: data });
+    }
+    if (!save()) { db.contas = antes; $("#err-conta-nome").textContent = "Não foi possível salvar a conta. Tente novamente."; return; }
+    toast(editingContaId ? "Conta atualizada." : "Conta criada.");
+    $("#dlg-conta").close();
+    renderAll();
+  });
+  function confirmDeleteConta(id) {
+    const c = contaOf(id);
+    if (!c) return;
+    const used = db.lancamentos.filter(l => l.contaId === id).length;
+    if (used) {
+      askConfirm("Não é possível excluir",
+        `A conta "${c.nome}" tem ${used} ${used === 1 ? "lançamento" : "lançamentos"}. Troque a conta desses lançamentos ou exclua-os antes de remover a conta.`, () => {});
+      $("#confirm-ok").style.display = "none";
+      $("#dlg-confirm").addEventListener("close", () => { $("#confirm-ok").style.display = ""; }, { once: true });
+      return;
+    }
+    askConfirm("Excluir conta?", `A conta "${c.nome}" será removida.`, () => {
+      const antes = db.contas;
+      db.contas = antes.filter(x => x.id !== id);
+      if (!save()) { db.contas = antes; return false; }
+      toast("Conta excluída."); renderAll();
+    }, { errorMsg: "Não foi possível excluir a conta. Tente novamente." });
+  }
+  function renderContas() {
+    const list = $("#contas-list");
+    if (!list) return;
+    const hoje = todayISO();
+    const ym = $("#resumo-mes").value || currentMonth;
+    const tot = $("#contas-total");
+    list.replaceChildren();
+    tot.replaceChildren();
+    if (!db.contas.length) {
+      tot.append(el("div", "", el("strong", "", "Nenhuma conta cadastrada"),
+        el("p", "muted text-sm m-0 mt-1", "Cadastre suas contas (por exemplo, \"Itaú corrente\" ou \"Carteira\") com o saldo de hoje. Depois escolha a conta em cada lançamento ou importe o extrato.")));
+      return;
+    }
+    const hojeTotal = db.contas.reduce((s, c) => s + contaSaldo(c, hoje), 0);
+    const prevTotal = db.contas.reduce((s, c) => s + contaSaldo(c, null), 0);
+    const semConta = db.lancamentos.filter(l => !l.contaId && !(l.tipo === "despesa" && l.pagamento === "credito")).length;
+    tot.append(
+      el("div", "text-xs muted font-semibold", "Saldo total hoje"),
+      el("div", "contas-total-valor mt-1 " + (hojeTotal < 0 ? "expense" : ""), fmtSigned(hojeTotal)),
+      el("p", "text-sm m-0 mt-2", `${db.contas.length} conta(s) · previsto com lançamentos futuros: ${fmtSigned(prevTotal)}`),
+      semConta ? el("p", "text-xs muted m-0 mt-1", `${semConta} lançamento(s) fora do crédito ainda sem conta não entram nestes saldos.`) : "");
+    db.contas.forEach(c => {
+      const sHoje = contaSaldo(c, hoje), sPrev = contaSaldo(c, null);
+      const doMes = contaLancs(c).filter(l => normDateMonth(l.data) === ym);
+      const ent = doMes.filter(l => efeitoConta(l) > 0).reduce((s, l) => s + efeitoConta(l), 0);
+      const sai = doMes.filter(l => efeitoConta(l) < 0).reduce((s, l) => s - efeitoConta(l), 0);
+      const ed = el("button", "btn", "Editar"); ed.type = "button"; ed.dataset.variant = "outline"; ed.dataset.size = "sm";
+      ed.addEventListener("click", () => openConta(c.id));
+      const imp = el("button", "btn", "Importar extrato"); imp.type = "button"; imp.dataset.variant = "outline"; imp.dataset.size = "sm";
+      imp.hidden = typeof openImport !== "function";
+      imp.addEventListener("click", () => openImport(c.id));
+      const del = el("button", "btn", "Excluir"); del.type = "button"; del.dataset.variant = "ghost"; del.dataset.size = "sm";
+      del.addEventListener("click", () => confirmDeleteConta(c.id));
+      list.append(el("div", "panel p-4 conta-card stack gap-2",
+        el("div", "font-semibold", c.nome),
+        el("div", "saldo " + (sHoje < 0 ? "expense" : ""), fmtSigned(sHoje)),
+        el("div", "text-xs muted", "Saldo hoje"),
+        el("div", "linha", el("span", "muted", `Entradas em ${monthLabel(ym)}`), el("span", "income", fmtBRL(ent))),
+        el("div", "linha", el("span", "muted", `Saídas em ${monthLabel(ym)}`), el("span", "expense", fmtBRL(sai))),
+        el("div", "linha", el("span", "muted", "Previsto"), el("span", "", fmtSigned(sPrev))),
+        el("div", "linha", el("span", "muted", "Saldo inicial"), el("span", "", `${fmtSigned(Number(c.saldoInicial) || 0)} em ${fmtDate(c.dataSaldo)}`)),
+        el("div", "row gap-1 mt-1", ed, imp, del)));
+    });
+  }
+  $("#btn-new-conta").addEventListener("click", () => openConta());
+
   function renderAll() {
     db = db || { grupos: [], categorias: [], lancamentos: [] };
     if (!Array.isArray(db.cartoes)) db.cartoes = [];
+    if (!Array.isArray(db.contas)) db.contas = [];
+    renderContas();
     refreshPagFilter();
     renderCartoes();
     refreshListFilters();
@@ -3876,7 +4091,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
       raw = localStorage.getItem(KEY);
       data = raw === null ? { grupos: [], categorias: [], lancamentos: [] } : JSON.parse(raw);
       if (!data || typeof data !== "object") throw new Error("estado inválido");
-      const colecoes = ["grupos", "categorias", "lancamentos", "cartoes"];
+      const colecoes = ["grupos", "categorias", "lancamentos", "cartoes", "contas"];
       colecoes.forEach(c => { if (!Array.isArray(data[c])) data[c] = []; });
       const now = new Date();
       const pad = (n) => String(n).padStart(2, "0");
@@ -3893,13 +4108,15 @@ body { background: var(--ui-bg); color: var(--ui-text); }
           grupos: data.grupos,
           categorias: data.categorias,
           lancamentos: data.lancamentos,
-          cartoes: data.cartoes
+          cartoes: data.cartoes,
+          contas: data.contas
         },
         contagens: {
           grupos: data.grupos.length,
           categorias: data.categorias.length,
           lancamentos: data.lancamentos.length,
-          cartoes: data.cartoes.length
+          cartoes: data.cartoes.length,
+          contas: data.contas.length
         }
       };
       const json = JSON.stringify(backup, null, 2);
@@ -3908,7 +4125,7 @@ body { background: var(--ui-bg); color: var(--ui-text); }
         Array.isArray(reparsed.colecoes[c]) &&
         reparsed.colecoes[c].length === data[c].length &&
         reparsed.contagens[c] === data[c].length
-      ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos, cartoes: data.cartoes });
+      ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos, cartoes: data.cartoes, contas: data.contas });
       if (!ok) throw new Error("validação falhou");
       const r = await saveFile(`backup-financas-${stamp}.json`, json, "application/json");
       if (r === "declined") { status.textContent = "Exportação cancelada. Nenhum arquivo foi salvo."; return; }
@@ -3940,10 +4157,13 @@ body { background: var(--ui-bg); color: var(--ui-text); }
         throw new Error("O backup parece corrompido (as contagens não batem).");
     });
     // Backups antigos não têm cartões: nesse caso os cartões atuais ficam como estão.
-    if (col.cartoes !== undefined && (!Array.isArray(col.cartoes) || !col.cartoes.every(it => it && typeof it === "object" && !Array.isArray(it))))
-      throw new Error('O backup tem itens inválidos em "cartoes".');
+    ["cartoes", "contas"].forEach(k => {
+      if (col[k] !== undefined && (!Array.isArray(col[k]) || !col[k].every(it => it && typeof it === "object" && !Array.isArray(it))))
+        throw new Error(`O backup tem itens inválidos em "${k}".`);
+    });
     const dados = { grupos: col.grupos, categorias: col.categorias, lancamentos: col.lancamentos };
     if (Array.isArray(col.cartoes)) dados.cartoes = col.cartoes;
+    if (Array.isArray(col.contas)) dados.contas = col.contas;
     return { backup: b, dados };
   }
   function importBackupFile(file) {
