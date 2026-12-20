@@ -1522,6 +1522,24 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
 :root[data-mode="dark"] .app-header .nav-tab { background: #1e293b; color: #cbd5e1; border-color: #334155; }
 :root[data-mode="dark"] .app-header .nav-tab:hover { background: #273449; color: #f1f5f9; border-color: #475569; }
 :root[data-mode="dark"] .app-header .nav-tab[aria-current="page"], :root[data-mode="dark"] .app-header .nav-tab[aria-current="page"]:hover { background: #475569; color: #f8fafc; border-color: #64748b; }
+/* ---------- Formulário de despesa (MVP 47): valor grande, data em atalhos, blocos e resumo ---------- */
+.lanc-big { display: flex; align-items: center; gap: .4rem; border: 2px solid var(--ui-border); border-radius: 14px; padding: .35rem .9rem; background: var(--ui-surface); }
+.lanc-big:focus-within { border-color: #9f1239; }
+.lanc-big > span { font-size: 1.4rem; color: var(--ui-muted); font-weight: 600; }
+.lanc-big input { border: 0; outline: 0; background: none; font-size: 2rem; font-weight: 700; width: 100%; min-width: 0; font-variant-numeric: tabular-nums; color: var(--ui-text); padding: 0; }
+.lanc-chips { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+.lanc-chip { border: 1px solid var(--ui-border); background: var(--ui-surface); color: var(--ui-text); border-radius: 999px; padding: .35rem .85rem; cursor: pointer; min-height: 2.25rem; font-size: .875rem; }
+.lanc-chip[aria-pressed="true"] { background: var(--ui-text); color: var(--ui-surface); border-color: var(--ui-text); }
+.lanc-chips input[type="date"] { max-width: 11rem; }
+fieldset.lanc-box { border: 1px solid var(--ui-border); border-radius: 12px; padding: .6rem .9rem .8rem; margin: 0; min-width: 0; }
+fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3rem; color: var(--ui-muted); }
+.lanc-sug { display: inline-block; font-size: .72rem; font-weight: 600; padding: .05rem .5rem; border-radius: 999px; background: #fef3c7; color: #78350f; margin-right: .35rem; }
+.lanc-sug.hist { background: #dcfce7; color: #14532d; }
+:root[data-mode="dark"] .lanc-sug { background: rgba(251,191,36,.18); color: #fde68a; }
+:root[data-mode="dark"] .lanc-sug.hist { background: rgba(74,222,128,.18); color: #bbf7d0; }
+.lanc-prev { background: var(--ui-surface-2); border-radius: 10px; padding: .6rem .8rem; font-size: .88rem; }
+.lanc-prev b { display: block; margin-bottom: .15rem; }
+#lanc-parc-preview, #lanc-dif-prev { display: none; }
 </style>
 </head>
 <body>
@@ -1985,25 +2003,34 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
     </header>
     <form id="form-lanc" novalidate>
       <section class="stack gap-3 mt-3">
+        <div class="field" id="lanc-valor-wrap">
+          <label for="lanc-valor" class="text-sm font-medium" id="lanc-valor-label">Valor (R$)</label>
+          <div class="lanc-big"><span aria-hidden="true">R$</span><input id="lanc-valor" type="text" inputmode="decimal" placeholder="0,00" required autocomplete="off"></div>
+          <span class="text-xs muted">Use vírgula para centavos.</span>
+          <span class="field-error" id="err-lanc-valor"></span>
+        </div>
         <div class="field">
-          <label for="lanc-data" class="text-sm font-medium" id="lanc-data-label">Data</label>
-          <input class="input" id="lanc-data" type="date" required>
-          <span class="field-error" id="err-lanc-data"></span>
+          <label for="lanc-desc" class="text-sm font-medium">Observação (opcional)</label>
+          <input class="input" id="lanc-desc" type="text" maxlength="80" placeholder="Ex.: Supermercado semanal" autocomplete="off">
+          <span class="text-xs muted">Até 80 caracteres. Pelo nome da loja, o app sugere a categoria.</span>
         </div>
         <div class="field">
           <label for="lanc-cat" class="text-sm font-medium">Categoria</label>
           <select class="input" id="lanc-cat" required></select>
+          <span class="text-xs" id="lanc-cat-sug" aria-live="polite"></span>
           <span class="field-error" id="err-lanc-cat"></span>
         </div>
         <dl class="panel p-3 text-xs m-0" id="lanc-auto" aria-live="polite">
           <div class="row between"><dt class="muted">Grupo</dt><dd class="m-0" id="lanc-auto-grupo">—</dd></div>
           <div class="row between mt-1"><dt class="muted">Classificação orçamentária</dt><dd class="m-0" id="lanc-auto-budget">—</dd></div>
         </dl>
-        <div class="field" id="lanc-valor-wrap">
-          <label for="lanc-valor" class="text-sm font-medium" id="lanc-valor-label">Valor (R$)</label>
-          <input class="input" id="lanc-valor" type="text" inputmode="decimal" placeholder="0,00" required>
-          <span class="text-xs muted">Use vírgula para centavos.</span>
-          <span class="field-error" id="err-lanc-valor"></span>
+        <div class="field">
+          <label for="lanc-data" class="text-sm font-medium" id="lanc-data-label">Data</label>
+          <div class="lanc-chips">
+            <span class="lanc-chips" id="lanc-quando" role="group" aria-label="Atalhos de data"></span>
+            <input class="input" id="lanc-data" type="date" required>
+          </div>
+          <span class="field-error" id="err-lanc-data"></span>
         </div>
         <div class="shell-grid cols-2 gap-3 pag-grid">
           <div class="field">
@@ -2016,6 +2043,7 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
               <option value="credito">Crédito</option>
               <option value="debito_auto">Débito automático</option>
             </select>
+            <span class="text-xs muted" id="lanc-pag-lembra" hidden>Lembrei o último que você usou.</span>
           </div>
           <div class="field" id="lanc-conta-wrap">
             <label for="lanc-conta" class="text-sm font-medium">Conta</label>
@@ -2034,49 +2062,52 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
             <span class="text-xs muted">Ex.: IPVA, seguro e revisão do carro. Entra no custo do bem.</span>
           </div>
         </div>
-        <div class="field">
-          <label class="row gap-2 text-sm font-medium" for="lanc-parcelado"><input type="checkbox" id="lanc-parcelado"> Gasto parcelado</label>
-          <p class="text-xs muted m-0" id="lanc-group-note" hidden></p>
-        </div>
-        <div class="stack gap-3" id="lanc-parc-wrap" hidden>
+        <fieldset class="lanc-box">
+          <legend>Parcelamento</legend>
           <div class="field">
-            <label for="lanc-parc-total" class="text-sm font-medium">Valor total (R$)</label>
-            <input class="input" id="lanc-parc-total" type="text" inputmode="decimal" placeholder="0,00">
-            <span class="field-error" id="err-lanc-parc-total"></span>
+            <label class="row gap-2 text-sm font-medium" for="lanc-parcelado"><input type="checkbox" id="lanc-parcelado"> Gasto parcelado</label>
+            <p class="text-xs muted m-0" id="lanc-group-note" hidden></p>
           </div>
-          <div class="field">
-            <label for="lanc-parc-n" class="text-sm font-medium">Número de parcelas</label>
-            <select class="input" id="lanc-parc-n"></select>
-            <span class="field-error" id="err-lanc-parc-n"></span>
-          </div>
-          <p class="panel p-3 text-sm m-0" id="lanc-parc-preview" aria-live="polite"></p>
-        </div>
-        <div class="field" id="lanc-dif-box">
-          <label class="row gap-2 text-sm font-medium" for="lanc-dif"><input type="checkbox" id="lanc-dif"> Diluir ao longo dos meses</label>
-          <span class="text-xs muted">Para gastos anuais como IPVA, IPTU e seguro: o Resumo conta uma parte por mês (quando "Diluir" está ligado). O saldo da conta continua mudando no dia do pagamento.</span>
-        </div>
-        <div class="stack gap-2" id="lanc-dif-wrap" hidden>
-          <div class="shell-grid cols-2 gap-3 pag-grid">
+          <div class="stack gap-3 mt-2" id="lanc-parc-wrap" hidden>
             <div class="field">
-              <label for="lanc-dif-n" class="text-sm font-medium">Em quantos meses</label>
-              <select class="input" id="lanc-dif-n"></select>
+              <label for="lanc-parc-total" class="text-sm font-medium">Valor total (R$)</label>
+              <input class="input" id="lanc-parc-total" type="text" inputmode="decimal" placeholder="0,00">
+              <span class="field-error" id="err-lanc-parc-total"></span>
             </div>
             <div class="field">
-              <label for="lanc-dif-ini" class="text-sm font-medium">A partir de</label>
-              <input class="input" id="lanc-dif-ini" type="month">
-              <span class="field-error" id="err-lanc-dif"></span>
+              <label for="lanc-parc-n" class="text-sm font-medium">Número de parcelas</label>
+              <select class="input" id="lanc-parc-n"></select>
+              <span class="field-error" id="err-lanc-parc-n"></span>
             </div>
+            <p class="panel p-3 text-sm m-0" id="lanc-parc-preview" aria-live="polite"></p>
           </div>
-          <p class="panel p-3 text-sm m-0" id="lanc-dif-prev" aria-live="polite"></p>
-        </div>
-        <div class="field">
-          <label for="lanc-desc" class="text-sm font-medium">Observação (opcional)</label>
-          <input class="input" id="lanc-desc" type="text" maxlength="80" placeholder="Ex.: Supermercado semanal">
-          <span class="text-xs muted">Até 80 caracteres.</span>
-        </div>
+        </fieldset>
+        <fieldset class="lanc-box" id="lanc-dif-fs">
+          <legend>Diluir no orçamento</legend>
+          <div class="field" id="lanc-dif-box">
+            <label class="row gap-2 text-sm font-medium" for="lanc-dif"><input type="checkbox" id="lanc-dif"> Diluir ao longo dos meses</label>
+            <span class="text-xs muted">Para gastos anuais como IPVA, IPTU e seguro: o Resumo conta uma parte por mês (quando "Diluir" está ligado). O saldo da conta continua mudando no dia do pagamento.</span>
+          </div>
+          <div class="stack gap-2 mt-2" id="lanc-dif-wrap" hidden>
+            <div class="shell-grid cols-2 gap-3 pag-grid">
+              <div class="field">
+                <label for="lanc-dif-n" class="text-sm font-medium">Em quantos meses</label>
+                <select class="input" id="lanc-dif-n"></select>
+              </div>
+              <div class="field">
+                <label for="lanc-dif-ini" class="text-sm font-medium">A partir de</label>
+                <input class="input" id="lanc-dif-ini" type="month">
+                <span class="field-error" id="err-lanc-dif"></span>
+              </div>
+            </div>
+            <p class="panel p-3 text-sm m-0" id="lanc-dif-prev" aria-live="polite"></p>
+          </div>
+        </fieldset>
+        <div class="lanc-prev" id="lanc-prev" aria-live="polite" hidden></div>
       </section>
       <footer class="row justify-end gap-2 mt-4">
         <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
+        <button type="button" class="btn" data-variant="outline" id="btn-save-lanc-outra">Salvar e lançar outra</button>
         <button type="submit" class="btn" id="btn-save-lanc">Salvar despesa</button>
       </footer>
     </form>
@@ -4670,6 +4701,7 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
     $("#lanc-valor-wrap").hidden = on;
     // Compra parcelada já se espalha pelos meses: não dá para diluir junto.
     $("#lanc-dif-box").hidden = on;
+    $("#lanc-dif-fs").hidden = on;
     if (on) { $("#lanc-dif").checked = false; $("#lanc-dif-wrap").hidden = true; }
     clearErrors(["err-lanc-valor", "err-lanc-parc-total", "err-lanc-parc-n"]);
     if (on) updateInstallmentPreview();
@@ -4727,6 +4759,80 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
     dataEl.addEventListener("focus", () => { ultimo = normDateMonth(dataEl.value); });
     dataEl.addEventListener("change", () => { const ini = $(`#${p}-dif-ini`); if (!ini.value || ini.value === ultimo) ini.value = normDateMonth(dataEl.value); ultimo = normDateMonth(dataEl.value); difPrev(p); });
   });
+  // ---------- Formulário de despesa: atalhos de data, categoria sugerida, resumo ----------
+  let lancHist = null, lancCatManual = false, lancOutra = false;
+  function lancChips() {
+    const box = $("#lanc-quando"), sel = $("#lanc-data").value;
+    box.replaceChildren();
+    [["Hoje", 0], ["Ontem", 1], ["Anteontem", 2]].forEach(([rot, n]) => {
+      const d = new Date(); d.setDate(d.getDate() - n);
+      const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      const b = el("button", "lanc-chip", rot);
+      b.type = "button"; b.dataset.iso = iso; b.setAttribute("aria-pressed", String(sel === iso));
+      box.append(b);
+    });
+  }
+  $("#lanc-quando").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-iso]");
+    if (!b) return;
+    const inp = $("#lanc-data");
+    inp.dispatchEvent(new Event("focus"));
+    inp.value = b.dataset.iso;
+    inp.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  $("#lanc-data").addEventListener("change", () => { lancChips(); lancPrev(); });
+  $("#lanc-data").addEventListener("input", () => { lancChips(); lancPrev(); });
+  function lancSugerir() {
+    if (editingLancId || editingGroupId || lancCatManual || !lancHist) return;
+    const desc = $("#lanc-desc").value.trim();
+    const box = $("#lanc-cat-sug");
+    if (desc.length < 3) { box.replaceChildren(); return; }
+    const r = sugerir(desc, "despesa", lancHist);
+    if (!r.catId) { box.replaceChildren(); return; }
+    $("#lanc-cat").value = r.catId;
+    updateAutoFields();
+    box.replaceChildren(el("span", "lanc-sug" + (r.origem === "historico" ? " hist" : ""), r.origem === "historico" ? "do seu histórico" : r.origem === "palpite" ? "palpite" : r.origem === "parecido" ? "loja parecida" : "sugerida"),
+      el("span", "muted", "Pode trocar se não for essa."));
+  }
+  $("#lanc-desc").addEventListener("input", lancSugerir);
+  $("#lanc-cat").addEventListener("change", () => { lancCatManual = true; $("#lanc-cat-sug").replaceChildren(); });
+  function lancPrev() {
+    const box = $("#lanc-prev"), data = $("#lanc-data").value;
+    const parc = $("#lanc-parcelado").checked;
+    const v = parseCents((parc ? $("#lanc-parc-total") : $("#lanc-valor")).value);
+    const esconde = () => { box.hidden = true; box.replaceChildren(); };
+    if (!v || !data) { esconde(); return; }
+    const cred = $("#lanc-pag").value === "credito";
+    const cart = cred ? db.cartoes.find(c => c.id === $("#lanc-cartao").value) : null;
+    const fat = (d) => (cart && mesFatura(cart, d)) || null;
+    const mesDe = (d) => fat(d) || normDateMonth(d);
+    let linha;
+    if (parc) {
+      const n = parseInt($("#lanc-parc-n").value, 10);
+      if (!n || n < 2) { esconde(); return; }
+      const parts = splitInstallments(v, n);
+      const dif = parts[0] !== parts[parts.length - 1];
+      linha = `${n}x de ${fmtBRL(parts[0])}` + (dif ? ` (última de ${fmtBRL(parts[parts.length - 1])})` : "") + ` · total ${fmtBRL(v)}, ` +
+        `${fat(data) ? "da fatura de " : "de "}${monthLabel(mesDe(data))} até ${monthLabel(mesDe(addMonthsKeepDay(data, n - 1)))}.`;
+    } else if ($("#lanc-dif").checked) {
+      const n = Number($("#lanc-dif-n").value) || 12, ini = $("#lanc-dif-ini").value || normDateMonth(data);
+      linha = `Sai ${fmtBRL(v)} de uma vez; no Resumo conta cerca de ${fmtBRL(Math.round(v / n))} por mês, de ${monthLabel(ini)} a ${monthLabel(somaMeses(ini, n - 1))} (${n} meses).`;
+    } else {
+      linha = `À vista: ${fmtBRL(v)}` + (fat(data) ? `, na fatura de ${monthLabel(fat(data))}` : "") + ".";
+    }
+    box.replaceChildren(el("b", "", "Vai ficar assim"), `Compra em ${fmtDate(data)}${cred ? " · Crédito" + (cart ? " · " + cart.nome : "") : ""}. ${linha}`);
+    box.hidden = false;
+  }
+  ["#lanc-valor", "#lanc-parc-total", "#lanc-parc-n", "#lanc-pag", "#lanc-cartao", "#lanc-parcelado", "#lanc-dif", "#lanc-dif-n", "#lanc-dif-ini"].forEach(q => {
+    $(q).addEventListener("input", lancPrev); $(q).addEventListener("change", lancPrev);
+  });
+  $("#btn-save-lanc-outra").addEventListener("click", () => { lancOutra = true; $("#form-lanc").requestSubmit(); });
+  function lancOutraReabre(data) {
+    openLanc();
+    $("#lanc-data").value = data;
+    setDifUI("lanc", null, data);
+    lancChips(); lancPrev();
+  }
   function openLanc(id) {
     editingLancId = id || null;
     const l = id ? db.lancamentos.find(x => x.id === id) : null;
@@ -4747,13 +4853,20 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
     $("#lanc-desc").value = l ? (l.desc || "") : "";
     setDifUI("lanc", l && l.diferir, l ? l.data : todayISO());
     $("#lanc-dif-box").hidden = false;
-    setPagFields(l);
+    $("#lanc-dif-fs").hidden = false;
+    const ult = !l && db.config && db.config.ultimoPag;
+    setPagFields(l || (ult ? { pagamento: ult.pagamento, cartaoId: ult.cartaoId, contaId: ult.contaId } : null));
+    $("#lanc-pag-lembra").hidden = !(ult && ult.pagamento);
+    lancHist = l ? null : montarHistorico(); lancCatManual = !!l;
+    $("#btn-save-lanc-outra").hidden = !!l;
+    $("#lanc-cat-sug").replaceChildren();
     buildCatOptionsSimple(l ? (l.pessoaId ? "pes:" + l.pessoaId : l.catId) : "");
     updateAutoFields();
     clearErrors(["err-lanc-valor", "err-lanc-data", "err-lanc-cat"]);
+    lancChips(); lancPrev();
     if (typeof $("#dlg-lanc").showModal === "function") $("#dlg-lanc").showModal();
     else $("#dlg-lanc").setAttribute("open", "");
-    setTimeout(() => $("#lanc-data").focus(), 30);
+    setTimeout(() => $(l ? "#lanc-data" : "#lanc-valor").focus(), 30);
   }
   // Editar uma compra parcelada inteira: valor total, número de parcelas,
   // data da compra, categoria e observação valem para todas as parcelas.
@@ -4775,6 +4888,11 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
     $("#lanc-desc").value = first.desc || "";
     setDifUI("lanc", null, first.data);
     $("#lanc-dif-box").hidden = true;
+    $("#lanc-dif-fs").hidden = true;
+    $("#btn-save-lanc-outra").hidden = true;
+    $("#lanc-pag-lembra").hidden = true;
+    lancHist = null; lancCatManual = true;
+    $("#lanc-cat-sug").replaceChildren();
     setPagFields(first);
     buildCatOptionsSimple(first.pessoaId ? "pes:" + first.pessoaId : (first.catId || ""));
     updateAutoFields();
@@ -4782,6 +4900,7 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
     note.textContent = `As mudanças valem para todas as ${members.length} parcela(s) desta compra. As parcelas são refeitas a partir da data da compra.`;
     note.hidden = false;
     clearErrors(["err-lanc-valor", "err-lanc-data", "err-lanc-cat", "err-lanc-parc-total", "err-lanc-parc-n"]);
+    lancChips(); lancPrev();
     $("#dlg-lanc").showModal();
     setTimeout(() => $("#lanc-parc-total").focus(), 30);
   }
@@ -4853,6 +4972,7 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
 
   $("#form-lanc").addEventListener("submit", (e) => {
     e.preventDefault();
+    const outra = lancOutra; lancOutra = false;
     clearErrors(["err-lanc-valor", "err-lanc-data", "err-lanc-cat", "err-lanc-parc-total", "err-lanc-parc-n"]);
     const parcelado = $("#lanc-parcelado").checked && (!editingLancId || !!editingGroupId);
     const data = $("#lanc-data").value;
@@ -4888,6 +5008,7 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
         parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: total, dataCompra: data }
       }, pag), contaSel)));
       const prevLancs = db.lancamentos.slice();
+      if (!editingLancId) db.config.ultimoPag = { pagamento: pag.pagamento || "", cartaoId: pag.cartaoId || "", contaId: $("#lanc-conta").value };
       db.lancamentos = (grupoEditado
         ? prevLancs.filter(x => !(x.parcela && x.parcela.grupo === grupoEditado))
         : prevLancs).concat(novas);
@@ -4906,6 +5027,7 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
       toast(grupoEditado ? `Compra parcelada atualizada: ${n} parcelas.` : `${n} parcelas registradas com sucesso.`);
       editingGroupId = null;
       editingLancId = null;
+      if (outra && !grupoEditado) lancOutraReabre(data);
       return;
     }
 
@@ -4916,6 +5038,7 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
     if (dif === false) ok = false;
     if (!ok) return;
     const prevLancs = db.lancamentos.slice();
+    if (!editingLancId) db.config.ultimoPag = { pagamento: pag.pagamento || "", cartaoId: pag.cartaoId || "", contaId: $("#lanc-conta").value };
     if (editingLancId) {
       const l = db.lancamentos.find(x => x.id === editingLancId);
       if (!l) { toast("Este lançamento não existe mais.", "error"); return; }
@@ -4934,8 +5057,10 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
     $("#filtro-mes").value = ym;
     $("#dlg-lanc").close();
     renderAll();
+    const eraNova = !editingLancId;
     toast(editingLancId ? "Despesa atualizada." : "Despesa registrada com sucesso.");
     editingLancId = null;
+    if (outra && eraNova) lancOutraReabre(data);
   });
 
   // ---------- Confirm dialog ----------
