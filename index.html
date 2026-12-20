@@ -1495,6 +1495,10 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           <button type="button" id="mode-caixa" aria-pressed="true">Caixa</button>
           <button type="button" id="mode-competencia" aria-pressed="false">Competência</button>
         </div>
+        <div class="mode-switch" role="group" aria-label="Lançamentos diluídos">
+          <button type="button" id="dil-on" aria-pressed="true" title="Lançamentos marcados para diluir contam uma parte por mês">Diluir</button>
+          <button type="button" id="dil-off" aria-pressed="false" title="Lançamentos marcados para diluir contam inteiros, no mês deles">Sem diluir</button>
+        </div>
         <button class="btn" data-variant="outline" data-size="sm" id="btn-print">Imprimir / PDF</button>
         <button type="button" class="btn" data-size="sm" id="btn-analisar-mes">Analisar mês</button>
       </div>
@@ -1952,6 +1956,24 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           </div>
           <p class="panel p-3 text-sm m-0" id="lanc-parc-preview" aria-live="polite"></p>
         </div>
+        <div class="field" id="lanc-dif-box">
+          <label class="row gap-2 text-sm font-medium" for="lanc-dif"><input type="checkbox" id="lanc-dif"> Diluir ao longo dos meses</label>
+          <span class="text-xs muted">Para gastos anuais como IPVA, IPTU e seguro: o Resumo conta uma parte por mês (quando "Diluir" está ligado). O saldo da conta continua mudando no dia do pagamento.</span>
+        </div>
+        <div class="stack gap-2" id="lanc-dif-wrap" hidden>
+          <div class="shell-grid cols-2 gap-3 pag-grid">
+            <div class="field">
+              <label for="lanc-dif-n" class="text-sm font-medium">Em quantos meses</label>
+              <select class="input" id="lanc-dif-n"></select>
+            </div>
+            <div class="field">
+              <label for="lanc-dif-ini" class="text-sm font-medium">A partir de</label>
+              <input class="input" id="lanc-dif-ini" type="month">
+              <span class="field-error" id="err-lanc-dif"></span>
+            </div>
+          </div>
+          <p class="panel p-3 text-sm m-0" id="lanc-dif-prev" aria-live="polite"></p>
+        </div>
         <div class="field">
           <label for="lanc-desc" class="text-sm font-medium">Observação (opcional)</label>
           <input class="input" id="lanc-desc" type="text" maxlength="80" placeholder="Ex.: Supermercado semanal">
@@ -2003,6 +2025,24 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           </select>
           <span class="text-xs muted">Resgate de investimento é movimentação de capital e não entra no total de receitas efetivas.</span>
           <span class="field-error" id="err-rec-cat"></span>
+        </div>
+        <div class="field" id="rec-dif-box">
+          <label class="row gap-2 text-sm font-medium" for="rec-dif"><input type="checkbox" id="rec-dif"> Diluir ao longo dos meses</label>
+          <span class="text-xs muted">Para receitas que valem pelo ano todo, como 13º, bônus ou restituição: o Resumo conta uma parte por mês (quando "Diluir" está ligado). O saldo da conta continua mudando no dia do pagamento.</span>
+        </div>
+        <div class="stack gap-2" id="rec-dif-wrap" hidden>
+          <div class="shell-grid cols-2 gap-3 pag-grid">
+            <div class="field">
+              <label for="rec-dif-n" class="text-sm font-medium">Em quantos meses</label>
+              <select class="input" id="rec-dif-n"></select>
+            </div>
+            <div class="field">
+              <label for="rec-dif-ini" class="text-sm font-medium">A partir de</label>
+              <input class="input" id="rec-dif-ini" type="month">
+              <span class="field-error" id="err-rec-dif"></span>
+            </div>
+          </div>
+          <p class="panel p-3 text-sm m-0" id="rec-dif-prev" aria-live="polite"></p>
         </div>
         <div class="field">
           <label for="rec-desc" class="text-sm font-medium">Descrição (opcional)</label>
@@ -3019,13 +3059,33 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   function incomeMonth(l) {
     return summaryMode === "competencia" && l.competencia ? l.competencia : normDateMonth(l.data);
   }
+  // Diluir (diferir): l.diferir = {meses, inicio "YYYY-MM" opcional}. Com "Diluir" ligado, o lançamento conta
+  // uma parte por mês a partir do início (ou do mês em que contaria). Funciona junto com Caixa e Competência.
+  let diluirDiferidos = true;
+  const ehDiluido = (l) => diluirDiferidos && l.diferir && Number(l.diferir.meses) >= 2 && !(l.parcela && l.parcela.grupo);
+  const mesesDif = (a, b) => { const [ya, ma] = a.split("-").map(Number), [yb, mb] = b.split("-").map(Number); return (yb - ya) * 12 + (mb - ma); };
+  const somaMeses = (ym, k) => { const [y, m] = ym.split("-").map(Number); const d = new Date(y, m - 1 + k, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); };
+  function parteDiluida(l, ym, base) {
+    const n = Number(l.diferir.meses), ini = normDateMonth((l.diferir.inicio || base) + "-01") || base;
+    const k = mesesDif(ini, ym);
+    if (k < 0 || k >= n) return null;
+    const total = Number(l.cents);
+    return Object.assign({}, l, { cents: splitInstallments(total, n)[k], diferidoParte: { k: k + 1, n, total } });
+  }
+  function partesDoMes(ym, tipo) {
+    return db.lancamentos.filter(l => l.tipo === tipo && ehDiluido(l) && !l.pessoaId && Number(l.cents) > 0 && !(tipo === "receita" && isMovCapital(l)))
+      .map(l => parteDiluida(l, ym, tipo === "receita" ? incomeMonth(l) : normDateMonth(l.data))).filter(Boolean);
+  }
   function summaryIncomes(ym) {
-    return db.lancamentos.filter(l => l.tipo === "receita" && incomeMonth(l) === ym &&
-      Number.isFinite(Number(l.cents)) && Number(l.cents) > 0 && !isMovCapital(l) && !l.pessoaId);
+    return db.lancamentos.filter(l => l.tipo === "receita" && !ehDiluido(l) && incomeMonth(l) === ym &&
+      Number.isFinite(Number(l.cents)) && Number(l.cents) > 0 && !isMovCapital(l) && !l.pessoaId).concat(partesDoMes(ym, "receita"));
   }
   function summaryExpenses(ym) {
+    return summaryExpensesBase(ym).concat(partesDoMes(ym, "despesa"));
+  }
+  function summaryExpensesBase(ym) {
     legacyExcluded = 0;
-    const valid = db.lancamentos.filter(l => l.tipo === "despesa" && !l.pessoaId);
+    const valid = db.lancamentos.filter(l => l.tipo === "despesa" && !l.pessoaId && !ehDiluido(l));
     if (summaryMode === "caixa") {
       return valid.filter(l => {
         const cents = Number(l.cents);
@@ -3062,6 +3122,13 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     });
     return out;
   }
+  function setDiluir(on) {
+    diluirDiferidos = on;
+    $("#dil-on").setAttribute("aria-pressed", String(on));
+    $("#dil-off").setAttribute("aria-pressed", String(!on));
+    renderSummary();
+    if (typeof renderMetas === "function") renderMetas();
+  }
   function setSummaryMode(mode) {
     summaryMode = mode;
     $("#mode-caixa").setAttribute("aria-pressed", String(mode === "caixa"));
@@ -3091,6 +3158,10 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     $("#mode-note").textContent = summaryMode === "competencia"
       ? "Competência: compras parceladas somadas uma vez, no mês da compra. Receitas contam no mês de referência, quando informado." + (legacyExcluded ? ` ${legacyExcluded} compra(s) parcelada(s) sem metadados completos não puderam ser consolidadas por competência; valores de parcela foram mantidos e sinalizados.` : "")
       : "Caixa: parcelas somadas no mês em que vencem. Receitas contam no mês em que foram recebidas.";
+    const nDil = exp.concat(incs).filter(l => l.diferidoParte).length, temDif = db.lancamentos.some(l => l.diferir);
+    if (temDif) $("#mode-note").textContent += diluirDiferidos
+      ? ` Diluir ligado: ${nDil ? nDil + " lançamento(s) entram com uma parte neste mês." : "nenhuma parte diluída neste mês."}`
+      : " Diluir desligado: lançamentos marcados para diluir contam inteiros, no mês deles.";
 
     const box = $("#expense-by-cat");
     box.replaceChildren();
@@ -3454,6 +3525,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           l.contaId && contaOf(l.contaId) ? el("div", "text-xs muted", "Conta: " + contaOf(l.contaId).nome) : "",
           l.tipo === "receita" && l.competencia && l.competencia !== normDateMonth(l.data)
             ? el("div", "text-xs muted", "Referência: " + monthLabel(l.competencia)) : "",
+          l.diferidoParte ? el("div", "text-xs muted", `Parte ${l.diferidoParte.k} de ${l.diferidoParte.n} de ${fmtBRL(l.diferidoParte.total)} (diluído)`)
+            : l.diferir && Number(l.diferir.meses) >= 2 ? el("div", "text-xs muted", `Diluído em ${l.diferir.meses} meses` + (l.diferir.inicio ? ` a partir de ${monthLabel(l.diferir.inicio)}` : "")) : "",
           el("span", "badge" + (l.tipo === "receita" ? " rec-badge" : ""), rowTipo)),
         el("td", "", l.pessoaId
           ? el("div", "", el("div", "text-xs muted", "Acerto com pessoas"), el("div", "", (l.tipo === "despesa" ? "Por conta de " : "Recebido de ") + (pes ? pes.nome : "pessoa removida")))
@@ -4019,6 +4092,9 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     $("#lanc-parcelado").checked = on;
     $("#lanc-parc-wrap").hidden = !on;
     $("#lanc-valor-wrap").hidden = on;
+    // Compra parcelada já se espalha pelos meses: não dá para diluir junto.
+    $("#lanc-dif-box").hidden = on;
+    if (on) { $("#lanc-dif").checked = false; $("#lanc-dif-wrap").hidden = true; }
     clearErrors(["err-lanc-valor", "err-lanc-parc-total", "err-lanc-parc-n"]);
     if (on) updateInstallmentPreview();
   }
@@ -4038,6 +4114,43 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       .sort((a, b) => Number(a.parcela.n) - Number(b.parcela.n));
   }
   let editingGroupId = null;
+  // Campos "Diluir ao longo dos meses" (prefixo lanc ou rec).
+  function difPrev(p) {
+    const n = Number($(`#${p}-dif-n`).value) || 12;
+    const valor = parseCents($(p === "lanc" ? "#lanc-valor" : "#rec-valor").value);
+    const ini = $(`#${p}-dif-ini`).value || normDateMonth($(p === "lanc" ? "#lanc-data" : "#rec-data").value);
+    $(`#${p}-dif-prev`).textContent = !ini ? "Escolha a data." :
+      `${n} parte(s)${valor ? " de cerca de " + fmtBRL(Math.round(valor / n)) : ""}, de ${monthLabel(ini)} a ${monthLabel(somaMeses(ini, n - 1))}.`;
+  }
+  function setDifUI(p, dif, dataIso) {
+    const sel = $(`#${p}-dif-n`);
+    if (!sel.options.length) for (let i = 2; i <= 36; i++) { const o = el("option", "", i + " meses"); o.value = String(i); sel.append(o); }
+    $(`#${p}-dif`).checked = !!dif;
+    sel.value = String(dif ? Math.min(36, Math.max(2, Number(dif.meses) || 12)) : 12);
+    $(`#${p}-dif-ini`).value = dif && dif.inicio ? dif.inicio : normDateMonth(dataIso || "");
+    $(`#${p}-dif-wrap`).hidden = !dif;
+    $(`#err-${p}-dif`).textContent = "";
+    difPrev(p);
+  }
+  // null = não diluir; false = erro; objeto = salvar.
+  function lerDif(p) {
+    if (!$(`#${p}-dif`).checked) return null;
+    const n = Number($(`#${p}-dif-n`).value), ini = $(`#${p}-dif-ini`).value;
+    if (!(n >= 2 && n <= 36)) { $(`#err-${p}-dif`).textContent = "Escolha em quantos meses."; return false; }
+    if (!/^\d{4}-\d{2}$/.test(ini)) { $(`#err-${p}-dif`).textContent = "Escolha o mês de início."; return false; }
+    return { meses: n, inicio: ini };
+  }
+  const comDif = (o, dif) => { if (dif) o.diferir = dif; else delete o.diferir; return o; };
+  ["lanc", "rec"].forEach(p => {
+    $(`#${p}-dif`).addEventListener("change", () => { $(`#${p}-dif-wrap`).hidden = !$(`#${p}-dif`).checked; difPrev(p); });
+    [`#${p}-dif-n`, `#${p}-dif-ini`, p === "lanc" ? "#lanc-valor" : "#rec-valor"].forEach(s => $(s).addEventListener("input", () => difPrev(p)));
+    $(`#${p}-dif-n`).addEventListener("change", () => difPrev(p));
+    // Mudou a data e o início ainda era o mês antigo: acompanha.
+    let ultimo = "";
+    const dataEl = $(p === "lanc" ? "#lanc-data" : "#rec-data");
+    dataEl.addEventListener("focus", () => { ultimo = normDateMonth(dataEl.value); });
+    dataEl.addEventListener("change", () => { const ini = $(`#${p}-dif-ini`); if (!ini.value || ini.value === ultimo) ini.value = normDateMonth(dataEl.value); ultimo = normDateMonth(dataEl.value); difPrev(p); });
+  });
   function openLanc(id) {
     editingLancId = id || null;
     const l = id ? db.lancamentos.find(x => x.id === id) : null;
@@ -4056,6 +4169,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     $("#lanc-valor").value = l ? (l.cents / 100).toFixed(2).replace(".", ",") : "";
     $("#lanc-data").value = l ? l.data : todayISO();
     $("#lanc-desc").value = l ? (l.desc || "") : "";
+    setDifUI("lanc", l && l.diferir, l ? l.data : todayISO());
+    $("#lanc-dif-box").hidden = false;
     setPagFields(l);
     buildCatOptionsSimple(l ? (l.pessoaId ? "pes:" + l.pessoaId : l.catId) : "");
     updateAutoFields();
@@ -4082,6 +4197,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     $("#lanc-data-label").textContent = "Data da compra (1ª parcela)";
     $("#lanc-data").value = normDateMonth(p.dataCompra) ? p.dataCompra : first.data;
     $("#lanc-desc").value = first.desc || "";
+    setDifUI("lanc", null, first.data);
+    $("#lanc-dif-box").hidden = true;
     setPagFields(first);
     buildCatOptionsSimple(first.pessoaId ? "pes:" + first.pessoaId : (first.catId || ""));
     updateAutoFields();
@@ -4103,6 +4220,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     $("#rec-valor").value = l ? (l.cents / 100).toFixed(2).replace(".", ",") : "";
     $("#rec-data").value = l ? l.data : todayISO();
     $("#rec-ref").value = l && l.competencia ? l.competencia : "";
+    setDifUI("rec", l && l.diferir, l ? (l.competencia ? l.competencia + "-01" : l.data) : todayISO());
     // Receitas antigas tinham descrição e observação separadas: junta as duas.
     $("#rec-desc").value = l ? [l.desc, l.obs].filter(Boolean).join(" — ") : "";
     fillRecCatSelect(l ? (l.pessoaId ? "pes:" + l.pessoaId : (recCatOf(l) || {}).nome || l.categoria) : "");
@@ -4127,6 +4245,9 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (cents === null) { $("#err-rec-valor").textContent = "Informe um valor positivo, por exemplo 1500,00."; ok = false; }
     if (!data) { $("#err-rec-data").textContent = "Informe a data da receita."; ok = false; }
     if (!categoria && !pessoaRec) { $("#err-rec-cat").textContent = "Selecione a categoria da receita."; ok = false; }
+    $("#err-rec-dif").textContent = "";
+    const difR = lerDif("rec");
+    if (difR === false) ok = false;
     if (!ok) return;
     const prev = db.lancamentos.slice();
     const nova = {
@@ -4135,6 +4256,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     };
     if (ref && ref !== normDateMonth(data)) nova.competencia = ref;
     if (pessoaRec) nova.pessoaId = pessoaRec;
+    comDif(nova, difR);
     if (editingRecId) { const old = db.lancamentos.find(x => x.id === editingRecId); if (old && old.importId) nova.importId = old.importId; }
     applyConta(nova, $("#rec-conta").value);
     if (editingRecId) db.lancamentos = prev.map(x => (x.id === editingRecId ? nova : x));
@@ -4213,15 +4335,18 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
 
     const cents = parseCents($("#lanc-valor").value);
     if (cents === null) { $("#err-lanc-valor").textContent = "Informe um valor positivo, por exemplo 49,90."; ok = false; }
+    $("#err-lanc-dif").textContent = "";
+    const dif = lerDif("lanc");
+    if (dif === false) ok = false;
     if (!ok) return;
     const prevLancs = db.lancamentos.slice();
     if (editingLancId) {
       const l = db.lancamentos.find(x => x.id === editingLancId);
       if (!l) { toast("Este lançamento não existe mais.", "error"); return; }
-      const nova = comPessoa(applyConta(applyPag(Object.assign({}, l, { tipo: "despesa", cents, data, catId, desc, budget }), pag), $("#lanc-conta").value));
+      const nova = comDif(comPessoa(applyConta(applyPag(Object.assign({}, l, { tipo: "despesa", cents, data, catId, desc, budget }), pag), $("#lanc-conta").value)), dif);
       db.lancamentos = prevLancs.map(x => (x.id === editingLancId ? nova : x));
     } else {
-      db.lancamentos.push(comPessoa(applyConta(applyPag({ id: "l" + Date.now() + Math.floor(Math.random() * 1000), tipo: "despesa", cents, data, catId, desc, budget }, pag), $("#lanc-conta").value)));
+      db.lancamentos.push(comDif(comPessoa(applyConta(applyPag({ id: "l" + Date.now() + Math.floor(Math.random() * 1000), tipo: "despesa", cents, data, catId, desc, budget }, pag), $("#lanc-conta").value)), dif));
     }
     if (!save()) {
       db.lancamentos = prevLancs;
@@ -7219,7 +7344,10 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const out = {};
     if (!meses.length) return { meses, valores: out };
     desp.forEach(l => {
-      if (meses.includes(normDateMonth(l.data))) out[l.catId] = (out[l.catId] || 0) + Number(l.cents);
+      // Gasto marcado para diluir entra com a parte de cada mês (a meta é mensal).
+      if (l.diferir && Number(l.diferir.meses) >= 2 && !(l.parcela && l.parcela.grupo)) {
+        meses.forEach(m => { const pt = parteDiluida(l, m, normDateMonth(l.data)); if (pt) out[l.catId] = (out[l.catId] || 0) + Number(pt.cents); });
+      } else if (meses.includes(normDateMonth(l.data))) out[l.catId] = (out[l.catId] || 0) + Number(l.cents);
     });
     Object.keys(out).forEach(id => { out[id] = Math.ceil(out[id] / meses.length / 1000) * 1000; });
     return { meses, valores: out };
@@ -7383,6 +7511,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   $("#resumo-next").addEventListener("click", () => setResumoMonth(shiftMonth($("#resumo-mes").value || currentMonth, 1)));
   $("#mode-caixa").addEventListener("click", () => setSummaryMode("caixa"));
   $("#mode-competencia").addEventListener("click", () => setSummaryMode("competencia"));
+  $("#dil-on").addEventListener("click", () => setDiluir(true));
+  $("#dil-off").addEventListener("click", () => setDiluir(false));
   ["#filtro-grupo", "#filtro-cat", "#filtro-budget", "#filtro-pag"].forEach(s => $(s).addEventListener("input", renderLancList));
   $("#filtro-mes").addEventListener("input", () => {
     const v = $("#filtro-mes").value;
