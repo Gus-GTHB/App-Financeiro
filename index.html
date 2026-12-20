@@ -1601,6 +1601,15 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
 .pes-ext th { font-size: .75rem; color: var(--ui-muted); font-weight: 600; }
 .pes-ext .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 </style>
+<style id="botoes-neutros">
+/* MVP 55: Caixa/Competência, Diluir e Analisar mês em cinza neutro (opção B); passar o mouse nas opções não selecionadas fica cinza, sem vermelho */
+.mode-switch:not([data-flow]) button[aria-pressed="true"], .mode-switch:not([data-flow]) button[aria-pressed="true"]:hover { background: #1e293b; color: #fff; font-weight: 600; filter: none; }
+:root[data-mode="dark"] .mode-switch:not([data-flow]) button[aria-pressed="true"], :root[data-mode="dark"] .mode-switch:not([data-flow]) button[aria-pressed="true"]:hover { background: #e2e8f0; color: #0f172a; }
+#btn-analisar-mes, #btn-analisar-mes:hover { background: #1e293b; border-color: #1e293b; color: #fff; filter: none; }
+:root[data-mode="dark"] #btn-analisar-mes, :root[data-mode="dark"] #btn-analisar-mes:hover { background: #e2e8f0; border-color: #e2e8f0; color: #0f172a; }
+.mode-switch:not([data-flow]) button:not([aria-pressed="true"]):hover, #btn-print:hover { background: #e2e8f0; color: #0f172a; filter: none; }
+:root[data-mode="dark"] .mode-switch:not([data-flow]) button:not([aria-pressed="true"]):hover, :root[data-mode="dark"] #btn-print:hover { background: #334155; color: #f8fafc; }
+</style>
 </head>
 <body>
 <header class="app-header">
