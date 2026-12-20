@@ -4597,7 +4597,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const c = id ? cartaoOf(id) : null;
     editingCartaoId = c ? c.id : null;
     $("#dlg-cartao-title").textContent = c ? "Editar cartão" : "Cadastrar cartão";
-    $("#cartao-nome").value = c ? c.nome : "";
+    $("#cartao-nome").value = c ? c.nome : (dicaFech && dicaFech.nome) || "";
     const modo = c && c.fechamento ? "dia" : c && c.fechaAntes ? "antes" : (dicaFech && dicaFech.modo) || "antes";
     $("#cartao-fech-modo").value = modo;
     $("#cartao-fech").value = c && (c.fechamento || c.fechaAntes) ? (c.fechamento || c.fechaAntes) : (dicaFech && dicaFech.n) || "";
@@ -5376,7 +5376,11 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   // ---------- Importar extrato (OFX / CSV) ----------
   // Tudo acontece neste navegador. Guardamos só data, valor, descrição
   // (sem sequências longas de números) e um identificador da transação.
+  // [regra, categoria]: categoria null = não sugerir nada por regra (ex.: "Mercado Livre" não é supermercado).
   const IMP_REGRAS_DESP = [
+    [/mercado ?livre|mercado ?pago/, null],
+    [/\bifd\b/, "iFood"], [/rappi|ze delivery|aiqfome/, "Delivery"],
+    [/estapar|multipark/, "Estacionamento"],
     [/\b(uber|99 ?(pop|app|taxi)|cabify|taxi)\b/, "Uber e Táxi"], [/ifood/, "iFood"],
     [/posto|shell|ipiranga|petrobras|br mania|combustiv/, "Combustível"],
     [/supermerc|mercado|carrefour|assai|atacad|pao de acucar|hortifruti|sams club/, "Supermercado"],
@@ -5548,7 +5552,14 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       const tl = lb ? parseValor(tag(lb[1], "BALAMT")) : null;
       fatura = { total: tl === null ? null : -tl, ini: parseDataBR(tag(text, "DTSTART")), fim: parseDataBR(tag(text, "DTEND")) };
     }
-    return { linhas, saldo, cartao, banco, fatura };
+    const acct = tag(text, "ACCTID");
+    return { linhas, saldo, cartao, banco, fatura, origem: acct ? codigoOrigem(bankid + "|" + acct) : "" };
+  }
+  // Código curto que identifica de onde veio o arquivo (banco + conta), sem guardar o número da conta.
+  function codigoOrigem(t) {
+    let h1 = 0x811c9dc5, h2 = 0x01000193;
+    for (let i = 0; i < t.length; i++) { h1 = Math.imul(h1 ^ t.charCodeAt(i), 16777619) >>> 0; h2 = Math.imul(h2 + t.charCodeAt(i), 2246822519) >>> 0; }
+    return "o" + h1.toString(36) + h2.toString(36);
   }
   function splitCSVLine(line, sep) {
     const out = []; let cur = "", q = false;
@@ -5628,14 +5639,56 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     });
     return out;
   }
+  // Palavras que não dizem qual é a loja (maquininha, meio de pagamento): pula na hora de achar o "nome" da loja.
+  const IMP_GENERICAS = new Set(["pix", "ted", "doc", "transf", "transferencia", "pagamento", "pagto", "pgto", "pag", "compra", "compras", "debito", "credito",
+    "mlp", "ebn", "ebanx", "dlo", "pagseguro", "sumup", "stone", "cielo", "getnet", "rede", "loja", "lojas", "com", "br", "ltda", "the", "enviado", "recebido", "de", "da", "do"]);
+  // Chaves de uma descrição: as 3 primeiras palavras, as 2 primeiras e a 1ª palavra que identifica a loja.
+  function impChaves(desc) {
+    const ws = impNorm(String(desc || "").replace(RE_PARC, "$1")).replace(/\d+/g, " ").split(" ").filter(w => w.length > 1);
+    const k1 = ws.find(w => w.length >= 3 && !IMP_GENERICAS.has(w)) || "";
+    return { k3: ws.slice(0, 3).join(" "), k2: ws.length > 2 ? ws.slice(0, 2).join(" ") : "", k1 };
+  }
+  // O que você já categorizou (lançamentos e linhas guardadas em "Não importados"): a categoria mais usada para cada chave.
+  function montarHistorico() {
+    const votos = {};
+    const add = (tipo, desc, catId, categoria, pagamento, data) => {
+      if (!catId && !categoria) return;
+      if (ehEspecial(catId) || String(catId).startsWith("pes:")) return;
+      const ch = impChaves(desc), ck = catId || "nome:" + categoria;
+      ["k3", "k2", "k1"].forEach(nv => {
+        if (!ch[nv]) return;
+        const k = nv + "|" + tipo + "|" + ch[nv];
+        const v = (votos[k] = votos[k] || {});
+        const e = (v[ck] = v[ck] || { n: 0, data: "", catId, categoria, pagamento });
+        e.n++; if ((data || "") >= e.data) { e.data = data || ""; e.pagamento = pagamento; }
+      });
+    };
+    db.lancamentos.forEach(l => add(l.tipo, l.desc, l.catId, l.categoria, l.pagamento, l.data));
+    (db.pulados || []).forEach(x => add(x.tipo, x.desc, x.catId, "", "", x.data));
+    const melhor = (k) => {
+      const v = votos[k];
+      if (!v) return null;
+      return Object.values(v).sort((a, b) => b.n - a.n || b.data.localeCompare(a.data))[0];
+    };
+    return { achar: (tipo, desc, niveis) => { const ch = impChaves(desc); for (const nv of niveis) { const e = ch[nv] && melhor(nv + "|" + tipo + "|" + ch[nv]); if (e) return e; } return null; } };
+  }
   function sugerir(desc, tipo, historico) {
     const n = impNorm(desc);
-    const h = historico[tipo + "|" + impKey(desc)];
     const catPorNome = (nome) => db.categorias.find(c => c.tipo === tipo && normName(c.nome) === normName(nome));
-    let cat = h ? db.categorias.find(c => c.id === h.catId && c.tipo === tipo) || (tipo === "receita" ? catPorNome(h.categoria || "") : null) : null;
+    const daEntrada = (h) => h ? db.categorias.find(c => c.id === h.catId && c.tipo === tipo) || (tipo === "receita" ? catPorNome(h.categoria || "") : null) : null;
+    let origem = "";
+    let h = historico.achar(tipo, desc, ["k3", "k2"]);
+    let cat = daEntrada(h);
+    if (cat) origem = "historico";
     if (!cat) {
-      const regra = (tipo === "despesa" ? IMP_REGRAS_DESP : IMP_REGRAS_REC).find(([re, nome]) => re.test(n) && catPorNome(nome));
-      if (regra) cat = catPorNome(regra[1]);
+      const regra = (tipo === "despesa" ? IMP_REGRAS_DESP : IMP_REGRAS_REC).find(([re, nome]) => re.test(n) && (nome === null || catPorNome(nome)));
+      if (regra && regra[1]) { cat = catPorNome(regra[1]); origem = "regra"; }
+    }
+    if (!cat) {
+      // Mesma loja com outro final de nome (ex.: "Posto Shell Centro" e "Posto Shell Sul"): usa a 1ª palavra que identifica a loja.
+      const h1 = historico.achar(tipo, desc, ["k1"]);
+      const c1 = daEntrada(h1);
+      if (c1) { cat = c1; h = h1; origem = "parecido"; }
     }
     if (!cat && tipo === "receita") cat = catPorNome("Outras Receitas");
     let pag = "";
@@ -5646,16 +5699,10 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       else if (/saque/.test(n)) pag = "dinheiro";
       else if (/compra|cartao|\bdeb\b|debito|\belo\b|visa|master|maestro/.test(n)) pag = "debito";
     }
-    return { catId: cat ? cat.id : "", pagamento: pag };
+    return { catId: cat ? cat.id : "", pagamento: pag, origem: cat ? origem : "" };
   }
   let imp = null; // estado da importação aberta
   function openImport(contaId) {
-    if (!db.contas.length && !db.cartoes.length) {
-      askConfirm("Cadastre uma conta antes", "O extrato é importado para uma conta, e a fatura para um cartão. Cadastre a conta (por exemplo, \"Itaú corrente\") na aba Contas ou o cartão na aba Categorias e depois importe.", () => {});
-      $("#confirm-ok").style.display = "none";
-      $("#dlg-confirm").addEventListener("close", () => { $("#confirm-ok").style.display = ""; }, { once: true });
-      return;
-    }
     imp = null;
     fillImpDestino(contaId || (db.contas.length === 1 && !db.cartoes.length ? db.contas[0].id : ""));
     $("#imp-meunome").value = (db.config && db.config.meuNome) || "";
@@ -5686,7 +5733,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       imp = { tipoArq: isOFX ? "OFX" : "CSV", saldo: null, linhas: [], csv: null, map: null };
       if (isOFX) {
         const r = parseOFX(text);
-        imp.linhas = r.linhas; imp.saldo = r.cartao ? null : r.saldo; imp.banco = r.banco; imp.ehFatura = r.cartao; imp.fatura = r.fatura;
+        imp.linhas = r.linhas; imp.saldo = r.cartao ? null : r.saldo; imp.banco = r.banco; imp.ehFatura = r.cartao; imp.fatura = r.fatura; imp.origem = r.origem;
         $("#imp-map").hidden = true;
       } else {
         const c = parseCSV(text);
@@ -5699,6 +5746,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         renderImpMap();
         imp.linhas = csvToLinhas(c.rows, imp.map);
       }
+      adivinharDestino();
       montarLinhas();
     };
     reader.readAsArrayBuffer(f);
@@ -5985,6 +6033,41 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (/rendiment|rentabil|valoriz|desvaloriz|atualiza|correcao|juros|variacao|cota/.test(n)) return "rendimento";
     return "";
   }
+  // Escolhe sozinho "Para onde": mesmo arquivo já importado antes, nome do banco no nome da conta/cartão, ou o único cartão/conta.
+  function bancoRe(banco) {
+    const b = impNorm(banco || "");
+    return /brasil/.test(b) ? /\bbb\b|banco do brasil/ : /inter/.test(b) ? /\binter\b/ : /nubank/.test(b) ? /\bnu\b|nubank/ : /itau/.test(b) ? /itau/ : null;
+  }
+  function adivinharDestino() {
+    imp.reconhecido = "";
+    const atual = $("#imp-conta").value || "";
+    const compat = !!atual && !!imp.ehFatura === atual.startsWith("cartao:");
+    let alvo = "", porque = "";
+    if (imp.origem) {
+      const h = db.importacoes.slice().reverse().find(x => x.origem === imp.origem && (x.cartaoId ? cartaoOf(x.cartaoId) : contaOf(x.contaId)));
+      if (h) { alvo = h.cartaoId ? "cartao:" + h.cartaoId : h.contaId; porque = "como da última vez que você importou um arquivo desta conta"; }
+    }
+    if (!alvo) {
+      const re = bancoRe(imp.banco);
+      const lista = imp.ehFatura ? db.cartoes : db.contas.filter(c => c.tipo !== "investimento");
+      const pelo = re ? lista.filter(x => re.test(impNorm(x.nome))) : [];
+      const um = pelo.length === 1 ? pelo[0] : (!pelo.length && lista.length === 1 && !(re && imp.ehFatura === false && db.contas.length > 1)) ? lista[0] : null;
+      if (um) { alvo = imp.ehFatura ? "cartao:" + um.id : um.id; porque = pelo.length ? "pelo nome do banco" : imp.ehFatura ? "é o seu único cartão" : "é a sua única conta"; }
+    }
+    if (!alvo || (compat && alvo === atual)) { if (compat) imp.reconhecido = ""; return; }
+    if (compat && !imp.origem) return;   // você já escolheu um destino que combina com o arquivo
+    $("#imp-conta").value = alvo;
+    const nome = alvo.startsWith("cartao:") ? "Fatura · " + cartaoOf(alvo.slice(7)).nome : contaOf(alvo).nome;
+    imp.reconhecido = `Reconheci ${imp.ehFatura ? "a fatura" : "o extrato"}${imp.banco ? " do " + imp.banco : ""} e escolhi "${nome}" (${porque}). Se não for, troque em "Para onde".`;
+  }
+  // Fatura de um banco sem cartão cadastrado: botão para cadastrar já com fechamento e vencimento.
+  function botaoCadastrarCartao() {
+    if (!imp || !imp.ehFatura || !imp.fatura || !imp.fatura.fim) return null;
+    const nu = /nubank/i.test(imp.banco || ""), fim = imp.fatura.fim;
+    const nome = imp.banco || "Cartão";
+    const dica = nu ? { nome, modo: "antes", n: 7, vencimento: Number(maisDias(fim, 7).slice(8)) } : { nome, modo: "dia", n: Number(fim.slice(8)) };
+    return btnPat(`Cadastrar o cartão ${nome}`, "outline", () => openCartao(null, (k) => { fillImpDestino("cartao:" + k.id); imp.reconhecido = ""; montarLinhas(); }, dica));
+  }
   function montarLinhas() {
     const { contaId, cartaoId } = impDestino();
     imp.cartaoId = cartaoId;
@@ -5998,11 +6081,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     // Na fatura, o sinal das compras muda de banco para banco: as compras são a maioria.
     const pos = imp.linhas.filter(x => x.cents > 0).length, neg = imp.linhas.length - pos;
     const sinalCompra = pos >= neg ? 1 : -1;
-    const historico = {};
-    db.lancamentos.slice().sort((a, b) => a.data.localeCompare(b.data)).forEach(l => {
-      const k = impKey(l.desc || "");
-      if (k) historico[l.tipo + "|" + k] = { catId: l.catId, categoria: l.categoria, pagamento: l.pagamento };
-    });
+    const historico = montarHistorico();
     const vistos = new Set(), usadosT = new Set(), usadosL = new Set();
     const perto = (a, b) => Math.abs(new Date(a + "T12:00:00") - new Date(b + "T12:00:00")) <= 86400000 * 3;
     const ehBem = (id) => String(id || "").startsWith("bem:");
@@ -6083,7 +6162,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         if (l) { especial = "trf"; status = "nova"; parLanc = l.id; usadosL.add(l.id); sug.catId = "trf:" + l.contaId; parInfo = contaOf(l.contaId).nome; }
       }
       if (cartaoId) sug.pagamento = "credito";
-      return { i, data: x.data, desc, cents, tipo, importId, status, fatura, especial, sel: status === "nova", catId: sug.catId, pagamento: sug.pagamento, parTransf, parLanc, parInfo, dica };
+      return { i, data: x.data, desc, cents, tipo, importId, status, fatura, especial, sel: status === "nova", catId: sug.catId, catOrigem: sug.origem, pagamento: sug.pagamento, parTransf, parLanc, parInfo, dica };
     });
     if (contaId && !contaInv) marcarRepasses(imp.rows, contaId);
     if (cartaoId) marcarParcelasEIof(imp.rows, cartaoId);
@@ -6215,6 +6294,10 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const rows = imp.rows;
     const info = $("#imp-info");
     info.replaceChildren();
+    if (imp.reconhecido) info.append(el("p", "text-sm m-0 font-medium", imp.reconhecido));
+    const semCartao = imp.ehFatura && !cartaoOf(imp.cartaoId) && !db.cartoes.some(k => { const re = bancoRe(imp.banco); return re && re.test(impNorm(k.nome)); });
+    const btCad = semCartao ? botaoCadastrarCartao() : null;
+    if (btCad) info.append(el("div", "stack gap-1", el("p", "text-sm m-0", `Esta é uma fatura${imp.banco ? " do " + imp.banco : ""}, e não achei um cartão ${imp.banco ? "dele" : "para ela"} no app.`), el("div", "", btCad)));
     if (!rows.length) {
       info.append(el("p", "field-error m-0", imp.aviso || ("Não encontrei transações neste arquivo." + (imp.tipoArq === "CSV" ? " Confira as colunas acima." : ""))));
       $("#imp-tools").hidden = true; $("#imp-go").disabled = true;
@@ -6229,7 +6312,15 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const datas = rows.map(r => r.data).sort();
     if (imp.lidoClaude) info.append(el("p", "text-sm m-0 font-medium", "Lido pelo Claude a partir da imagem ou do PDF: confira datas e valores antes de importar."));
     info.append(el("p", "m-0", `${imp.tipoArq}${imp.banco ? " do " + imp.banco : ""}${cart ? " (fatura " + cart.nome + ")" : ""}: ${rows.length} transação(ões) de ${fmtDate(datas[0])} a ${fmtDate(datas[datas.length - 1])}.` +
-      (nDup ? ` ${nDup} parece(m) já estar no app e ficou(aram) desmarcada(s).` : "") + " Confira a categoria de cada linha antes de importar."));
+      (nDup ? ` ${nDup} parece(m) já estar no app e ficou(aram) desmarcada(s).` : "")));
+    {
+      const comuns = rows.filter(r => r.status === "nova" && !r.especial && !r.fatura && r.tipo === "despesa");
+      const nH = comuns.filter(r => r.catId && r.catOrigem === "historico").length, nP = comuns.filter(r => r.catId && r.catOrigem === "parecido").length;
+      const nR = comuns.filter(r => r.catId && r.catOrigem === "regra").length, nV = comuns.filter(r => !r.catId).length;
+      if (comuns.length) info.append(el("p", "text-sm m-0", `Categorias: sugeri ${nH + nP + nR} de ${comuns.length} despesa(s)` +
+        ((nH + nP + nR) ? ` (${[nH ? nH + " pelo que você já lançou" : "", nP ? nP + " por loja parecida" : "", nR ? nR + " por palavras comuns, como posto e farmácia" : ""].filter(Boolean).join(", ")})` : "") + "." +
+        (nV ? ` ${nV} ficaram sem categoria.` : "") + " Confira antes de importar. Quando você troca a categoria de uma linha, as da mesma loja mudam junto, e da próxima vez o app já sabe."));
+    }
     if (cart && imp.fatura && imp.fatura.fim) {
       const fimF = imp.fatura.fim, fechDia = Number(fimF.slice(8));
       const mf = mesFatura(cart, vesperaISO(fimF));
@@ -6277,7 +6368,20 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       const ds = el("input", "input"); ds.type = "text"; ds.maxLength = 80; ds.value = r.desc;
       ds.addEventListener("change", () => { r.desc = limparDescricao(ds.value); ds.value = r.desc; });
       const cs = el("select", "input"); catOptions(cs, r.tipo, r.catId, r.tipo === "despesa" && !imp.cartaoId, imp.cartaoId ? "" : impDestino().contaId);
-      cs.addEventListener("change", () => { r.catId = cs.value; atualizarBotaoImp(); });
+      cs.addEventListener("change", () => {
+        r.catId = cs.value; r.catManual = true;
+        // Aprende na hora: outras linhas da mesma loja (que você ainda não mexeu) vão junto.
+        const ch = impChaves(r.desc), chave = ch.k1 || ch.k3;
+        let n = 0;
+        if (chave && cs.value && !ehEspecial(cs.value)) imp.rows.forEach(o => {
+          if (o === r || o.catManual || o.tipo !== r.tipo || o.especial || o.fatura || ehEspecial(o.catId) || !o.cs) return;
+          const co = impChaves(o.desc);
+          if ((ch.k1 ? co.k1 : co.k3) !== chave || o.catId === cs.value) return;
+          o.catId = cs.value; o.cs.value = cs.value; n++;
+        });
+        if (n) toast(`Mesma categoria aplicada em mais ${n} linha(s) da mesma loja.`);
+        atualizarBotaoImp();
+      });
       let pg = el("span", "muted text-xs", "—");
       if (r.tipo === "despesa" && cart) pg = el("span", "text-xs", "Crédito · " + cart.nome);
       else if (r.tipo === "despesa") {
@@ -6343,7 +6447,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (!imp || !imp.rows) return;
     const { contaId, cartaoId } = impDestino();
     const conta = contaOf(contaId), cart = cartaoOf(cartaoId);
-    if (!conta && !cart) { $("#err-imp-conta").textContent = "Escolha a conta do extrato ou o cartão da fatura."; return; }
+    if (!conta && !cart) { $("#err-imp-conta").textContent = "Escolha a conta do extrato ou o cartão da fatura." + (!db.contas.length && !(imp && imp.ehFatura) ? " Se ainda não tem a conta, cadastre na aba Contas (botão Nova conta)." : ""); return; }
     const sel = imp.rows.filter(r => r.sel);
     const semCat = sel.filter(r => !r.catId);
     if (semCat.length) {
@@ -6434,7 +6538,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     rends.forEach(y => { y.importLote = lote; });
     const todos = novos.concat(fats, trs, rends);
     const datasImp = todos.map(x => x.data).sort();
-    const hist = { id: lote, quando: new Date().toISOString(), tipoArq: imp.tipoArq, banco: imp.banco || "",
+    const hist = { id: lote, quando: new Date().toISOString(), tipoArq: imp.tipoArq, banco: imp.banco || "", origem: imp.origem || "",
       contaId: contaId || "", cartaoId: cartaoId || "", de: datasImp[0] || "", ate: datasImp[datasImp.length - 1] || "", qtd: todos.length,
       entradas: novos.filter(l => l.tipo === "receita").reduce((s, l) => s + l.cents, 0),
       saidas: novos.filter(l => l.tipo === "despesa").reduce((s, l) => s + l.cents, 0) + fats.reduce((s, f) => s + f.cents, 0),
