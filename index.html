@@ -1607,6 +1607,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   </div>
   <!-- RESUMO -->
   <section class="view active" id="view-resumo" aria-label="Resumo do período">
+    <div class="panel p-3 mb-4 text-sm row between items-center gap-2" id="semcat-aviso" role="note" hidden style="flex-wrap:wrap">
+      <span id="semcat-aviso-t"></span>
+      <button type="button" class="btn" data-variant="outline" data-size="sm" id="semcat-ver">Classificar agora</button>
+    </div>
     <div class="row between items-center mb-4 period-controls">
       <div>
         <h2 class="text-2xl font-bold m-0">Resumo do período</h2>
@@ -3009,6 +3013,11 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     }
     if (!db.migracoes.avulsas) migrarAvulsas();
     if (!db.migracoes.estrutura3) { estruturaNova(); }
+    if (!db.migracoes.semcat) {
+      const orf = db.lancamentos.filter(l => l.tipo === "despesa" && !l.pessoaId && !(l.catId && db.categorias.some(c => c.id === l.catId)));
+      if (orf.length) { const sc = semCategoria(); orf.forEach(l => { l.catId = sc.id; delete l.budget; }); }
+      db.migracoes.semcat = true; save();
+    }
   }
   function migrarAvulsas() {
     // "Avulsas": gastos pequenos e esporádicos (vaquinha, salgadinho, gorjeta), em Adicionais > Outros.
@@ -3152,6 +3161,15 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       (e.movidos ? ` e passei ${e.movidos} lançamento${e.movidos > 1 ? "s" : ""} para a categoria certa` : "") +
       ". Fixas, Variáveis, Extras e Adicionais continuam iguais. Se não gostar, volta tudo como estava.";
   }
+  // ---------- MVP 50: "Sem categoria" = fila de despesas para classificar depois ----------
+  // Fica fora de Fixas/Variáveis/Extras/Adicionais (sem classificação) e nunca bloqueia a importação.
+  const SEM_CAT_ID = "c-sem-categoria";
+  function semCategoria() {
+    let c = db.categorias.find(x => x.id === SEM_CAT_ID);
+    if (!c) { c = { id: SEM_CAT_ID, nome: "Sem categoria", tipo: "despesa", grupoId: null, budgetDefault: null }; db.categorias.push(c); }
+    return c;
+  }
+  const chaveLoja = (d) => normName(d || "").replace(/[^a-z0-9 ]/g, " ").replace(/\b\d+\b/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).join(" ");
   const grupoOf = (cat) => (cat && cat.grupoId ? db.grupos.find(g => g.id === cat.grupoId) : null);
   const classifOfCat = (cat) => (cat && cat.budgetDefault ? cat.budgetDefault : null);
   const catsByClassGroup = (classif, grupoId) =>
@@ -5508,6 +5526,18 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     $("#dlg-lanc").close();
     renderAll();
     const eraNova = !editingLancId;
+    const antigaCat = editingLancId ? (prevLancs.find(x => x.id === editingLancId) || {}).catId : "";
+    if (antigaCat === SEM_CAT_ID && catId && catId !== SEM_CAT_ID) {
+      const k = chaveLoja(desc), novaCat = db.categorias.find(c => c.id === catId);
+      const iguais = k ? db.lancamentos.filter(x => x.tipo === "despesa" && x.catId === SEM_CAT_ID && chaveLoja(x.desc) === k) : [];
+      if (iguais.length && novaCat) setTimeout(() => askConfirm(`Classificar também as outras de "${desc}"?`,
+        `Há mais ${iguais.length} despesa(s) da mesma loja em "Sem categoria". Quer colocar todas em ${novaCat.nome}?`, () => {
+          const antes = iguais.map(x => [x, x.catId, x.budget]);
+          iguais.forEach(x => { x.catId = novaCat.id; if (novaCat.budgetDefault) x.budget = novaCat.budgetDefault; else delete x.budget; });
+          if (!save()) { antes.forEach(([x, c, b]) => { x.catId = c; if (b) x.budget = b; else delete x.budget; }); return false; }
+          renderAll(); toast(`${iguais.length} despesa(s) foram para ${novaCat.nome}.`); return true;
+        }, { okLabel: "Classificar todas", destructive: false, errorMsg: "Não foi possível salvar. Tente novamente." }), 250);
+    }
     toast((editingLancId ? "Despesa atualizada." : "Despesa registrada com sucesso.") + (dividir ? ` ${pessoaOf(px.id).nome} te deve ${fmtBRL(elaCents)}.` : ""));
     editingLancId = null;
     if (outra && eraNova) lancOutraReabre(data);
@@ -7531,7 +7561,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const nS = nH + nP + nR + nPa;
       if (comuns.length) info.append(el("p", "text-sm m-0", `Categorias: sugeri ${nS} de ${comuns.length} despesa(s)` +
         (nS ? ` (${[nH ? nH + " pelo que você já lançou" : "", nP ? nP + " por loja parecida" : "", nR ? nR + " por palavras certeiras, como posto e iFood" : "", nPa ? nPa + " palpite(s), marcados em amarelo" : ""].filter(Boolean).join(", ")})` : "") + "." +
-        (nV ? ` ${nV} ficaram sem categoria.` : "") + " Confira antes de importar, principalmente os palpites. Quando você troca a categoria de uma linha, as da mesma loja mudam junto, e da próxima vez o app já sabe."));
+        (nV ? ` ${nV} ficaram sem sugestão: entram em "Sem categoria" para você classificar quando puder (o total continua batendo).` : "") + " Confira antes de importar, principalmente os palpites. Quando você troca a categoria de uma linha, as da mesma loja mudam junto, e da próxima vez o app já sabe."));
       const semCat = comuns.filter(r => !r.catId);
       if (semCat.length && leitor) {
         const bt = btnPat(`Pedir palpites ao Claude para as ${semCat.length} sem categoria`, "outline", () => palpitesClaude(bt));
@@ -7670,6 +7700,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const conta = contaOf(contaId), cart = cartaoOf(cartaoId);
     if (!conta && !cart) { $("#err-imp-conta").textContent = "Escolha a conta do extrato ou o cartão da fatura." + (!db.contas.length && !(imp && imp.ehFatura) ? " Se ainda não tem a conta, cadastre na aba Contas (botão Nova conta)." : ""); return; }
     const sel = imp.rows.filter(r => r.sel);
+    const semCatD = sel.filter(r => !r.catId && r.tipo === "despesa");
+    if (semCatD.length) { const sc = semCategoria(); semCatD.forEach(r => { r.catId = sc.id; }); imp.nSemCat = semCatD.length; } else imp.nSemCat = 0;
     const semCat = sel.filter(r => !r.catId);
     if (semCat.length) {
       $("#err-imp-geral").textContent = `${semCat.length} linha(s) marcada(s) estão sem categoria. Escolha a categoria ou desmarque essas linhas.`;
@@ -7801,6 +7833,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     res.replaceChildren();
     const nGrupos = new Set(parcNovos.map(l => l.parcela.grupo)).size;
     res.append(el("p", "m-0 font-semibold", `${novos.length - parcNovos.length + nGrupos} lançamento(s) importado(s) para ${conta ? conta.nome : "a fatura " + cart.nome}.`));
+    if (imp.nSemCat) res.append(el("p", "text-sm m-0", `${imp.nSemCat} foram para "Sem categoria". Classifique quando puder: no Resumo aparece o aviso com o atalho.`));
     if (nGrupos) res.append(el("p", "text-sm m-0", `${nGrupos} compra(s) parcelada(s) criada(s), com ${parcNovos.length - nGrupos} parcela(s) prevista(s) nas próximas faturas.`));
     if (cart && imp.fatura && imp.fatura.total != null && imp.fatura.fim) {
       const k = cartaoOf(cart.id), mf = mesFatura(k, vesperaISO(imp.fatura.fim));
@@ -8878,6 +8911,21 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     });
   }
 
+  function renderSemCat() {
+    const box = $("#semcat-aviso"); if (!box) return;
+    const ls = db.lancamentos.filter(l => l.tipo === "despesa" && l.catId === SEM_CAT_ID);
+    box.hidden = !ls.length;
+    if (!ls.length) return;
+    const tot = ls.reduce((s, l) => s + (Number(l.cents) || 0), 0);
+    const lojas = new Set(ls.map(l => chaveLoja(l.desc))).size;
+    $("#semcat-aviso-t").textContent = `${ls.length} despesa(s) em "Sem categoria" (${fmtBRL(tot)}, de ${lojas} loja(s), somando todos os meses). Elas já contam nos totais; dê um destino quando puder.`;
+  }
+  $("#semcat-ver").addEventListener("click", () => {
+    const tab = document.querySelector('.nav-tab[data-view="lancamentos"]'); if (tab) tab.click();
+    $("#filtro-grupo").value = "todos"; refreshListFilters();
+    $("#filtro-mes").value = ""; $("#filtro-mes").dispatchEvent(new Event("input"));
+    $("#filtro-cat").value = SEM_CAT_ID; renderLancList();
+  });
   function renderAll() {
     db = db || { grupos: [], categorias: [], lancamentos: [] };
     if (!Array.isArray(db.cartoes)) db.cartoes = [];
@@ -8893,6 +8941,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (!db.config || typeof db.config !== "object") db.config = {};
     aplicarCores();
     renderAvisoEstrutura();
+    renderSemCat();
     renderContas();
     renderPessoas();
     refreshPagFilter();
@@ -8956,7 +9005,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const gasto = gastoPorCategoria(ym);
     const sug = sugestoesMetas(ym);
     const soCom = $("#metas-so-com").checked;
-    const cats = db.categorias.filter(c => c.tipo === "despesa");
+    const cats = db.categorias.filter(c => c.tipo === "despesa" && c.id !== SEM_CAT_ID);
     $("#metas-titulo").textContent = "Categorias de despesa — " + monthLabel(ym);
 
     // Resumo das metas do mês
