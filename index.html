@@ -1392,6 +1392,26 @@ body { background: var(--ui-bg); color: var(--ui-text); }
 /* Importar extrato */
 dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: calc(100vw - 1.5rem); max-height: calc(100vh - 2rem); overflow-y: auto; }
 .import-dlg:not([open]) { display: none; }
+dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: calc(100vw - 1.5rem); max-height: calc(100vh - 2rem); overflow-y: auto; }
+.drill-dlg:not([open]) { display: none; }
+.cat-click { display: block; width: 100%; text-align: left; background: none; border: 0; padding: .25rem .35rem; margin: -.25rem -.35rem; border-radius: .5rem; color: inherit; font: inherit; cursor: pointer; }
+.cat-click:hover, .cat-click:focus-visible { background: var(--ui-track); }
+.drill-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.drill-table th { text-align: left; font-weight: 600; font-size: .75rem; color: var(--ui-muted, #6b7280); padding: .35rem .4rem; border-bottom: 1px solid var(--ui-track); }
+.drill-table td { padding: .45rem .4rem; border-bottom: 1px solid var(--ui-track); vertical-align: middle; }
+.drill-table td.num, .drill-table th.num { text-align: right; white-space: nowrap; }
+.drill-table tr.loja { cursor: pointer; }
+.drill-table tr.loja:hover td { background: var(--ui-track); }
+.drill-table tr.sumiu td { opacity: .65; }
+.drill-up { color: var(--ui-expense, #c2410c); font-weight: 600; }
+.drill-down { color: var(--ui-income, #15803d); font-weight: 600; }
+.drill-hist { display: grid; grid-template-columns: repeat(12, 1fr); gap: .3rem; align-items: end; height: 110px; }
+.drill-hist .col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: .2rem; }
+.drill-hist .bar { width: 100%; max-width: 28px; border-radius: 4px 4px 0 0; background: var(--ui-expense, #c2410c); opacity: .75; min-height: 2px; }
+.drill-hist .bar.atual { opacity: 1; }
+.drill-hist .lbl { font-size: .65rem; color: var(--ui-muted, #6b7280); }
+.drill-rec { border-radius: .6rem; padding: .6rem .75rem; background: var(--ui-track); font-size: .875rem; }
+.tag-rev { display: inline-block; font-size: .7rem; padding: .05rem .4rem; border-radius: 999px; background: #fef3c7; color: #92400e; margin-left: .35rem; }
 .import-dlg > div, .import-dlg section, .import-dlg #imp-preview { min-width: 0; }
 .imp-table { border-collapse: collapse; width: 100%; font-size: 13px; min-width: 56rem; }
 .imp-table th { text-align: left; font-weight: 600; color: var(--ui-muted); font-size: 12px; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--ui-border); }
@@ -2497,6 +2517,18 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
 </dialog>
 
 <!-- Dialog: cartão -->
+<dialog class="dialog drill-dlg" id="dlg-drill" aria-labelledby="drill-title">
+  <div>
+    <header class="stack gap-1">
+      <div class="row between items-center gap-2">
+        <h2 id="drill-title" class="m-0">Categoria</h2>
+        <button type="button" class="btn" data-variant="ghost" data-size="sm" data-dialog-close>Fechar</button>
+      </div>
+      <p class="muted text-sm m-0" id="drill-sub"></p>
+    </header>
+    <section class="stack gap-3 mt-3" id="drill-body"></section>
+  </div>
+</dialog>
 <dialog class="dialog" id="dlg-cartao">
   <div>
     <header>
@@ -3199,13 +3231,16 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       cats.forEach(x => {
         const pct = totalExp ? Math.round((x.total / totalExp) * 100) : 0;
         const st = metaStatus(x.total, x.cat.meta);
-        const row = el("div", "",
+        const row = el("button", "cat-click",
           el("div", "row between text-sm mb-1",
             el("span", "", x.cat.nome),
-            el("span", "", `${fmtBRL(x.total)} • ${pct}%`)),
+            el("span", "", `${fmtBRL(x.total)} • ${pct}% ›`)),
           el("div", "cat-bar", el("span")),
           st ? el("div", "meta-status mt-1 " + st.cls, `Meta ${fmtBRL(x.cat.meta)} · ${st.texto}`) : ""
         );
+        row.type = "button"; row.title = "Ver o que tem dentro";
+        row.setAttribute("aria-label", `${x.cat.nome}: ${fmtBRL(x.total)}. Ver o que tem dentro`);
+        row.addEventListener("click", () => abrirDrill([x.cat.id], ym, x.cat.nome));
         const span = row.querySelector(".cat-bar > span");
         span.style.width = (st ? Math.min(100, st.pct) : pct) + "%";
         if (st) span.className = "meta-" + st.cls;
@@ -3235,6 +3270,149 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     } else {
       rl.append(buildLancTable(sortByDateDesc(movs), false));
     }
+    if ($("#dlg-drill").open) desenharDrill();
+  }
+  // ---------- Abrir uma categoria: lojas → lançamentos ----------
+  // drill = { catId, ym, comp (mês para comparar), loja (chave) }
+  let drill = null;
+  const drillSum = (list) => list.reduce((s, l) => s + Number(l.cents), 0);
+  // "Loja" de um lançamento: a 1ª palavra que identifica a loja (como na importação), ou a descrição inteira.
+  function lojaDe(l) {
+    const d = String(l.desc || "").trim();
+    if (!d) return { chave: "(sem descrição)", nome: "Sem descrição" };
+    const ch = impChaves(d);
+    return { chave: ch.k1 || ch.k3 || impNorm(d), nome: d.replace(/\s*\(parcela \d+\/\d+\)\s*$/i, "") };
+  }
+  function lojasDoMes(catIds, ym) {
+    const m = new Map(), ids = new Set(catIds);
+    summaryExpenses(ym).filter(l => ids.has(l.catId)).forEach(l => {
+      const lj = lojaDe(l);
+      const x = m.get(lj.chave) || { chave: lj.chave, nomes: {}, total: 0, itens: [] };
+      x.total += Number(l.cents); x.itens.push(l); x.nomes[lj.nome] = (x.nomes[lj.nome] || 0) + 1;
+      m.set(lj.chave, x);
+    });
+    m.forEach(x => { x.nome = Object.entries(x.nomes).sort((a, b) => b[1] - a[1])[0][0]; if (Object.keys(x.nomes).length > 1) x.nome += " e parecidos"; });
+    return m;
+  }
+  function abrirDrill(catIds, ym, titulo, grupo) {
+    drill = { catIds, titulo, grupo: !!grupo, ym, comp: prevMonthOf(ym), loja: "" };
+    desenharDrill();
+    if (!$("#dlg-drill").open) $("#dlg-drill").showModal();
+  }
+  function setaDiff(cur, old) {
+    if (!old && cur) return el("span", "drill-up", "novo");
+    if (old && !cur) return el("span", "drill-down", "sumiu");
+    const d = cur - old;
+    if (!d) return el("span", "muted", "igual");
+    return el("span", d > 0 ? "drill-up" : "drill-down", `${d > 0 ? "▲" : "▼"} ${fmtBRL(Math.abs(d))}`);
+  }
+  function desenharDrill() {
+    if (!drill) return;
+    const ids = drill.catIds.filter(id => db.categorias.some(c => c.id === id));
+    const cat = { ids, nome: drill.titulo };
+    const body = $("#drill-body");
+    body.replaceChildren();
+    if (!ids.length) { $("#drill-title").textContent = "Categoria removida"; $("#drill-sub").textContent = ""; return; }
+    const cur = lojasDoMes(ids, drill.ym), old = lojasDoMes(ids, drill.comp);
+    const tCur = [...cur.values()].reduce((s, x) => s + x.total, 0), tOld = [...old.values()].reduce((s, x) => s + x.total, 0);
+    $("#drill-title").textContent = cat.nome;
+    const modo = summaryMode === "competencia" ? "Competência" : "Caixa";
+    if (drill.loja) { desenharLoja(cat, cur, old); return; }
+    $("#drill-sub").textContent = `${monthLabel(drill.ym)} · ${fmtBRL(tCur)} · ${modo}, como no Resumo.`;
+    // comparar com
+    const selC = el("select", "input"); selC.style.width = "auto"; selC.setAttribute("aria-label", "Comparar com o mês");
+    for (let i = 1; i <= 24; i++) { const ym = ymMais(drill.ym, -i); const o = el("option", "", monthLabel(ym)); o.value = ym; selC.append(o); }
+    selC.value = drill.comp;
+    selC.addEventListener("change", () => { drill.comp = selC.value; desenharDrill(); });
+    body.append(el("div", "row gap-2 items-center wrap",
+      el("span", "text-sm", "Comparar com"), selC,
+      el("span", "text-sm", `: ${fmtBRL(tOld)} → ${fmtBRL(tCur)} `), setaDiff(tCur, tOld)));
+    const chaves = [...new Set([...cur.keys(), ...old.keys()])]
+      .sort((a, b) => ((cur.get(b) || {}).total || 0) - ((cur.get(a) || {}).total || 0) || ((old.get(b) || {}).total || 0) - ((old.get(a) || {}).total || 0));
+    if (!chaves.length) { body.append(el("div", "empty-state", el("strong", "", "Nada nesta categoria nos dois meses"), "Troque o mês de comparação.")); return; }
+    const t = el("table", "drill-table");
+    t.append(el("thead", "", el("tr", "", el("th", "", "Loja ou descrição"), el("th", "num", "Vezes"), el("th", "num", monthLabel(drill.ym)), el("th", "num", monthLabel(drill.comp)), el("th", "num", "Variação"))));
+    const tb = el("tbody");
+    chaves.forEach(k => {
+      const a = cur.get(k), b = old.get(k);
+      const tr = el("tr", "loja" + (!a ? " sumiu" : ""),
+        el("td", "", (a || b).nome + " ›"), el("td", "num", String(a ? a.itens.length : 0)),
+        el("td", "num", fmtBRL(a ? a.total : 0)), el("td", "num", fmtBRL(b ? b.total : 0)), el("td", "num", setaDiff(a ? a.total : 0, b ? b.total : 0)));
+      tr.tabIndex = 0; tr.setAttribute("role", "button"); tr.setAttribute("aria-label", `Abrir ${(a || b).nome}`);
+      const abrir = () => { drill.loja = k; desenharDrill(); };
+      tr.addEventListener("click", abrir);
+      tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(); } });
+      tb.append(tr);
+    });
+    t.append(tb); body.append(t);
+    body.append(el("p", "muted text-xs m-0", "Clique numa loja para ver os lançamentos, o histórico de 12 meses e se é uma cobrança que se repete. \"Novo\" e \"sumiu\" comparam com o mês escolhido acima."));
+  }
+  function desenharLoja(cat, cur, old) {
+    const body = $("#drill-body"), k = drill.loja;
+    const a = cur.get(k), b = old.get(k), nome = (a || b) ? (a || b).nome : k;
+    $("#drill-sub").textContent = `${nome} · ${monthLabel(drill.ym)} · ${fmtBRL(a ? a.total : 0)}`;
+    const voltar = el("button", "btn", "‹ Voltar para " + cat.nome); voltar.type = "button"; voltar.dataset.variant = "ghost"; voltar.dataset.size = "sm";
+    voltar.addEventListener("click", () => { drill.loja = ""; desenharDrill(); });
+    body.append(el("div", "", voltar));
+    // histórico de 12 meses (mesma loja, mesma categoria)
+    const meses = []; for (let i = 11; i >= 0; i--) meses.push(ymMais(drill.ym, -i));
+    const vals = meses.map(ym => { const x = lojasDoMes(cat.ids, ym).get(k); return { ym, total: x ? x.total : 0, itens: x ? x.itens : [] }; });
+    const max = Math.max(1, ...vals.map(v => v.total));
+    const hist = el("div", "drill-hist");
+    vals.forEach(v => {
+      const bar = el("div", "bar" + (v.ym === drill.ym ? " atual" : "")); bar.style.height = Math.round(v.total / max * 80) + "%";
+      if (!v.total) bar.style.opacity = ".15";
+      const col = el("div", "col", bar, el("span", "lbl", monthLabel(v.ym).slice(0, 3)));
+      col.title = `${monthLabel(v.ym)}: ${fmtBRL(v.total)}`;
+      hist.append(col);
+    });
+    const soma12 = vals.reduce((s, v) => s + v.total, 0), comCobr = vals.filter(v => v.total).length;
+    body.append(el("div", "stack gap-1", el("h4", "text-sm font-semibold m-0", "Últimos 12 meses"), hist,
+      el("p", "text-xs muted m-0", `${fmtBRL(soma12)} em 12 meses · aparece em ${comCobr} de 12 meses.`)));
+    // recorrência: meses seguidos com cobrança até este mês (ou até o anterior)
+    let fim = vals.length - 1; if (!vals[fim].total && fim > 0 && vals[fim - 1].total) fim--;
+    let ini = fim; while (ini > 0 && vals[ini - 1].total) ini--;
+    const seguidos = vals[fim].total ? fim - ini + 1 : 0;
+    const itensSeq = vals.slice(ini, fim + 1).flatMap(v => v.itens);
+    const soParcelas = itensSeq.length && itensSeq.every(l => l.parcela);
+    if (soParcelas) {
+      const p = itensSeq[itensSeq.length - 1].parcela;
+      body.append(el("div", "drill-rec", `Compra parcelada: parcela ${p.n} de ${p.total}. Não é assinatura: termina sozinha.`));
+    } else if (seguidos >= 3) {
+      const media = Math.round(vals.slice(ini, fim + 1).reduce((s, v) => s + v.total, 0) / seguidos);
+      body.append(el("div", "drill-rec", el("strong", "", "Cobrança todo mês"), ` desde ${monthLabel(vals[ini].ym)}${ini === 0 ? " (ou antes)" : ""}: média de ${fmtBRL(media)} por mês, cerca de ${fmtBRL(media * 12)} por ano.`));
+    } else if (comCobr >= 3) {
+      body.append(el("div", "drill-rec", `Aparece com frequência (${comCobr} dos últimos 12 meses), mas não todo mês.`));
+    }
+    // lançamentos do mês (e do mês comparado)
+    const tabela = (titulo, itens) => {
+      const t = el("table", "drill-table");
+      t.append(el("thead", "", el("tr", "", el("th", "", "Data"), el("th", "", "Descrição"), el("th", "", "Como pagou"), el("th", "num", "Valor"), el("th", "", ""))));
+      const tb = el("tbody");
+      sortByDateDesc(itens.slice()).forEach(l => {
+        const orig = db.lancamentos.find(x => x.id === l.id) || l;
+        const k2 = l.cartaoId ? "Crédito · " + ((cartaoOf(l.cartaoId) || {}).nome || "cartão") : l.contaId ? ((contaOf(l.contaId) || {}).nome || "conta") : ({ pix: "Pix", debito: "Débito", dinheiro: "Dinheiro", debito_auto: "Débito automático" }[l.pagamento] || "—");
+        const desc = el("span", "", (l.desc || "—") + (l.parcela ? ` (parcela ${l.parcela.n}/${l.parcela.total})` : "") + (l.diferidoParte ? " (parte diluída)" : "")
+          + (drill.grupo ? " · " + ((db.categorias.find(c => c.id === l.catId) || {}).nome || "") : ""));
+        if (orig.revisar) desc.append(el("span", "tag-rev", "revisar"));
+        const ed = el("button", "btn", "Editar"); ed.type = "button"; ed.dataset.variant = "ghost"; ed.dataset.size = "sm";
+        ed.addEventListener("click", () => openLanc(l.id));
+        const rv = el("button", "btn", orig.revisar ? "Revisado" : "Revisar"); rv.type = "button"; rv.dataset.variant = "ghost"; rv.dataset.size = "sm";
+        rv.title = orig.revisar ? "Tirar a marca de revisar" : "Marcar para revisar depois";
+        rv.addEventListener("click", () => {
+          const antes = db.lancamentos;
+          db.lancamentos = antes.map(x => x.id === l.id ? (x.revisar ? (({ revisar, ...y }) => y)(x) : Object.assign({}, x, { revisar: true })) : x);
+          if (!save()) { db.lancamentos = antes; toast("Não foi possível salvar.", "error"); return; }
+          renderAll();
+        });
+        tb.append(el("tr", "", el("td", "", fmtDate(l.data)), el("td", "", desc), el("td", "text-xs", k2), el("td", "num", fmtBRL(Number(l.cents))), el("td", "num", el("span", "row gap-1 justify-end", rv, ed))));
+      });
+      t.append(tb);
+      return el("div", "stack gap-1", el("h4", "text-sm font-semibold m-0", titulo), itens.length ? t : el("p", "muted text-sm m-0", "Nada neste mês."));
+    };
+    body.append(tabela(`Em ${monthLabel(drill.ym)} · ${fmtBRL(a ? a.total : 0)}`, a ? a.itens : []));
+    body.append(tabela(`Em ${monthLabel(drill.comp)} · ${fmtBRL(b ? b.total : 0)}`, b ? b.itens : []));
+    body.append(el("p", "muted text-xs m-0", "Em Editar você troca a categoria, o valor ou a data. \"Revisar\" deixa uma marca para você olhar depois (aparece também na aba Lançamentos)."));
   }
 
   // Análise local com regras transparentes. Sem IA e sem chamadas externas.
@@ -3408,9 +3586,9 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       const ck = cat ? cat.id : "_";
       tree[bk] = tree[bk] || { total: 0, grupos: {} };
       tree[bk].total += l.cents;
-      tree[bk].grupos[gk] = tree[bk].grupos[gk] || { nome: g ? g.nome : "Sem grupo", total: 0, cats: {} };
+      tree[bk].grupos[gk] = tree[bk].grupos[gk] || { id: gk, nome: g ? g.nome : "Sem grupo", total: 0, cats: {} };
       tree[bk].grupos[gk].total += l.cents;
-      tree[bk].grupos[gk].cats[ck] = tree[bk].grupos[gk].cats[ck] || { nome: cat ? cat.nome : "Categoria removida", total: 0 };
+      tree[bk].grupos[gk].cats[ck] = tree[bk].grupos[gk].cats[ck] || { id: ck, nome: cat ? cat.nome : "Categoria removida", total: 0 };
       tree[bk].grupos[gk].cats[ck].total += l.cents;
     });
     const order = ["fixa", "variavel", "extra", "adicional", "sem"];
@@ -3425,10 +3603,20 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       Object.values(b.grupos).sort((x, y) => y.total - x.total).forEach(g => {
         const gd = el("details", "budget-group");
         gd.open = true;
-        gd.append(el("summary", "", `${g.nome} — ${fmtBRL(g.total)}`));
+        const ymB = $("#resumo-mes").value || currentMonth;
+        const verG = el("button", "btn", "Abrir ›"); verG.type = "button"; verG.dataset.variant = "ghost"; verG.dataset.size = "sm";
+        verG.setAttribute("aria-label", `Abrir o grupo ${g.nome}`);
+        verG.addEventListener("click", (e) => {
+          e.preventDefault(); e.stopPropagation();
+          const ids = g.id === "_" ? Object.keys(g.cats) : db.categorias.filter(c => c.tipo === "despesa" && grupoOf(c) && grupoOf(c).id === g.id).map(c => c.id);
+          abrirDrill(ids, ymB, "Grupo " + g.nome, true);
+        });
+        gd.append(el("summary", "", `${g.nome} — ${fmtBRL(g.total)} `, verG));
         const cs = el("div", "sub");
         Object.values(g.cats).sort((x, y) => y.total - x.total).forEach(c => {
-          cs.append(el("div", "row between text-sm", el("span", "", c.nome), el("span", "", fmtBRL(c.total))));
+          const bt = el("button", "cat-click", el("div", "row between text-sm", el("span", "", c.nome), el("span", "", fmtBRL(c.total) + " ›")));
+          bt.type = "button"; bt.addEventListener("click", () => abrirDrill([c.id], ymB, c.nome));
+          cs.append(bt);
         });
         gd.append(cs);
         sub.append(gd);
@@ -3539,7 +3727,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       if (l.incompleto) valCell.append(el("div", "text-xs muted", "Não consolidada por competência"));
       const cells = [
         el("td", "", fmtDate(l.data)),
-        el("td", "", el("div", "", (l.desc || "Sem descrição") + parcLabel(l)),
+        el("td", "", el("div", "", (l.desc || "Sem descrição") + parcLabel(l), (db.lancamentos.find(x => x.id === l.id) || l).revisar ? el("span", "tag-rev", "revisar") : ""),
           l.obs ? el("div", "text-xs muted", l.obs) : "",
           l.tipo === "despesa" && pagLabel(l) ? el("div", "text-xs muted", pagLabel(l)) : "",
           l.contaId && contaOf(l.contaId) ? el("div", "text-xs muted", "Conta: " + contaOf(l.contaId).nome) : "",
