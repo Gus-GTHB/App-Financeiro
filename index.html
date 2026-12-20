@@ -1677,9 +1677,10 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         </div>
         <div class="row gap-2 items-end">
           <div class="field"><label for="fat-cartao" class="text-xs font-medium">Conta ou cartão</label><select class="input" id="fat-cartao"></select></div>
-          <div class="field"><label for="fat-mes" class="text-xs font-medium">Mês</label><input class="input" id="fat-mes" type="month"></div>
+          <div class="field"><label for="fat-mes" class="text-xs font-medium" id="fat-mes-label">Mês</label><input class="input" id="fat-mes" type="month"></div>
         </div>
       </div>
+      <p class="text-xs muted m-0" id="fat-periodo"></p>
       <div id="fat-tabela" class="table-scroll"></div>
       <p class="field-error m-0" id="err-fat" role="alert"></p>
       <div class="row between items-center gap-2 metas-head">
@@ -2509,6 +2510,25 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
           <input class="input" id="cartao-nome" type="text" maxlength="30" placeholder="Ex.: Nubank" autocomplete="off" required>
           <span class="field-error" id="err-cartao-nome"></span>
         </div>
+        <div class="shell-grid cols-2 gap-3 pag-grid">
+          <div class="field">
+            <label for="cartao-fech-modo" class="text-sm font-medium">Como a fatura fecha</label>
+            <select class="input" id="cartao-fech-modo">
+              <option value="antes">Alguns dias antes do vencimento (Nubank: 7)</option>
+              <option value="dia">Num dia fixo do mês</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cartao-fech" class="text-sm font-medium" id="cartao-fech-label">Dias antes do vencimento</label>
+            <input class="input" id="cartao-fech" type="number" min="1" max="31" inputmode="numeric" placeholder="Ex.: 7">
+            <span class="text-xs muted">Compras a partir do dia do fechamento vão para a fatura seguinte.</span>
+          </div>
+          <div class="field">
+            <label for="cartao-venc" class="text-sm font-medium">Dia do vencimento</label>
+            <input class="input" id="cartao-venc" type="number" min="1" max="31" inputmode="numeric" placeholder="Ex.: 1">
+          </div>
+        </div>
+        <span class="field-error" id="err-cartao-dias"></span>
       </section>
       <footer class="row justify-end gap-2 mt-4">
         <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
@@ -3089,7 +3109,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (summaryMode === "caixa") {
       return valid.filter(l => {
         const cents = Number(l.cents);
-        return Number.isFinite(cents) && cents > 0 && normDateMonth(l.data) === ym;
+        return Number.isFinite(cents) && cents > 0 && mesCaixa(l) === ym;
       });
     }
     const out = [];
@@ -3157,7 +3177,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     }
     $("#mode-note").textContent = summaryMode === "competencia"
       ? "Competência: compras parceladas somadas uma vez, no mês da compra. Receitas contam no mês de referência, quando informado." + (legacyExcluded ? ` ${legacyExcluded} compra(s) parcelada(s) sem metadados completos não puderam ser consolidadas por competência; valores de parcela foram mantidos e sinalizados.` : "")
-      : "Caixa: parcelas somadas no mês em que vencem. Receitas contam no mês em que foram recebidas.";
+      : "Caixa: parcelas somadas no mês em que vencem" + (db.cartoes.some(temCiclo) ? "; compras no cartão com fechamento informado contam no mês em que a fatura vence" : "") + ". Receitas contam no mês em que foram recebidas.";
     const nDil = exp.concat(incs).filter(l => l.diferidoParte).length, temDif = db.lancamentos.some(l => l.diferir);
     if (temDif) $("#mode-note").textContent += diluirDiferidos
       ? ` Diluir ligado: ${nDil ? nDil + " lançamento(s) entram com uma parte neste mês." : "nenhuma parte diluída neste mês."}`
@@ -4567,12 +4587,23 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     return obj;
   }
   let editingCartaoId = null;
-  function openCartao(id, onSaved) {
+  function rotuloFech() {
+    const dia = $("#cartao-fech-modo").value === "dia";
+    $("#cartao-fech-label").textContent = dia ? "Dia do fechamento" : "Dias antes do vencimento";
+    $("#cartao-fech").placeholder = dia ? "Ex.: 25" : "Ex.: 7";
+  }
+  $("#cartao-fech-modo").addEventListener("change", rotuloFech);
+  function openCartao(id, onSaved, dicaFech) {
     const c = id ? cartaoOf(id) : null;
     editingCartaoId = c ? c.id : null;
     $("#dlg-cartao-title").textContent = c ? "Editar cartão" : "Cadastrar cartão";
     $("#cartao-nome").value = c ? c.nome : "";
-    $("#err-cartao-nome").textContent = "";
+    const modo = c && c.fechamento ? "dia" : c && c.fechaAntes ? "antes" : (dicaFech && dicaFech.modo) || "antes";
+    $("#cartao-fech-modo").value = modo;
+    $("#cartao-fech").value = c && (c.fechamento || c.fechaAntes) ? (c.fechamento || c.fechaAntes) : (dicaFech && dicaFech.n) || "";
+    rotuloFech();
+    $("#cartao-venc").value = c && c.vencimento ? c.vencimento : (dicaFech && dicaFech.vencimento) || "";
+    $("#err-cartao-nome").textContent = ""; $("#err-cartao-dias").textContent = "";
     $("#dlg-cartao")._onSaved = onSaved || null;
     $("#dlg-cartao").showModal();
     setTimeout(() => $("#cartao-nome").focus(), 30);
@@ -4584,13 +4615,25 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (!nome) { $("#err-cartao-nome").textContent = "Informe o apelido do cartão."; return; }
     if (/\d{6,}/.test(nome.replace(/[\s.-]/g, ""))) { $("#err-cartao-nome").textContent = "Não use o número do cartão. Use só um apelido."; return; }
     if (db.cartoes.some(c => c.id !== editingCartaoId && normName(c.nome) === normName(nome))) { $("#err-cartao-nome").textContent = "Já existe um cartão com este apelido."; return; }
+    const fRaw = $("#cartao-fech").value.trim(), vRaw = $("#cartao-venc").value.trim();
+    const fech = fRaw ? Number(fRaw) : null, venc = vRaw ? Number(vRaw) : null;
+    const diaOk = (n) => n === null || (Number.isInteger(n) && n >= 1 && n <= 31);
+    if (!diaOk(fech) || !diaOk(venc)) { $("#err-cartao-dias").textContent = "Use um dia entre 1 e 31."; return; }
+    if ((fech === null) !== (venc === null)) { $("#err-cartao-dias").textContent = "Preencha o fechamento e o vencimento, ou deixe os dois vazios."; return; }
+    const modoF = $("#cartao-fech-modo").value;
+    if (fech && modoF === "antes" && fech > 20) { $("#err-cartao-dias").textContent = "Use até 20 dias antes do vencimento."; return; }
+    const dias = (o) => {
+      delete o.fechamento; delete o.fechaAntes; delete o.vencimento;
+      if (fech) { if (modoF === "dia") o.fechamento = fech; else o.fechaAntes = fech; o.vencimento = venc; }
+      return o;
+    };
     const antes = db.cartoes.slice();
     let card;
     if (editingCartaoId) {
-      card = Object.assign({}, cartaoOf(editingCartaoId), { nome });
+      card = dias(Object.assign({}, cartaoOf(editingCartaoId), { nome }));
       db.cartoes = antes.map(c => (c.id === editingCartaoId ? card : c));
     } else {
-      card = { id: "k" + Date.now() + Math.floor(Math.random() * 1000), nome };
+      card = dias({ id: "k" + Date.now() + Math.floor(Math.random() * 1000), nome });
       db.cartoes = antes.concat(card);
     }
     if (!save()) { db.cartoes = antes; $("#err-cartao-nome").textContent = "Não foi possível salvar o cartão. Tente novamente."; return; }
@@ -4619,6 +4662,37 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       toast("Cartão excluído."); renderAll();
     }, { errorMsg: "Não foi possível excluir o cartão. Tente novamente." });
   }
+  // ---------- Ciclo da fatura ----------
+  // Compra no dia do fechamento ou depois vai para a fatura seguinte. A fatura "do mês" é a que vence nele.
+  const ymMais = (ym, k) => { const [y, m] = ym.split("-").map(Number); const d = new Date(y, m - 1 + k, 1); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); };
+  const diaNoMes = (ym, dia) => { const [y, m] = ym.split("-").map(Number); return ym + "-" + String(Math.min(dia, new Date(y, m, 0).getDate())).padStart(2, "0"); };
+  const temCiclo = (k) => !!(k && k.vencimento && (k.fechamento || k.fechaAntes));
+  // Fechamento da fatura que vence no mês ymVenc.
+  function fechaDe(cartao, ymVenc) {
+    if (cartao.fechaAntes) return maisDias(diaNoMes(ymVenc, cartao.vencimento), -cartao.fechaAntes);
+    return diaNoMes(cartao.vencimento > cartao.fechamento ? ymVenc : ymMais(ymVenc, -1), cartao.fechamento);
+  }
+  function mesFatura(cartao, data) {
+    if (!temCiclo(cartao) || !data) return null;
+    if (cartao.fechaAntes) {
+      for (let ym = ymMais(normDateMonth(data), -1), i = 0; i < 4; i++, ym = ymMais(ym, 1)) if (data < fechaDe(cartao, ym)) return ym;
+      return ymMais(normDateMonth(data), 2);
+    }
+    const ym = normDateMonth(data), fechaNesse = diaNoMes(ym, cartao.fechamento);
+    const mesFecha = data >= fechaNesse ? ymMais(ym, 1) : ym;
+    return cartao.vencimento > cartao.fechamento ? mesFecha : ymMais(mesFecha, 1);
+  }
+  function periodoFatura(cartao, ymVenc) {
+    const fecha = fechaDe(cartao, ymVenc);
+    return { ini: fechaDe(cartao, ymMais(ymVenc, -1)), fim: vesperaISO(fecha), fecha, venc: diaNoMes(ymVenc, cartao.vencimento) };
+  }
+  const maisDias = (iso, n) => { const [y, m, d] = iso.split("-").map(Number); const dt = new Date(y, m - 1, d + n); return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`; };
+  const vesperaISO = (iso) => maisDias(iso, -1);
+  // Mês em que a despesa sai do bolso (Caixa): no crédito com fechamento informado, o mês em que a fatura vence.
+  function mesCaixa(l) {
+    if (l.pagamento === "credito" && l.cartaoId) { const f = mesFatura(cartaoOf(l.cartaoId), l.data); if (f) return f; }
+    return normDateMonth(l.data);
+  }
   function renderCartoes() {
     const box = $("#cartao-list");
     box.replaceChildren();
@@ -4634,7 +4708,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       del.addEventListener("click", () => confirmDeleteCartao(c.id));
       box.append(el("div", "cat-item row between items-center",
         el("div", "", el("div", "font-semibold", c.nome),
-          el("div", "text-xs muted", used ? `${used} ${used === 1 ? "despesa usa" : "despesas usam"} este cartão` : "Sem despesas — pode ser excluído")),
+          el("div", "text-xs muted", used ? `${used} ${used === 1 ? "despesa usa" : "despesas usam"} este cartão` : "Sem despesas — pode ser excluído"),
+          el("div", "text-xs muted", c.fechamento ? `Fecha dia ${c.fechamento} · vence dia ${c.vencimento}` : c.fechaAntes ? `Fecha ${c.fechaAntes} dias antes do vencimento · vence dia ${c.vencimento}` : "Sem fechamento: a fatura segue o mês da compra. Use Editar para informar.")),
         el("div", "row gap-2 items-center", ed, del)));
     });
   }
@@ -4918,8 +4993,13 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const v = $("#fat-cartao").value || "";
     return v.startsWith("cartao:") ? { cartaoId: v.slice(7), contaId: "" } : { contaId: v.slice(6), cartaoId: "" };
   }
+  // Mês da linha no painel: no cartão com fechamento, o mês em que a fatura vence; senão, o mês da data.
+  function fatMesDe(dest, data) {
+    const k = dest.cartaoId ? cartaoOf(dest.cartaoId) : null;
+    return (k && mesFatura(k, data)) || normDateMonth(data);
+  }
   function fatItens(dest, ym) {
-    const lancs = db.lancamentos.filter(l => normDateMonth(l.data) === ym && (dest.cartaoId
+    const lancs = db.lancamentos.filter(l => fatMesDe(dest, l.data) === ym && (dest.cartaoId
       ? l.tipo === "despesa" && l.pagamento === "credito" && l.cartaoId === dest.cartaoId
       : l.contaId === dest.contaId)).map(l => ({ id: l.id, kind: "lanc", tipo: l.tipo, data: l.data, desc: l.desc || "",
         valor: centsToInput(l.cents), catId: recOuCat(l), removida: false, parcela: l.parcela || null }));
@@ -4964,6 +5044,17 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       $("#fat-mes").value = meses.length ? meses[meses.length - 1] : currentMonth;
     }
     $("#fat-add").textContent = dest.cartaoId ? "Adicionar compra" : "Adicionar saída";
+    const kc = dest.cartaoId ? cartaoOf(dest.cartaoId) : null;
+    $("#fat-mes-label").textContent = temCiclo(kc) ? "Fatura que vence em" : "Mês";
+    const per = $("#fat-periodo");
+    if (temCiclo(kc) && $("#fat-mes").value) {
+      const p = periodoFatura(kc, $("#fat-mes").value);
+      per.textContent = `Compras de ${fmtDate(p.ini)} a ${fmtDate(p.fim)} · fecha em ${fmtDate(p.fecha)} · vence em ${fmtDate(p.venc)}.`;
+      // Pagamentos de fatura (do extrato da conta) entre o fechamento e 10 dias depois do vencimento.
+      const pg = db.faturas.filter(f => f.cartaoId === kc.id && f.data >= p.fecha && f.data <= maisDias(p.venc, 10)).reduce((s, f) => s + Number(f.cents), 0);
+      if (pg) per.textContent += ` Pago pelo extrato: ${fmtBRL(pg)}.`;
+    } else if (kc) per.textContent = "Sem dia de fechamento: mostra as compras do mês pela data. Informe o fechamento em Categorias › Cartões › Editar.";
+    else per.textContent = "";
     $("#fat-add-rec").hidden = !!dest.cartaoId;
     const key = selC.value + "|" + $("#fat-mes").value;
     if (forcar || !fatDraft || fatDraft.key !== key || !fatDraft.dirty) {
@@ -4974,7 +5065,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   function fatMesesCom(dest) {
     const hoje = todayISO();
     return db.lancamentos.filter(l => l.data <= hoje && (dest.cartaoId ? l.pagamento === "credito" && l.cartaoId === dest.cartaoId : l.contaId === dest.contaId))
-      .map(l => normDateMonth(l.data)).sort();
+      .map(l => fatMesDe(dest, l.data)).sort();
   }
   function drawFatura() {
     const box = $("#fat-tabela");
@@ -5036,12 +5127,12 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     atualizarTotalFat();
   }
   const MOTIVO_PULADO = { transfja: "Transferência já registrada", investimento: "Aplicação/resgate automático", duplicada: "Possível duplicada", pagfatura: "Pagamento da fatura",
-    estorno: "Estorno ou crédito", nova: "Desmarcada na importação" };
+    estorno: "Estorno ou crédito", nova: "Desmarcada na importação", iofvolta: "IOF devolvido", parcprevista: "Parcela já prevista" };
   // Linhas que ficaram de fora na importação deste destino e mês.
   function desenharPulados(dest) {
     const ym = $("#fat-mes").value;
     const usados = new Set(fatDraft.rows.map(r => r.puladoId).filter(Boolean));
-    const ps = db.pulados.filter(x => normDateMonth(x.data) === ym && !usados.has(x.id) &&
+    const ps = db.pulados.filter(x => fatMesDe(dest, x.data) === ym && !usados.has(x.id) &&
       (dest.cartaoId ? x.cartaoId === dest.cartaoId : x.contaId === dest.contaId)).sort((a, b) => a.data.localeCompare(b.data));
     if (!ps.length) return null;
     const tb = el("tbody");
@@ -5227,7 +5318,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
             delete n.importIdPar; delete n.completou;
             return n;
           });
-          db.lancamentos = antes.filter(l => l.importLote !== h.id).concat(devolver.filter(l => !antes.some(x => x.id === l.id)));
+          db.lancamentos = antes.filter(l => l.importLote !== h.id).concat(devolver.filter(l => !antes.some(x => x.id === l.id)))
+            .map(l => l.ajuste && l.ajuste.lote === h.id ? (({ ajuste, ...x }) => Object.assign(x, { cents: ajuste.cents }))(l) : l);
           db.faturas = antesF.filter(f => f.importLote !== h.id);
           db.importacoes = antesH.filter(x => x.id !== h.id);
           db.pulados = antesP.filter(x => x.importLote !== h.id);
@@ -5449,8 +5541,14 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const bankid = tag(text, "BANKID"), org = tag(text, "ORG");
     const bid = Number(bankid);
     const banco = bid === 1 || /banco do brasil/i.test(org) ? "Banco do Brasil"
-      : bid === 77 || /inter/i.test(org) ? "Banco Inter" : "";
-    return { linhas, saldo, cartao, banco };
+      : bid === 77 || /inter/i.test(org) ? "Banco Inter" : /nu pagamentos|nubank/i.test(org) ? "Nubank" : "";
+    // Fatura (cartão): o total vem no LEDGERBAL negativo; o período em DTSTART/DTEND.
+    let fatura = null;
+    if (cartao) {
+      const tl = lb ? parseValor(tag(lb[1], "BALAMT")) : null;
+      fatura = { total: tl === null ? null : -tl, ini: parseDataBR(tag(text, "DTSTART")), fim: parseDataBR(tag(text, "DTEND")) };
+    }
+    return { linhas, saldo, cartao, banco, fatura };
   }
   function splitCSVLine(line, sep) {
     const out = []; let cur = "", q = false;
@@ -5588,7 +5686,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       imp = { tipoArq: isOFX ? "OFX" : "CSV", saldo: null, linhas: [], csv: null, map: null };
       if (isOFX) {
         const r = parseOFX(text);
-        imp.linhas = r.linhas; imp.saldo = r.cartao ? null : r.saldo; imp.banco = r.banco; imp.ehFatura = r.cartao;
+        imp.linhas = r.linhas; imp.saldo = r.cartao ? null : r.saldo; imp.banco = r.banco; imp.ehFatura = r.cartao; imp.fatura = r.fatura;
         $("#imp-map").hidden = true;
       } else {
         const c = parseCSV(text);
@@ -5988,7 +6086,43 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       return { i, data: x.data, desc, cents, tipo, importId, status, fatura, especial, sel: status === "nova", catId: sug.catId, pagamento: sug.pagamento, parTransf, parLanc, parInfo, dica };
     });
     if (contaId && !contaInv) marcarRepasses(imp.rows, contaId);
+    if (cartaoId) marcarParcelasEIof(imp.rows, cartaoId);
     renderImpPreview();
+  }
+  // Fatura: "Loja - Parcela 2/10" vira compra parcelada (as próximas parcelas ficam previstas) e a parcela que já
+  // está prevista no app não entra de novo. "IOF de volta" anula o IOF da mesma compra: os dois ficam de fora.
+  const RE_PARC = /^(.*?)\s*[-–]?\s*parcela\s+(\d{1,2})\s*\/\s*(\d{1,2})\s*$/i;
+  function marcarParcelasEIof(rows, cartaoId) {
+    const usados = new Set();
+    rows.forEach(r => {
+      if (r.tipo !== "despesa") return;
+      const m = r.desc.match(RE_PARC);
+      if (!m) return;
+      const k = Number(m[2]), n = Number(m[3]);
+      if (!(n >= 2 && n <= 60 && k >= 1 && k <= n)) return;
+      r.parc = { k, n, base: m[1].trim() || r.desc };
+      if (r.status === "importada") return;
+      const kb = impKey(r.parc.base);
+      // Parcela já prevista: mesma compra (nome, parcela k de N). O banco às vezes muda alguns centavos de uma parcela
+      // para outra; até 5% de diferença conta como a mesma, e o valor previsto passa a ser o do banco.
+      const mesma = (l, tol) => !usados.has(l.id) && l.cartaoId === cartaoId && l.parcela && Number(l.parcela.n) === k && Number(l.parcela.total) === n &&
+        Math.abs(Number(l.cents) - r.cents) <= tol && impKey((l.desc || "").replace(RE_PARC, "$1")) === kb;
+      const prev = db.lancamentos.find(l => mesma(l, 1)) || db.lancamentos.find(l => !l.importId && mesma(l, Math.max(5, Math.round(r.cents * 0.05))));
+      if (prev) {
+        usados.add(prev.id); r.status = "parcprevista"; r.sel = false; r.parInfo = fmtDate(prev.data);
+        if (Math.abs(Number(prev.cents) - r.cents) > 1) r.ajustePrev = prev.id;
+      }
+      else if (r.status === "duplicada") { r.status = "nova"; r.sel = true; }
+      if (r.status === "nova") r.dica = k === n ? `Última parcela (${k}/${n})` : k === 1 ? `Compra em ${n}x: as outras ${n - 1} parcelas ficam previstas`
+        : `Parcela ${k}/${n}: as parcelas ${k + 1} a ${n} ficam previstas`;
+    });
+    const iofs = rows.filter(r => r.tipo === "despesa" && /^iof de\b/i.test(r.desc) && !/de volta/i.test(r.desc));
+    rows.filter(r => r.tipo === "receita" && /^iof de volta/i.test(r.desc)).forEach(v => {
+      const d = iofs.find(x => !x.parVolta && x.cents === v.cents && Math.abs(new Date(x.data + "T12:00:00") - new Date(v.data + "T12:00:00")) <= 86400000 * 10);
+      if (!d) return;
+      d.parVolta = true;
+      [d, v].forEach(x => { x.status = "iofvolta"; x.sel = false; });
+    });
   }
   // Repasses: entrada com palavra da regra de uma conta fora dos totais (ex.: "artesofas") e a saída de mesmo valor para ela.
   function marcarRepasses(rows, contaId) {
@@ -6092,6 +6226,20 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (imp.lidoClaude) info.append(el("p", "text-sm m-0 font-medium", "Lido pelo Claude a partir da imagem ou do PDF: confira datas e valores antes de importar."));
     info.append(el("p", "m-0", `${imp.tipoArq}${imp.banco ? " do " + imp.banco : ""}${cart ? " (fatura " + cart.nome + ")" : ""}: ${rows.length} transação(ões) de ${fmtDate(datas[0])} a ${fmtDate(datas[datas.length - 1])}.` +
       (nDup ? ` ${nDup} parece(m) já estar no app e ficou(aram) desmarcada(s).` : "") + " Confira a categoria de cada linha antes de importar."));
+    if (cart && imp.fatura && imp.fatura.fim) {
+      const fimF = imp.fatura.fim, fechDia = Number(fimF.slice(8));
+      const mf = mesFatura(cart, vesperaISO(fimF));
+      info.append(el("p", "text-sm m-0 font-medium", `Fatura com compras de ${fmtDate(imp.fatura.ini || datas[0])} a ${fmtDate(fimF)}` + (mf ? ` (vence em ${monthLabel(mf)})` : "") +
+        (imp.fatura.total != null ? ` · total no banco ${fmtBRL(imp.fatura.total)}` : "") + "."));
+      if (!temCiclo(cart)) {
+        const nu = /nubank/i.test(imp.banco || "");
+        const bt = btnPat("Informar fechamento e vencimento", "outline", () => openCartao(cart.id, () => { montarLinhas(); }, nu ? { modo: "antes", n: 7 } : { modo: "dia", n: fechDia }));
+        info.append(el("div", "stack gap-1", el("p", "text-sm m-0", `Pelo arquivo, esta fatura fechou em ${fmtDate(fimF)}.` + (nu ? " No Nubank a fatura fecha 7 dias antes do vencimento." : "") + " Informe o fechamento e o vencimento para o app separar as faturas como o banco."), el("div", "", bt)));
+      }
+    }
+    const nParcN = rows.filter(r => r.parc && r.status === "nova").length, nPrev = rows.filter(r => r.status === "parcprevista").length, nIof = rows.filter(r => r.status === "iofvolta").length;
+    if (nParcN || nPrev || nIof) info.append(el("p", "text-sm muted m-0", [nParcN ? `${nParcN} compra(s) parcelada(s): cada uma vira uma compra parcelada no app, com as próximas parcelas já previstas nas faturas seguintes.` : "",
+      nPrev ? `${nPrev} parcela(s) já estavam previstas no app e ficaram desmarcadas.` : "", nIof ? `${nIof} linha(s) de IOF devolvido se anulam e ficaram de fora.` : ""].filter(Boolean).join(" ")));
     if (cart) info.append(el("p", "text-sm muted m-0", "As compras entram como despesas no crédito deste cartão, na data da compra." + (nPagCart ? ` ${nPagCart} linha(s) de pagamento da fatura ou estorno ficaram desmarcadas: o pagamento já aparece no extrato da conta.` : "")));
     const nAj = rows.filter(r => String(r.catId).startsWith("aj:") && r.status === "nova").length;
     if (imp.contaInv) info.append(el("p", "text-sm m-0 invest", `Extrato de investimento: entradas são aportes e saídas são resgates (escolha a conta corrente de onde veio ou para onde foi). ${nAj ? nAj + " linha(s) de rendimento, taxa ou IR mudam só o valor do investimento, sem ser receita nem despesa." : "Rendimento, taxa e IR entram pela categoria \"Dentro do investimento\"."} Aportes que já vieram pelo extrato do banco aparecem como já registrados.`));
@@ -6144,6 +6292,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         : r.status === "nova" && r.especial === "trf" && imp.contaInv ? el("span", "imp-tag " + (r.tipo === "receita" ? "inv" : "res"), r.tipo === "receita" ? "↓ Aporte" : "↑ Resgate")
         : r.status === "nova" && r.especial === "trf" ? el("span", "imp-tag nova", "⇄ Transferência")
         : r.status === "pagfatura" ? el("span", "imp-tag dup", "Pagamento da fatura")
+        : r.status === "parcprevista" ? el("span", "imp-tag dup", "Parcela já prevista no app")
+        : r.status === "iofvolta" ? el("span", "imp-tag dup", "IOF devolvido (um anula o outro)")
         : r.status === "estorno" ? el("span", "imp-tag dup", "Estorno ou crédito")
         : r.status === "nova" && r.fatura ? el("span", "imp-tag nova", "Pagamento de fatura")
         : r.status === "investimento" ? el("span", "imp-tag dup", r.tipo === "receita" ? "Resgate automático" : "Aplicação automática")
@@ -6171,9 +6321,10 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   // Linhas desmarcadas que ainda não estão no app nem guardadas em "Não importados".
   function impPulaveis() {
     if (!imp || !imp.rows) return [];
+    const ignorar = new Set(["importada", "parcprevista", "iofvolta"]);
     const { contaId, cartaoId } = impDestino();
     const ja = new Set(db.pulados.filter(x => x.importId && (contaId ? x.contaId === contaId : x.cartaoId === cartaoId)).map(x => x.importId));
-    return imp.rows.filter(r => !r.sel && r.status !== "importada" && !(r.importId && ja.has(r.importId)));
+    return imp.rows.filter(r => !r.sel && !ignorar.has(r.status) && !(r.importId && ja.has(r.importId)));
   }
   $("#imp-all").addEventListener("click", () => { if (!imp) return; imp.rows.forEach(r => { r.sel = true; r.ck.checked = true; }); atualizarBotaoImp(); });
   $("#imp-none").addEventListener("click", () => { if (!imp) return; imp.rows.forEach(r => { r.sel = false; r.ck.checked = false; }); atualizarBotaoImp(); });
@@ -6225,7 +6376,26 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       if (r.importId) y.importId = r.importId;
       return y;
     }) : [];
-    const novos = sel.filter(r => !ehFat(r) && !ehTr(r) && !ehAj(r)).map((r, k) => {
+    // Parcela de compra (fatura): vira o grupo da compra, com esta parcela e as próximas.
+    const parcNovos = [];
+    if (cart) sel.filter(r => r.parc && !pesDe(r.catId)).forEach((r, k0) => {
+      const cat = db.categorias.find(c => c.id === r.catId);
+      const { k, n, base } = r.parc;
+      const grupo = "p" + Date.now() + "_" + k0 + Math.floor(Math.random() * 1000);
+      const dataCompra = addMonthsKeepDay(r.data, -(k - 1));
+      // com fechamento informado, cada parcela seguinte entra no 1º dia do ciclo da fatura certa (como o banco faz),
+      // porque o dia do fechamento muda de mês para mês
+      const mf0 = temCiclo(cart) ? mesFatura(cart, r.data) : null;
+      const dataParc = (i) => i === k ? r.data : mf0 ? fechaDe(cart, ymMais(mf0, i - k - 1)) : addMonthsKeepDay(r.data, i - k);
+      for (let i = k; i <= n; i++) {
+        const l = { id: "l" + Date.now() + "_" + k0 + "_" + i + Math.floor(Math.random() * 1000), tipo: "despesa", cents: r.cents, data: dataParc(i),
+          catId: cat ? cat.id : "", desc: base, budget: cat ? cat.budgetDefault || null : null, pagamento: "credito", cartaoId: cart.id,
+          parcela: { grupo, n: i, total: n, valorTotal: r.cents * n, dataCompra } };
+        if (i === k && r.importId) l.importId = r.importId;
+        parcNovos.push(l);
+      }
+    });
+    const novos = sel.filter(r => !ehFat(r) && !ehTr(r) && !ehAj(r) && !(cart && r.parc && !pesDe(r.catId))).map((r, k) => {
       const pes = pesDe(r.catId);
       const cat = pes ? { id: "", nome: "", budgetDefault: null } : db.categorias.find(c => c.id === r.catId);
       const base = { id: (r.tipo === "receita" ? "r" : "l") + Date.now() + "_" + k + Math.floor(Math.random() * 1000),
@@ -6247,6 +6417,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       return f;
     }) : [];
     const lote = "imp" + Date.now() + Math.floor(Math.random() * 1000);
+    novos.push(...parcNovos);
     novos.forEach(l => { l.importLote = lote; });
     fats.forEach(f => { f.importLote = lote; });
     trs.forEach(t => { t.importLote = lote; });
@@ -6270,7 +6441,10 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     hist.pulados = pul.length;
     if (!todos.length && pul.length) { const dp = pul.map(x => x.data).sort(); hist.de = dp[0]; hist.ate = dp[dp.length - 1]; }
     const antes = db.lancamentos.slice(), antesF = db.faturas.slice(), antesH = db.importacoes.slice(), antesP = db.pulados.slice(), antesT = db.transfs.slice(), antesY = db.rendimentos.slice();
-    db.lancamentos = antes.filter(l => !juntados.has(l.id)).concat(novos);
+    // Parcelas previstas com centavos diferentes do banco: ficam com o valor do banco (Desfazer volta o valor previsto).
+    const ajustes = new Map(imp.rows.filter(r => r.status === "parcprevista" && r.ajustePrev).map(r => [r.ajustePrev, r.cents]));
+    db.lancamentos = antes.filter(l => !juntados.has(l.id)).map(l => ajustes.has(l.id) && !l.ajuste
+      ? Object.assign({}, l, { cents: ajustes.get(l.id), ajuste: { lote, cents: l.cents } }) : l).concat(novos);
     db.rendimentos = antesY.concat(rends);
     db.faturas = antesF.concat(fats);
     db.transfs = antesT.map(t => {
@@ -6286,11 +6460,23 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (todos.length || pul.length || completar.length) { db.importacoes = antesH.concat(hist); db.pulados = antesP.concat(pul); }
     if (!save()) { db.lancamentos = antes; db.faturas = antesF; db.importacoes = antesH; db.pulados = antesP; db.transfs = antesT; db.contas = antesC; db.rendimentos = antesY; $("#err-imp-geral").textContent = "Não foi possível salvar. Nada foi importado. Tente novamente."; return; }
     renderAll();
-    toast(`${novos.length + fats.length} item(ns) importado(s).`);
+    toast(`${novos.length - parcNovos.length + new Set(parcNovos.map(l => l.parcela.grupo)).size + fats.length} item(ns) importado(s).`);
     // Resultado e conferência de saldo
     const res = $("#imp-result");
     res.replaceChildren();
-    res.append(el("p", "m-0 font-semibold", `${novos.length} lançamento(s) importado(s) para ${conta ? conta.nome : "a fatura " + cart.nome}.`));
+    const nGrupos = new Set(parcNovos.map(l => l.parcela.grupo)).size;
+    res.append(el("p", "m-0 font-semibold", `${novos.length - parcNovos.length + nGrupos} lançamento(s) importado(s) para ${conta ? conta.nome : "a fatura " + cart.nome}.`));
+    if (nGrupos) res.append(el("p", "text-sm m-0", `${nGrupos} compra(s) parcelada(s) criada(s), com ${parcNovos.length - nGrupos} parcela(s) prevista(s) nas próximas faturas.`));
+    if (cart && imp.fatura && imp.fatura.total != null && imp.fatura.fim) {
+      const k = cartaoOf(cart.id), mf = mesFatura(k, vesperaISO(imp.fatura.fim));
+      if (mf) {
+        const app = db.lancamentos.filter(l => l.tipo === "despesa" && l.pagamento === "credito" && l.cartaoId === k.id && mesFatura(k, l.data) === mf).reduce((s, l) => s + Number(l.cents), 0);
+        const dif = app - imp.fatura.total;
+        res.append(el("p", "text-sm m-0 " + (Math.abs(dif) <= 2 ? "income" : ""), Math.abs(dif) <= 2
+          ? `Fatura conferida: o banco e o app mostram ${fmtBRL(imp.fatura.total)} na fatura que vence em ${monthLabel(mf)}` + (dif ? ` (diferença de ${fmtBRL(Math.abs(dif))}, arredondamento do banco).` : ".")
+          : `A fatura que vence em ${monthLabel(mf)} tem ${fmtBRL(imp.fatura.total)} no banco e ${fmtBRL(app)} no app (diferença de ${fmtSigned(dif)}). Confira no quadro Editar extrato ou fatura.`));
+      } else res.append(el("p", "text-sm m-0 muted", `Total da fatura no banco: ${fmtBRL(imp.fatura.total)}. Informe o fechamento do cartão para o app conferir.`));
+    }
     if (pul.length) res.append(el("p", "text-sm m-0", `${pul.length} linha(s) que ficaram de fora foram guardadas em "Não importados", no quadro Editar extrato ou fatura da aba Contas.`));
     if (juntados.size) res.append(el("p", "text-sm m-0", `${juntados.size} transferência(s) entre suas contas juntada(s) com o lançamento da outra conta: saíram das receitas e despesas e viraram um movimento só.`));
     if (completar.length) res.append(el("p", "text-sm m-0", `${completar.length} transferência(s) já registrada(s) pela outra conta: completei com esta conta, sem lançar de novo.`));
@@ -6678,7 +6864,10 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   // Cartão: compras no crédito do mês de d (fatura ainda a pagar) e parcelas futuras de compras feitas até d.
   function cartaoAberto(d) {
     const ini = d.slice(0, 7) + "-01";
-    return db.lancamentos.filter(l => l.tipo === "despesa" && l.pagamento === "credito" && l.data >= ini &&
+    const comFech = (l) => { const k = cartaoOf(l.cartaoId); return temCiclo(k) ? k : null; };
+    const emAberto = db.lancamentos.filter(l => l.tipo === "despesa" && l.pagamento === "credito" && comFech(l) &&
+      ((l.parcela && l.parcela.dataCompra) || l.data) <= d && periodoFatura(comFech(l), mesFatura(comFech(l), l.data)).venc >= d).reduce((s, l) => s + (Number(l.cents) || 0), 0);
+    return emAberto + db.lancamentos.filter(l => l.tipo === "despesa" && l.pagamento === "credito" && !comFech(l) && l.data >= ini &&
       ((l.parcela && l.parcela.dataCompra) || l.data) <= d).reduce((s, l) => s + (Number(l.cents) || 0), 0);
   }
   function patrimonioEm(d) {
