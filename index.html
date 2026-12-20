@@ -1854,7 +1854,6 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
         <button type="button" role="tab" id="cat-seg-despesa" aria-selected="true" aria-controls="cat-list-expense" data-seg="despesa">Despesas</button>
         <button type="button" role="tab" id="cat-seg-receita" aria-selected="false" aria-controls="cat-list-income" data-seg="receita">Receitas</button>
       </div>
-      <div id="ct-migr" class="ct-migr" hidden></div>
       <h3 class="text-base font-semibold m-0 mb-1" id="cat-seg-title">Categorias de despesa</h3>
       <p class="muted text-xs mb-3" id="cat-seg-help">Tipo › grupo › categoria. A classificação vem do tipo: mover uma categoria para outro tipo muda a classificação dos lançamentos dela.</p>
       <div class="ct-tools no-print">
@@ -2723,66 +2722,6 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
   const THEME_KEY = "financas-theme";
   const SEED_GRUPOS = [];
   const SEED_CATS = [];
-  // Estrutura antiga (até o MVP 42): só serve para reconhecer as categorias padrão que sobraram sem uso.
-  const ESTRUTURA_ANTIGA_DESP = ["Aluguel", "Condomínio", "Prestação da casa", "Seguro da casa", "Diarista", "Mensalista",
-    "Prestação do carro", "Seguro do carro", "Estacionamento", "Seguro saúde", "Plano de saúde", "Colégio", "Faculdade", "Curso",
-    "IPTU", "IPVA", "DARF", "IOF", "Empréstimos", "Seguro de vida", "Luz", "Água", "Telefone", "Celular", "Gás", "TV e Streaming",
-    "Internet", "Metrô", "Ônibus", "Uber e Táxi", "Combustível", "Supermercado", "Feira", "Padaria", "Delivery", "Farmácia",
-    "Cabeleireiro", "Manicure", "Esteticista", "Academia", "Nutricionista", "Clube", "Esqueci", "Médico", "Psicólogo", "Dentista",
-    "Exames", "Hospital", "Carro", "Casa", "Móveis", "Material escolar", "Uniforme", "Estética Automotiva", "Tratamentos", "Viagens",
-    "Cinema", "Bares e Restaurantes", "Rolê dos Brodi", "iFood", "Shows", "Outros", "Roupas e Calçados", "Calçados", "Acessórios",
-    "Avulsas", "Presentes", "Juros e Multas", "Reembolsável"];
-  // Estrutura nova (MVP 43): tipo › grupo › categoria. Cada categoria é [nome, ...nomes antigos que viram ela].
-  // "de" no grupo: nomes antigos do grupo, no mesmo tipo, que passam a ter o nome novo.
-  const ESTRUTURA_DESP = [
-    { classif: "fixa", grupos: [
-      { nome: "Moradia", de: ["Habitação"], cats: [["Aluguel"], ["Condomínio"], ["IPTU"], ["Seguro da casa"]] },
-      { nome: "Veículos", de: ["Transporte"], cats: [["Seguro do carro"], ["Seguro da moto"], ["IPVA"], ["Parcela do veículo", "Prestação do carro"]] },
-      { nome: "Assinaturas", cats: [["Streaming", "TV e Streaming"], ["Apps e clubes"]] },
-      { nome: "Saúde", cats: [["Plano de saúde", "Seguro saúde"], ["Seguro de vida"]] },
-      { nome: "Educação", cats: [["Curso"], ["Faculdade", "Colégio"]] },
-      { nome: "Impostos e dívidas", de: ["Impostos", "Outros"], cats: [["DARF"], ["Empréstimos"]] }
-    ]},
-    { classif: "variavel", grupos: [
-      { nome: "Moradia", de: ["Habitação"], cats: [["Luz"], ["Água"], ["Gás"], ["Internet"], ["Celular", "Telefone"]] },
-      { nome: "Alimentação", cats: [["Supermercado", "Feira"], ["Padaria"], ["Delivery", "iFood"]] },
-      { nome: "Transporte", cats: [["Combustível"], ["Uber e Táxi"], ["Estacionamento"], ["Transporte público", "Metrô", "Ônibus"]] },
-      { nome: "Saúde", cats: [["Farmácia"]] },
-      { nome: "Cuidados pessoais", cats: [["Cabeleireiro"], ["Academia"], ["Lavanderia"], ["Manicure e estética", "Manicure", "Esteticista"]] },
-      { nome: "Outros", de: ["Aleatórias"], cats: [["Esqueci"]] }
-    ]},
-    { classif: "extra", grupos: [
-      { nome: "Saúde", cats: [["Médico"], ["Exames"], ["Psicólogo"], ["Dentista"], ["Hospital"], ["Tratamentos"]] },
-      { nome: "Veículos", cats: [["Manutenção do carro", "Carro"], ["Manutenção da moto"], ["Vistoria e documentos"]] },
-      { nome: "Casa", de: ["Manutenção/prevenção"], cats: [["Manutenção da casa", "Casa"], ["Móveis"]] }
-    ]},
-    { classif: "adicional", grupos: [
-      { nome: "Lazer", cats: [["Bares e Restaurantes"], ["Rolê dos Brodi"], ["Eventos", "Shows", "Cinema"], ["Games"], ["Outros (lazer)", "Outros"]] },
-      { nome: "Viagens", cats: [["Passagens e hospedagem"], ["Compras na viagem"], ["Visto e documentos"], ["IOF exterior", "IOF"], ["Outros da viagem", "Viagens"]] },
-      { nome: "Veículos", de: ["Carro"], cats: [["Estética automotiva", "Estética Automotiva"]] },
-      { nome: "Compras", de: ["Vestuário"], cats: [["Compras online"], ["Roupas e calçados", "Roupas e Calçados", "Calçados"], ["Acessórios"]] },
-      { nome: "Outros", cats: [["Avulsas"], ["Presentes"], ["Juros e multas", "Juros e Multas"]] }
-    ]}
-  ];
-  const ESTRUTURA_REC = [
-    { classif: "fixa", grupos: [
-      { nome: "Trabalho", cats: [["Salário"], ["Adiantamento"]] },
-      { nome: "Imóveis", cats: [["Aluguel a receber", "Aluguel a Receber"]] }
-    ]},
-    { classif: "variavel", grupos: [
-      { nome: "Investimentos", cats: [["Dividendos de ações", "Dividendos", "Rendimentos - Ações"], ["JCP de ações", "JCP"],
-        ["Rendimentos de FII", "Rendimentos - FII", "Proventos de FII"], ["FI-Infra (isentos)", "Rendimentos - Isentos"],
-        ["Juros de renda fixa", "Rendimentos - Renda fixa"], ["Rendimento da aplicação automática"]] },
-      { nome: "Trabalho", cats: [["Horas extras"]] }
-    ]},
-    { classif: "extra", grupos: [
-      { nome: "Trabalho", cats: [["13º salário"], ["Férias"], ["PLR", "Bônus/PLR"]] },
-      { nome: "Outras", cats: [["Restituição do IR"], ["Venda de coisas usadas"], ["Outras receitas", "Outras Receitas"]] }
-    ]},
-    { classif: "fora", grupos: [
-      { nome: "Dinheiro voltando", cats: [["Resgate de investimento"], ["Reembolso"]] }
-    ]}
-  ];
   // Tipos da árvore. Receita "fora" = entra na conta mas não é receita (não soma).
   const TIPOS_CAT = {
     despesa: [["fixa", "Fixas", "mesmo valor todo mês"], ["variavel", "Variáveis", "todo mês, dá para reduzir"],
@@ -2790,13 +2729,36 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
     receita: [["fixa", "Fixas", "entram todo mês, valor previsível"], ["variavel", "Variáveis", "todo mês, mas o valor muda"],
       ["extra", "Extras", "de vez em quando"], ["fora", "Não é receita", "entra na conta, mas não soma nas receitas"]]
   };
-  // Nome antigo → nome novo (para regras de importação escritas com os nomes antigos).
-  const NOMES_NOVOS = {};
-  [["despesa", ESTRUTURA_DESP], ["receita", ESTRUTURA_REC]].forEach(([tp, est]) => {
-    NOMES_NOVOS[tp] = {};
-    est.forEach(t => t.grupos.forEach(g => g.cats.forEach(([nome, ...de]) => de.forEach(d => { NOMES_NOVOS[tp][String(d).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim()] = nome; }))));
-  });
-  const BUDGET_STRUCTURE = ESTRUTURA_DESP.map(t => ({ classif: t.classif, grupos: t.grupos.map(g => ({ nome: g.nome, cats: g.cats.map(c => c[0]) })) }));
+  const BUDGET_STRUCTURE = [
+    { classif: "fixa", label: "Fixas", grupos: [
+      { nome: "Habitação", cats: ["Aluguel", "Condomínio", "Prestação da casa", "Seguro da casa", "Diarista", "Mensalista"] },
+      { nome: "Transporte", cats: ["Prestação do carro", "Seguro do carro", "Estacionamento"] },
+      { nome: "Saúde", cats: ["Seguro saúde", "Plano de saúde"] },
+      { nome: "Educação", cats: ["Colégio", "Faculdade", "Curso"] },
+      { nome: "Impostos", cats: ["IPTU", "IPVA", "DARF", "IOF"] },
+      { nome: "Outros", cats: ["Empréstimos", "Seguro de vida"] }
+    ]},
+    { classif: "variavel", label: "Variáveis", grupos: [
+      { nome: "Habitação", cats: ["Luz", "Água", "Telefone", "Celular", "Gás", "TV e Streaming", "Internet"] },
+      { nome: "Transporte", cats: ["Metrô", "Ônibus", "Uber e Táxi", "Combustível", "Estacionamento"] },
+      { nome: "Alimentação", cats: ["Supermercado", "Feira", "Padaria", "Delivery"] },
+      { nome: "Saúde", cats: ["Farmácia"] },
+      { nome: "Cuidados pessoais", cats: ["Cabeleireiro", "Manicure", "Esteticista", "Academia", "Nutricionista", "Clube"] },
+      { nome: "Aleatórias", cats: ["Esqueci"] }
+    ]},
+    { classif: "extra", label: "Extras", grupos: [
+      { nome: "Saúde", cats: ["Médico", "Psicólogo", "Dentista", "Exames", "Hospital"] },
+      { nome: "Manutenção/prevenção", cats: ["Carro", "Casa", "Móveis"] },
+      { nome: "Educação", cats: ["Material escolar", "Uniforme"] }
+    ]},
+    { classif: "adicional", label: "Adicionais", grupos: [
+      { nome: "Carro", cats: ["Estética Automotiva"] },
+      { nome: "Saúde", cats: ["Tratamentos"] },
+      { nome: "Lazer", cats: ["Viagens", "Cinema", "Bares e Restaurantes", "Rolê dos Brodi", "iFood", "Shows", "Outros"] },
+      { nome: "Vestuário", cats: ["Roupas e Calçados", "Calçados", "Acessórios"] },
+      { nome: "Outros", cats: ["Avulsas", "Presentes", "Juros e Multas", "Reembolsável"] }
+    ]}
+  ];
   const currentMonth = todayISO().slice(0, 7);
   const prevMonth = (() => {
     const [y, m] = currentMonth.split("-").map(Number);
@@ -2904,9 +2866,10 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
         migrar();
   }
   function novoDb() {
-    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], pulados: [], transfs: [], bens: [], dividas: [], pessoas: [], rendimentos: [], config: {}, migracoes: { avulsas: true, classeRec: true, proventos: true, estrutura2: true } };
-    aplicarEstrutura("despesa", ESTRUTURA_DESP, []);
-    aplicarEstrutura("receita", ESTRUTURA_REC, []);
+    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], pulados: [], transfs: [], bens: [], dividas: [], pessoas: [], rendimentos: [], config: {}, migracoes: { avulsas: true, classeRec: true } };
+    loadBudgetStructure();
+    loadReceitaCats();
+    aplicarClasseRecPadrao();
     save();
   }
   // Ajustes de uma vez só em dados já existentes.
@@ -2920,7 +2883,13 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
       });
       db.migracoes.proventos = true; save();
     }
-    if (!db.migracoes.estrutura2) migrarEstrutura2();
+    // MVP 43 reorganizava as categorias; o Gustavo preferiu manter as antigas (MVP 44): volta ao que era.
+    if (db.migracoes.estrutura2 === true && db.config.estruturaAntes && db.config.estruturaAntes.foto) {
+      voltarFoto(db.config.estruturaAntes.foto);
+      delete db.config.estruturaAntes;
+      db.migracoes.estrutura2 = "desfeito";
+      save();
+    }
     if (db.migracoes.avulsas) return;
     // "Avulsas": gastos pequenos e esporádicos (vaquinha, salgadinho, gorjeta), em Adicionais > Outros.
     const usaEstrutura = db.categorias.some(c => c.tipo === "despesa" && c.budgetDefault);
@@ -2990,13 +2959,6 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
       pulados: (db.pulados || []).map(p => [p.id, p.catId])
     };
   }
-  function soMudancas(f) {
-    const lm = new Map(db.lancamentos.map(l => [l.id, l])), pm = new Map(db.pulados.map(p => [p.id, p]));
-    const igual = (a, b) => (a == null ? null : a) === (b == null ? null : b);
-    f.lancs = f.lancs.filter(x => { const l = lm.get(x[0]); return l && !(igual(l.catId, x[1]) && igual(l.budget, x[2]) && igual(l.categoria, x[3])); });
-    f.pulados = f.pulados.filter(x => { const p = pm.get(x[0]); return p && !igual(p.catId, x[1]); });
-    return f;
-  }
   function voltarFoto(f) {
     const atuais = db.categorias, gruposAtuais = db.grupos;
     db.grupos = JSON.parse(JSON.stringify(f.grupos));
@@ -3014,71 +2976,6 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
       db.categorias.push(c);
       if (c.grupoId && !db.grupos.some(g => g.id === c.grupoId)) { const g = gruposAtuais.find(x => x.id === c.grupoId); if (g) db.grupos.push(g); }
     });
-  }
-  // Monta (ou reorganiza) a estrutura de um fluxo. Reaproveita categorias com o mesmo nome ou nome antigo;
-  // quando há mais de uma, junta todas na primeira. Devolve os ids que fazem parte da estrutura.
-  function aplicarEstrutura(tipo, estrutura, log) {
-    const usados = new Set(), gruposUsados = new Set();
-    estrutura.forEach(t => t.grupos.forEach(gDef => {
-      const daqui = gruposDe(tipo).filter(x => x.classif === t.classif && !gruposUsados.has(x.id));
-      const nomesG = [gDef.nome].concat(gDef.de || []).map(normName);
-      let g = daqui.find(x => normName(x.nome) === normName(gDef.nome)) || daqui.find(x => nomesG.includes(normName(x.nome)));
-      if (!g) {
-        g = { id: novoId(tipo === "receita" ? "gr-" : "g-"), nome: gDef.nome, classif: t.classif };
-        if (tipo === "receita") g.tipo = "receita";
-        db.grupos.push(g);
-      } else if (g.nome !== gDef.nome) {
-        log.push(`Grupo "${g.nome}" (${tipoLabel(tipo, t.classif)}) agora se chama "${gDef.nome}".`);
-        g.nome = gDef.nome;
-      }
-      gruposUsados.add(g.id);
-      gDef.cats.forEach(([nome, ...de]) => {
-        const nomes = [nome].concat(de).map(normName);
-        const cands = db.categorias.filter(c => c.tipo === tipo && !usados.has(c.id) && nomes.includes(normName(c.nome)));
-        const peso = (c) => (normName(c.nome) === normName(nome) ? 1e6 : 0) + (tipoDaCat(c) === t.classif ? 1e5 : 0) + catUses(c).length;
-        cands.sort((a, b) => peso(b) - peso(a));
-        let alvo = cands[0];
-        if (!alvo) {
-          alvo = { id: novoId(tipo === "receita" ? "rc-" : "c-"), nome, tipo, grupoId: g.id, budgetDefault: tipo === "despesa" ? t.classif : null };
-          if (tipo === "receita" && nome === MOV_CAPITAL) alvo.id = db.categorias.some(c => c.id === "rc-resgate") ? alvo.id : "rc-resgate";
-          db.categorias.push(alvo);
-          moverCatPara(alvo, g);
-          usados.add(alvo.id);
-          return;
-        }
-        const antes = alvo.nome, lugarAntes = descCat(alvo);
-        cands.slice(1).forEach(o => {
-          const n = catUses(o).length;
-          log.push(`"${o.nome}" (${descCat(o)}) foi juntada em "${nome}"${n ? `: ${n} lançamento(s) foram junto` : ""}.`);
-          juntarCats(o, alvo);
-        });
-        if (alvo.nome !== nome) renomearCat(alvo, nome);
-        moverCatPara(alvo, g);
-        const lugarDepois = descCat(alvo);
-        if (normName(antes) !== normName(nome) && lugarAntes !== lugarDepois) log.push(`"${antes}" (${lugarAntes}) agora é "${nome}", em ${lugarDepois}.`);
-        else if (normName(antes) !== normName(nome)) log.push(`"${antes}" agora se chama "${nome}".`);
-        else if (lugarAntes !== lugarDepois && !/ › Sem grupo$/.test(lugarAntes)) log.push(`"${nome}" foi de ${lugarAntes} para ${lugarDepois}.`);
-        usados.add(alvo.id);
-      });
-    }));
-    return usados;
-  }
-  // MVP 43: reorganiza as categorias de quem já usa o app (uma vez só, com Desfazer).
-  function migrarEstrutura2() {
-    const foto = fotoCats(), log = [];
-    const usados = new Set([...aplicarEstrutura("despesa", ESTRUTURA_DESP, log), ...aplicarEstrutura("receita", ESTRUTURA_REC, log)]);
-    const padrao = { despesa: new Set(ESTRUTURA_ANTIGA_DESP.map(normName)), receita: new Set(RECEITA_CATS_PADRAO.concat(PROVENTOS_CATS).map(normName)) };
-    const sobras = db.categorias.filter(c => !usados.has(c.id) && padrao[c.tipo] && padrao[c.tipo].has(normName(c.nome))
-      && !catUses(c).length && !Number(c.meta) && !db.pulados.some(p => p.catId === c.id));
-    if (sobras.length) {
-      log.push(`Excluídas por não terem nenhum lançamento: ${sobras.map(c => c.nome).join(", ")}.`);
-      db.categorias = db.categorias.filter(c => !sobras.includes(c));
-    }
-    const vazios = db.grupos.filter(g => !db.categorias.some(c => c.grupoId === g.id));
-    if (vazios.length) db.grupos = db.grupos.filter(g => !vazios.includes(g));
-    db.migracoes.estrutura2 = true;
-    db.config.estruturaAntes = { quando: todayISO(), foto: soMudancas(foto), log };
-    save();
   }
 
   function loadBudgetStructure() {
@@ -4128,7 +4025,6 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
     const flow = ctFlow;
     const box = $(flow === "despesa" ? "#cat-list-expense" : "#cat-list-income");
     $("#cat-list-expense").replaceChildren(); $("#cat-list-income").replaceChildren();
-    renderMigrBanner();
     const q = normName($("#ct-busca").value);
     const { ym, v } = ctValores(flow);
     $("#ct-nota").textContent = `Valores de ${monthLabel(ym)} (mês escolhido no Resumo).` + (flow === "receita" ? " A última parte junta o que entra na conta mas não é receita, para não inflar o mês." : "");
@@ -4354,34 +4250,6 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
   $("#ct-busca").addEventListener("input", () => renderCats());
   $("#ct-abrir").addEventListener("click", () => { TIPOS_CAT[ctFlow].forEach(t => ctFechados.delete(ctFlow + ":" + t[0])); ctFechados.delete(ctFlow + ":sem"); renderCats(); });
   $("#ct-fechar").addEventListener("click", () => { TIPOS_CAT[ctFlow].forEach(t => ctFechados.add(ctFlow + ":" + t[0])); ctFechados.add(ctFlow + ":sem"); renderCats(); });
-  // Aviso da reorganização automática (MVP 43), com Desfazer tudo.
-  function renderMigrBanner() {
-    const box = $("#ct-migr");
-    const m = db.config && db.config.estruturaAntes;
-    box.replaceChildren();
-    if (db.migracoes && db.migracoes.estrutura2 === "desfeito") {
-      const b2 = el("button", "btn", "Organizar no formato novo"); b2.type = "button"; b2.dataset.variant = "outline"; b2.dataset.size = "sm";
-      b2.addEventListener("click", () => { migrarEstrutura2(); renderAll(); toast("Categorias organizadas no formato novo."); });
-      box.append(el("div", "row between items-center gap-2", el("span", "", "Você desfez a organização nova das categorias."), b2));
-      box.hidden = false;
-      return;
-    }
-    if (!m) { box.hidden = true; return; }
-    const ul = el("ul", "");
-    (m.log || []).forEach(t => ul.append(el("li", "", t)));
-    const det = el("details", "", el("summary", "", `Ver o que mudou (${(m.log || []).length})`), ul);
-    const ok = el("button", "btn", "Está bom"); ok.type = "button"; ok.dataset.size = "sm";
-    ok.addEventListener("click", () => { delete db.config.estruturaAntes; save(); renderCats(); });
-    const desf = el("button", "btn", "Desfazer tudo"); desf.type = "button"; desf.dataset.variant = "outline"; desf.dataset.size = "sm";
-    desf.addEventListener("click", () => askConfirm("Voltar às categorias antigas?",
-      "As categorias, os grupos e os lançamentos voltam a ser como eram antes da organização nova. Categorias criadas depois e já usadas continuam.",
-      () => { voltarFoto(m.foto); delete db.config.estruturaAntes; db.migracoes.estrutura2 = "desfeito"; save(); renderAll(); toast("Categorias voltaram a ser como antes."); },
-      { okLabel: "Desfazer tudo", destructive: true }));
-    box.append(el("strong", "", "Organizei suas categorias no formato novo (tipo › grupo › categoria). "),
-      el("span", "", "Categorias repetidas foram juntadas, sem perder lançamentos. Confira e, se quiser, ajuste aqui mesmo."),
-      det, el("div", "row gap-2 mt-2", ok, desf));
-    box.hidden = false;
-  }
 
   // ---------- Category dialog ----------
   let editingCatId = null;
@@ -6134,7 +6002,7 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
     [/rec juros|pagamento rec juros|eventos renda fixa|cupom|juros (de )?(lci|lca|cdb|debenture|ntn)/, "Rendimentos - Renda fixa"],
     [/salario|folha de pag|pagto sal|proventos|pag sal/, "Salário"],
     [/resgate|\bresg\b/, MOV_CAPITAL],
-    [/rendiment|remuneracao basica|juros sobre capital/, "Rendimento da aplicação automática"],
+    [/rendiment|remuneracao basica|juros sobre capital/, "Rendimentos"],
     [/estorno|reembols|devoluc/, "Reembolso"],
     [/13o|decimo terceiro/, "13º salário"], [/ferias/, "Férias"], [/\bplr\b/, "PLR"]
   ];
@@ -6399,8 +6267,7 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
   }
   function sugerir(desc, tipo, historico) {
     const n = impNorm(desc);
-    const catPorNome1 = (nome) => db.categorias.find(c => c.tipo === tipo && normName(c.nome) === normName(nome));
-    const catPorNome = (nome) => catPorNome1(nome) || (NOMES_NOVOS[tipo][normName(nome)] ? catPorNome1(NOMES_NOVOS[tipo][normName(nome)]) : null);
+    const catPorNome = (nome) => db.categorias.find(c => c.tipo === tipo && normName(c.nome) === normName(nome));
     const daEntrada = (h) => h ? db.categorias.find(c => c.id === h.catId && c.tipo === tipo) || (tipo === "receita" ? catPorNome(h.categoria || "") : null) : null;
     let origem = "";
     let h = historico.achar(tipo, desc, ["k3", "k2"]);
