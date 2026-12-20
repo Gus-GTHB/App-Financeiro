@@ -1515,6 +1515,13 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
 .ct-panel[data-flow="receita"] #btn-new-cat:hover, .ct-panel[data-flow="receita"] .ct-tools .btn:hover { background: var(--ui-rec-hover); }
 #dlg-ct[data-flow="receita"] #ct-dlg-ok { background: var(--ui-rec-sel); color: var(--ui-rec-sel-text); border-color: var(--ui-rec-sel); }
 @media (max-width: 640px) { .ct-val { width: 5rem; font-size: .8rem; } .ct-info { display: none; } .ct-val { margin-left: auto; } .ct-cat { margin-left: 0; } }
+/* Abas do topo em cinza neutro (MVP 46): vermelho passava ideia de alerta */
+.app-header .nav-tab { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
+.app-header .nav-tab:hover { background: #e2e8f0; color: #0f172a; border-color: #94a3b8; }
+.app-header .nav-tab[aria-current="page"], .app-header .nav-tab[aria-current="page"]:hover { background: #cbd5e1; color: #0f172a; border-color: #94a3b8; font-weight: 600; filter: none; }
+:root[data-mode="dark"] .app-header .nav-tab { background: #1e293b; color: #cbd5e1; border-color: #334155; }
+:root[data-mode="dark"] .app-header .nav-tab:hover { background: #273449; color: #f1f5f9; border-color: #475569; }
+:root[data-mode="dark"] .app-header .nav-tab[aria-current="page"], :root[data-mode="dark"] .app-header .nav-tab[aria-current="page"]:hover { background: #475569; color: #f8fafc; border-color: #64748b; }
 </style>
 </head>
 <body>
