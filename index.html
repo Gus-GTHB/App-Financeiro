@@ -1391,6 +1391,17 @@ body { background: var(--ui-bg); color: var(--ui-text); }
 .an-claude-txt p { margin: 0 0 .4rem; }
 .analise-det > summary { cursor: pointer; font-weight: 600; font-size: .875rem; padding: .35rem 0; }
 .analise-det[open] > summary { margin-bottom: .5rem; }
+.pc-btn { min-width: 2.1rem; padding: .15rem .4rem; }
+.pc-btn[aria-pressed="true"] { border-color: #7c3aed; color: #7c3aed; background: rgba(124,58,237,.12); }
+.pc-chip { display: inline-block; font-size: .72rem; border-radius: 99px; padding: .05rem .5rem; background: rgba(124,58,237,.14); color: #7c3aed; align-self: flex-start; }
+.pc-panel { background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--radius); padding: .55rem .65rem; display: flex; flex-direction: column; gap: .45rem; font-size: .8125rem; }
+.pc-panel[hidden], .pc-chip[hidden] { display: none; }
+.pc-seg { display: inline-flex; border: 1px solid var(--ui-border); border-radius: 8px; overflow: hidden; }
+.pc-seg button { border: 0; background: transparent; color: inherit; padding: .25rem .6rem; cursor: pointer; font: inherit; }
+.pc-seg button[aria-pressed="true"] { background: #7c3aed; color: #fff; }
+.pc-line { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.pc-sel-row { display: flex; gap: .35rem; align-items: center; }
+.pc-sel-row > select { flex: 1; min-width: 0; }
 .analise-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .5rem; }
 .analise-list li { border: 1px solid var(--ui-border); border-radius: var(--radius); padding: .6rem .75rem; background: var(--ui-surface); color: var(--ui-text); overflow-wrap: anywhere; }
 .analise-fonte { display: block; font-size: .75rem; color: var(--ui-muted); margin-top: .25rem; }
@@ -2362,6 +2373,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       <div id="imp-tools" class="row gap-2 items-center metas-head" hidden>
         <button type="button" class="btn" data-variant="outline" data-size="sm" id="imp-all">Marcar todos</button>
         <button type="button" class="btn" data-variant="outline" data-size="sm" id="imp-none">Desmarcar todos</button>
+        <button type="button" class="btn" data-variant="outline" data-size="sm" id="imp-pc-bulk" title="Marque linhas e aplique a mesma pessoa em todas">↔ Por conta de…</button>
+        <div id="imp-pc-bulk-panel" class="pc-panel" hidden style="flex-basis:100%"></div>
         <label class="row items-center gap-2 text-sm">Categoria para as despesas sem sugestão
           <select class="input" id="imp-fill-cat" style="width:auto;height:2.25rem"></select></label>
       </div>
@@ -6406,7 +6419,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const lancs = db.lancamentos.filter(l => fatMesDe(dest, l.data) === ym && (dest.cartaoId
       ? l.tipo === "despesa" && l.pagamento === "credito" && l.cartaoId === dest.cartaoId
       : l.contaId === dest.contaId)).map(l => ({ id: l.id, kind: "lanc", tipo: l.tipo, data: l.data, desc: l.desc || "",
-        valor: centsToInput(l.cents), catId: recOuCat(l), removida: false, parcela: l.parcela || null }));
+        valor: centsToInput(l.cents), catId: recOuCat(l), removida: false, parcela: l.parcela || null, divisao: l.divisao || "",
+        divCom: l.divisao && !l.pessoaId ? (() => { const x = db.lancamentos.find(y => y.divisao === l.divisao && y.pessoaId && y.id !== l.id); const pp = x ? pessoaOf(x.pessoaId) : null; return pp ? `${pp.nome} ${fmtBRL(x.cents)}` : ""; })() : "" }));
     const fats = dest.contaId ? db.faturas.filter(f => f.contaId === dest.contaId && normDateMonth(f.data) === ym).map(f => ({
       id: f.id, kind: "fatura", tipo: "despesa", data: f.data, desc: f.desc || "", valor: centsToInput(f.cents), catId: "", removida: false, parcela: null, cartaoId: f.cartaoId })) : [];
     const trs = dest.contaId ? db.transfs.filter(t => (t.origem === dest.contaId || t.destino === dest.contaId) && normDateMonth(t.data) === ym).map(t => ({
@@ -6512,14 +6526,26 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
           cs = el("span", "text-sm " + TRANSF_CLS[r.tkind], TRANSF_LABEL[r.tkind] + " · " + nomeLocal(r.outra));
         } else {
           cs = el("select", "input"); catOptions(cs, r.tipo, r.catId, r.tipo === "despesa" && !dest.cartaoId, dest.cartaoId ? "" : dest.contaId); cs.setAttribute("aria-label", "Categoria");
-          cs.addEventListener("change", () => { r.catId = cs.value; marcaSujo(); });
+          r.cs = cs;
+          cs.addEventListener("change", () => {
+            r.catId = cs.value;
+            if (r.pc && (r.pc.modo === "tudo" || pesDe(cs.value))) { pcSoltar(r); drawFatura(); }
+            marcaSujo();
+          });
+          if (r.tipo === "despesa" && !r.divisao && !r.removida) {
+            const pcc = pcControl(r, () => parseCents(r.valor) || 0, () => { fatDraft.dirty = true; drawFatura(); });
+            cs.style.flex = "1"; cs.style.minWidth = "0";
+            cs = el("div", "stack gap-1", el("div", "pc-sel-row", cs, pcc.btn), pcc.chip, pcc.panel);
+          } else if (r.divCom) {
+            cs = el("div", "stack gap-1", cs, el("span", "pc-chip", "↔ dividida com " + r.divCom));
+          }
         }
         const del = el("button", "btn", r.removida ? "Desfazer" : "Excluir"); del.type = "button"; del.dataset.variant = "ghost"; del.dataset.size = "sm";
         del.addEventListener("click", () => {
           if (!r.id) fatDraft.rows = fatDraft.rows.filter(x => x !== r); else r.removida = !r.removida;
           fatDraft.dirty = true; drawFatura();
         });
-        [dt, ds, vl, cs].forEach(i => { if ("disabled" in i) i.disabled = r.removida; });
+        [dt, ds, vl, r.cs || cs].forEach(i => { if (i && "disabled" in i) i.disabled = r.removida; });
         tr = el("tr", r.removida ? "dup" : "", el("td", "", dt), el("td", "", ds), el("td", "", el("div", "row items-center gap-1", sinal, vl)), el("td", "", cs), el("td", "", del));
       }
       tb.append(tr);
@@ -6595,7 +6621,18 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       if (!r.data) { err.textContent = `Informe a data de "${n}".`; return; }
       if (parseCents(r.valor) === null) { err.textContent = `Valor inválido em "${n}". Exemplo: 45,90.`; return; }
       if (r.kind === "lanc" && !ehEspecial(r.catId) && !db.categorias.some(c => c.id === r.catId && c.tipo === r.tipo)) { err.textContent = `Escolha a categoria de "${n}".`; return; }
+      if (r.pc && pcErro(r, parseCents(r.valor))) { r.pcOpen = true; drawFatura(); err.textContent = `${pcErro(r, parseCents(r.valor))} em "${n}".`; return; }
     }
+    const extrasF = [];
+    const dividirF = (r, n) => {
+      if (!(r.pc && r.pc.modo !== "tudo" && r.tipo === "despesa")) return n;
+      const total = parseCents(r.valor), ela = pcParte(r, total), dv = "v" + Date.now() + Math.floor(Math.random() * 1000000);
+      const o = Object.assign({}, n, { id: "l" + Date.now() + "e" + Math.floor(Math.random() * 1000000), cents: ela, catId: "", budget: null, pessoaId: r.pc.pes, divisao: dv });
+      delete o.diferir; delete o.importId; delete o.importLote;
+      if (n.importLote) o.importLote = n.importLote;
+      extrasF.push(o);
+      return Object.assign({}, n, { cents: total - ela, divisao: dv });
+    };
     // Saídas marcadas como "Pagamento de fatura" saem dos lançamentos e viram pagamento de fatura.
     const paraFatura = ativos.filter(r => r.kind === "lanc" && String(r.catId).startsWith("fatura:"));
     const paraTransf = ativos.filter(r => r.kind === "lanc" && /^(apl|res|trf|bem):/.test(String(r.catId)));
@@ -6639,7 +6676,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       else base.budget = l.catId === cat.id ? l.budget : (cat.budgetDefault || null);
       const n = Object.assign({}, l, base);
       delete n.pessoaId;
-      return n;
+      return dividirF(r, n);
     });
     const novos = ativos.filter(r => !r.id && !convertidos.includes(r)).map((r, k) => {
       const pes = pesDe(r.catId);
@@ -6653,15 +6690,16 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       else l.contaId = dest.contaId;
       const pu = r.puladoId ? db.pulados.find(x => x.id === r.puladoId) : null;
       if (pu) { l.importLote = pu.importLote; if (pu.importId) l.importId = pu.importId; }
-      return l;
+      return dividirF(r, l);
     });
+    pcGuardarLojas(ativos.filter(r => r.pc));
     const usadosP = new Set(ativos.map(r => r.puladoId).filter(Boolean));
     const antesP = db.pulados;
     const faturas = antesF.filter(f => !remover.has(f.id)).map(f => {
       const r = porId.get(f.id);
       return r && r.kind === "fatura" ? Object.assign({}, f, { data: r.data, desc: limparDescricao(r.desc), cents: parseCents(r.valor) }) : f;
     });
-    db.lancamentos = editados.concat(novos);
+    db.lancamentos = editados.concat(novos, extrasF);
     db.faturas = faturas.concat(novasFat);
     db.transfs = antesT.filter(t => !remover.has(t.id)).map(t => {
       const r = porId.get(t.id);
@@ -7614,6 +7652,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     });
     if (contaId && !contaInv) marcarRepasses(imp.rows, contaId);
     if (cartaoId) marcarParcelasEIof(imp.rows, cartaoId);
+    aplicarLojasLembradas(imp.rows);
     renderImpPreview();
   }
   // Fatura: "Loja - Parcela 2/10" vira compra parcelada (as próximas parcelas ficam previstas) e a parcela que já
@@ -7621,11 +7660,128 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   const RE_PARC = /^(.*?)\s*[-–]?\s*parcela\s+(\d{1,2})\s*\/\s*(\d{1,2})\s*$/i;
   // Parcela i/total de uma compra (pelo nome) que já está no app, na mesma fatura que `data` (ou a até 20 dias, sem fechamento).
   // O banco às vezes muda alguns centavos de uma parcela para outra: até 5% conta como a mesma, se ainda não veio de um arquivo.
+
+  // ---------- MVP 53: "Por conta de" direto na linha (importação e painel da fatura) ----------
+  // r.pc = { pes: id da pessoa, modo: "tudo"|"metade"|"outro", txt: valor digitado, lembrar, sug, deLoja }.
+  // "Tudo" usa a categoria especial pes:<id> (como antes). Parte: a linha fica com a categoria e vira dois lançamentos ligados (divisao).
+  const pcParte = (r, total) => (r.pc ? parteDaPessoa(r.pc.modo, total, r.pc.txt) : 0);
+  function pcErro(r, total) {
+    if (!r.pc) return "";
+    if (!pessoaOf(r.pc.pes)) return "Escolha a pessoa do \"por conta de\"";
+    if (r.pc.modo === "tudo") return "";
+    const e = pcParte(r, total);
+    return e > 0 && e < total ? "" : "Informe quanto é da pessoa (maior que zero e menor que o valor)";
+  }
+  function pcAplicarCat(r) {
+    if (!r.pc) { if (pesDe(r.catId)) r.catId = r.catAntes || ""; }
+    else if (r.pc.modo === "tudo") { if (!pesDe(r.catId)) r.catAntes = r.catId; r.catId = "pes:" + r.pc.pes; }
+    else if (pesDe(r.catId)) r.catId = r.catAntes || "";
+    if (r.cs) r.cs.value = r.catId;
+  }
+  function pcSoltar(r) { r.pc = null; r.pcOpen = false; pcAplicarCat(r); if (r.pcDraw) r.pcDraw(); }
+  function pcControl(r, getTotal, onChange) {
+    const btn = el("button", "btn pc-btn", "↔"); btn.type = "button"; btn.dataset.variant = "outline"; btn.dataset.size = "sm";
+    btn.title = "Por conta de outra pessoa (gasto que será reembolsado)"; btn.setAttribute("aria-label", "Por conta de outra pessoa");
+    const chip = el("span", "pc-chip"); chip.hidden = true;
+    const panel = el("div", "pc-panel"); panel.hidden = true;
+    const sync = () => {
+      btn.setAttribute("aria-pressed", String(!!r.pc));
+      const total = getTotal(), ela = r.pc ? pcParte(r, total) : 0, pp = r.pc ? pessoaOf(r.pc.pes) : null;
+      let t = "";
+      if (r.pc && pp) {
+        if (r.pc.modo !== "tudo" && ela > 0 && ela < total) t = `↔ ${pp.nome} ${fmtBRL(ela)}${r.parc ? " por parcela" : ""}`;
+        else if (r.pc.modo === "tudo" && r.pc.sug) t = "↔ " + pp.nome;
+        if (t && r.pc.sug) t += " · sugestão: loja lembrada";
+      }
+      chip.textContent = t; chip.hidden = !t;
+    };
+    const draw = () => {
+      panel.replaceChildren();
+      panel.hidden = !(r.pc && r.pcOpen);
+      sync();
+      if (panel.hidden) return;
+      const total = getTotal(), pp = pessoaOf(r.pc.pes);
+      const tocou = () => { r.pc.sug = false; pcAplicarCat(r); draw(); onChange(); };
+      const sel = el("select", "input"); sel.setAttribute("aria-label", "Pessoa");
+      (db.pessoas || []).forEach(x => { const o = el("option", "", x.nome); o.value = x.id; sel.append(o); });
+      const on = el("option", "", "+ Cadastrar pessoa…"); on.value = "__novo"; sel.append(on);
+      sel.value = r.pc.pes;
+      sel.addEventListener("change", () => {
+        if (sel.value === "__novo") { openPessoa(null, (id) => { if (id) r.pc.pes = id; tocou(); }); sel.value = r.pc.pes; return; }
+        r.pc.pes = sel.value; tocou();
+      });
+      const seg = el("span", "pc-seg");
+      [["tudo", "Tudo"], ["metade", "Metade"], ["outro", "Outro valor"]].forEach(([k, t]) => {
+        const b = el("button", "", t); b.type = "button"; b.setAttribute("aria-pressed", String(r.pc.modo === k));
+        b.addEventListener("click", () => { r.pc.modo = k; if (k === "outro") r.pc.lembrar = false; tocou(); });
+        seg.append(b);
+      });
+      const linha2 = el("div", "pc-line", "Quanto é dela ou dele ", seg);
+      if (r.pc.modo === "outro") {
+        const inp = el("input", "input"); inp.type = "text"; inp.inputMode = "decimal"; inp.placeholder = "0,00"; inp.value = r.pc.txt || ""; inp.style.width = "6rem"; inp.setAttribute("aria-label", "Valor da pessoa");
+        inp.addEventListener("input", () => { r.pc.txt = inp.value; r.pc.sug = false; sync(); res.textContent = resTxt(); err.textContent = pcErro(r, getTotal()); onChange(); });
+        linha2.append("R$", inp);
+        setTimeout(() => { if (panel.isConnected) inp.focus(); }, 0);
+      }
+      const lem = el("label", "pc-line"); const ck = el("input"); ck.type = "checkbox"; ck.checked = !!r.pc.lembrar; ck.disabled = r.pc.modo === "outro";
+      ck.addEventListener("change", () => { r.pc.lembrar = ck.checked; });
+      lem.append(ck, `Lembrar para esta loja (as próximas faturas já sugerem ${pp ? pp.nome : "a pessoa"})`);
+      const resTxt = () => {
+        const e = pcParte(r, getTotal()), t = getTotal(), nm = pessoaOf(r.pc.pes);
+        if (!nm) return "";
+        if (r.pc.modo === "tudo") return `Tudo é de ${nm.nome}: ${fmtBRL(t)} saem das suas despesas e entram nas pendências dela.`;
+        if (!(e > 0 && e < t)) return "";
+        return `Sua parte ${fmtBRL(t - e)} · ${nm.nome} ${fmtBRL(e)}.` + (r.parc ? ` Vale para as parcelas que faltam.` : "");
+      };
+      const res = el("div", "", resTxt());
+      const err = el("div", "field-error m-0", r.pc.modo === "outro" ? pcErro(r, total) : "");
+      const tirar = el("button", "btn", "Tirar \"por conta de\""); tirar.type = "button"; tirar.dataset.variant = "ghost"; tirar.dataset.size = "sm";
+      tirar.addEventListener("click", () => { pcSoltar(r); onChange(); });
+      const ok = el("button", "btn", "Pronto"); ok.type = "button"; ok.dataset.variant = "outline"; ok.dataset.size = "sm";
+      ok.addEventListener("click", () => { r.pcOpen = false; draw(); onChange(); });
+      panel.append(el("div", "pc-line", "Pessoa ", sel), linha2, lem, res, err, el("div", "pc-line", tirar, ok));
+    };
+    r.pcDraw = draw;
+    btn.addEventListener("click", () => {
+      if (r.pc) { r.pcOpen = !r.pcOpen; draw(); return; }
+      const iniciar = (id) => { r.pc = { pes: id, modo: "metade", txt: "", lembrar: false, sug: false }; r.pcOpen = true; pcAplicarCat(r); draw(); onChange(); };
+      if (!(db.pessoas || []).length) openPessoa(null, (id) => { if (id) iniciar(id); });
+      else iniciar(db.pessoas[0].id);
+    });
+    draw();
+    return { btn, chip, panel };
+  }
+  // Lojas lembradas: db.config.pcLoja[chaveLoja] = { pes, modo }
+  function aplicarLojasLembradas(rows) {
+    const mem = (db.config && db.config.pcLoja) || {};
+    rows.forEach(r => {
+      if (r.tipo !== "despesa" || r.status !== "nova" || r.especial || r.fatura || r.pc) return;
+      const m = mem[chaveLoja(r.desc)];
+      if (!m || !pessoaOf(m.pes)) return;
+      r.pc = { pes: m.pes, modo: m.modo === "metade" ? "metade" : "tudo", txt: "", lembrar: true, sug: true, deLoja: true };
+      pcAplicarCat(r);
+    });
+  }
+  function pcGuardarLojas(rows) {
+    const mem = Object.assign({}, (db.config && db.config.pcLoja) || {});
+    rows.forEach(r => {
+      const ch = chaveLoja(r.desc); if (!ch || !r.pc) return;
+      if (r.pc.lembrar && r.pc.modo !== "outro") mem[ch] = { pes: r.pc.pes, modo: r.pc.modo };
+      else if (r.pc.deLoja && !r.pc.lembrar) delete mem[ch];
+    });
+    db.config = Object.assign({}, db.config, { pcLoja: mem });
+  }
+  // Valor da compra inteira, somando a parte da pessoa que ficou em outro lançamento ligado (divisao).
+  function centsEfetivo(l) {
+    let c = Number(l.cents);
+    if (l.divisao && !l.pessoaId) c += db.lancamentos.filter(x => x.divisao === l.divisao && x.pessoaId && x.id !== l.id && (!l.parcela || (x.parcela && x.parcela.n === l.parcela.n))).reduce((t, x) => t + Number(x.cents), 0);
+    return c;
+  }
   function acharParcela(cartaoId, base, i, total, cents, data, usados, comImportadas) {
     const cartao = db.cartoes.find(c => c.id === cartaoId), mf = temCiclo(cartao) ? mesFatura(cartao, data) : null, kb = impKey(base);
     const perto = (l) => mf ? mesFatura(cartao, l.data) === mf : Math.abs(new Date(l.data + "T12:00:00") - new Date(data + "T12:00:00")) <= 86400000 * 20;
-    const mesma = (l, tol) => !usados.has(l.id) && l.cartaoId === cartaoId && l.parcela && Number(l.parcela.n) === i && Number(l.parcela.total) === total && perto(l) &&
-      Math.abs(Number(l.cents) - cents) <= tol && impKey((l.desc || "").replace(RE_PARC, "$1")) === kb;
+    const mesma = (l, tol) => !usados.has(l.id) && l.cartaoId === cartaoId && l.parcela && !(l.pessoaId && l.divisao) && Number(l.parcela.n) === i && Number(l.parcela.total) === total && perto(l) &&
+      Math.abs(centsEfetivo(l) - cents) <= tol && impKey((l.desc || "").replace(RE_PARC, "$1")) === kb;
     return db.lancamentos.find(l => mesma(l, 1)) || db.lancamentos.find(l => (comImportadas || !l.importId) && mesma(l, Math.max(5, Math.round(cents * 0.05))));
   }
   function marcarParcelasEIof(rows, cartaoId) {
@@ -7641,7 +7797,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const prev = acharParcela(cartaoId, r.parc.base, k, n, r.cents, r.data, usados);
       if (prev) {
         usados.add(prev.id); r.status = "parcprevista"; r.sel = false; r.parInfo = fmtDate(prev.data);
-        if (Math.abs(Number(prev.cents) - r.cents) > 1) r.ajustePrev = prev.id;
+        if (Math.abs(centsEfetivo(prev) - r.cents) > 1) r.ajustePrev = prev.id;
       }
       else if (r.status === "duplicada") { r.status = "nova"; r.sel = true; }
       if (r.status === "nova") r.dica = k === n ? `Última parcela (${k}/${n})` : k === 1 ? `Compra em ${n}x: as outras ${n - 1} parcelas ficam previstas`
@@ -7858,17 +8014,22 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const ds = el("input", "input"); ds.type = "text"; ds.maxLength = 80; ds.value = r.desc;
       ds.addEventListener("change", () => { r.desc = limparDescricao(ds.value); ds.value = r.desc; });
       const cs = el("select", "input"); catOptions(cs, r.tipo, r.catId, r.tipo === "despesa" && !imp.cartaoId, imp.cartaoId ? "" : impDestino().contaId);
+      r.cs = cs;
+      const pcOk = r.tipo === "despesa" && r.status === "nova" && !r.especial && !r.fatura;
+      const pcc = pcOk ? pcControl(r, () => r.cents, atualizarBotaoImp) : null;
+      if (pcc) { cs.style.flex = "1"; cs.style.minWidth = "0"; }
       const palp = el("span", "imp-tag palpite", r.catOrigem === "claude" ? "palpite do Claude" : "palpite");
       palp.hidden = !(r.catId && !r.catManual && (r.catOrigem === "palpite" || r.catOrigem === "claude"));
       palp.title = "Sugestão pela palavra no nome da loja. Confira.";
       r.palp = palp;
       cs.addEventListener("change", () => {
         r.catId = cs.value; r.catManual = true; if (r.palp) r.palp.hidden = true;
+        if (r.pc && (r.pc.modo === "tudo" || pesDe(cs.value))) pcSoltar(r);
         // Aprende na hora: outras linhas da mesma loja (que você ainda não mexeu) vão junto.
         const ch = impChaves(r.desc), chave = ch.k1 || ch.k3;
         let n = 0;
         if (chave && cs.value && !ehEspecial(cs.value)) imp.rows.forEach(o => {
-          if (o === r || o.catManual || o.tipo !== r.tipo || o.especial || o.fatura || ehEspecial(o.catId) || !o.cs) return;
+          if (o === r || o.catManual || o.pc || o.tipo !== r.tipo || o.especial || o.fatura || ehEspecial(o.catId) || !o.cs) return;
           const co = impChaves(o.desc);
           if ((ch.k1 ? co.k1 : co.k3) !== chave || o.catId === cs.value) return;
           o.catId = cs.value; o.cs.value = cs.value; o.catOrigem = "historico"; if (o.palp) o.palp.hidden = true; n++;
@@ -7904,7 +8065,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const tr = el("tr", r.status !== "nova" ? "dup" : "",
         el("td", "", ck), el("td", "", fmtDate(r.data)), el("td", "", ds),
         el("td", "num " + (r.tipo === "receita" ? "income" : "expense"), (r.tipo === "receita" ? "+ " : "− ") + fmtBRL(r.cents)),
-        el("td", "", el("div", "stack gap-1", cs, palp)), el("td", "", pg), el("td", "", tag));
+        el("td", "", el("div", "stack gap-1", pcc ? el("div", "pc-sel-row", cs, pcc.btn) : cs, palp, ...(pcc ? [pcc.chip, pcc.panel] : []))), el("td", "", pg), el("td", "", tag));
       r.tr = tr; r.cs = cs; r.ck = ck;
       tb.append(tr);
     });
@@ -7929,6 +8090,31 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     return imp.rows.filter(r => !r.sel && !ignorar.has(r.status) && !(r.importId && ja.has(r.importId)));
   }
   $("#imp-all").addEventListener("click", () => { if (!imp) return; imp.rows.forEach(r => { r.sel = true; r.ck.checked = true; }); atualizarBotaoImp(); });
+  $("#imp-pc-bulk").addEventListener("click", () => {
+    const box = $("#imp-pc-bulk-panel");
+    if (!box.hidden) { box.hidden = true; return; }
+    if (!(db.pessoas || []).length) { openPessoa(null, (id) => { if (id) $("#imp-pc-bulk").click(); }); return; }
+    const st = { pes: db.pessoas[0].id, modo: "tudo", lembrar: false };
+    const draw = () => {
+      box.replaceChildren();
+      const sel = el("select", "input"); db.pessoas.forEach(x => { const o = el("option", "", x.nome); o.value = x.id; sel.append(o); }); sel.value = st.pes;
+      sel.addEventListener("change", () => { st.pes = sel.value; });
+      const seg = el("span", "pc-seg");
+      [["tudo", "Tudo"], ["metade", "Metade"]].forEach(([k, t]) => { const b = el("button", "", t); b.type = "button"; b.setAttribute("aria-pressed", String(st.modo === k)); b.addEventListener("click", () => { st.modo = k; draw(); }); seg.append(b); });
+      const lem = el("label", "pc-line"); const ck = el("input"); ck.type = "checkbox"; ck.checked = st.lembrar; ck.addEventListener("change", () => { st.lembrar = ck.checked; });
+      lem.append(ck, "Lembrar para estas lojas");
+      const ap = el("button", "btn", "Aplicar nas linhas marcadas"); ap.type = "button"; ap.dataset.size = "sm";
+      ap.addEventListener("click", () => {
+        if (!imp || !imp.rows) return;
+        const alvo = imp.rows.filter(r => r.sel && r.tipo === "despesa" && r.status === "nova" && !r.especial && !r.fatura);
+        if (!alvo.length) { toast("Marque antes as despesas que são de outra pessoa."); return; }
+        alvo.forEach(r => { r.pc = { pes: st.pes, modo: st.modo, txt: "", lembrar: st.lembrar, sug: false }; r.pcOpen = false; pcAplicarCat(r); });
+        box.hidden = true; renderImpPreview(); toast(`"Por conta de" aplicado em ${alvo.length} linha(s).`);
+      });
+      box.append(el("div", "pc-line", "Pessoa ", sel, seg), lem, el("div", "pc-line", ap));
+    };
+    draw(); box.hidden = false;
+  });
   $("#imp-none").addEventListener("click", () => { if (!imp) return; imp.rows.forEach(r => { r.sel = false; r.ck.checked = false; }); atualizarBotaoImp(); });
   $("#imp-fill-cat").addEventListener("change", () => {
     const v = $("#imp-fill-cat").value;
@@ -7951,10 +8137,19 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       semCat[0].cs.focus();
       return;
     }
+    const pcRuim = sel.filter(r => r.pc && pcErro(r, r.cents));
+    if (pcRuim.length) {
+      pcRuim[0].pcOpen = true;
+      $("#err-imp-geral").textContent = `${pcErro(pcRuim[0], pcRuim[0].cents)} em "${pcRuim[0].desc}".`;
+      renderImpPreview();
+      return;
+    }
     const ehFat = (r) => String(r.catId).startsWith("fatura:");
     const ehTr = (r) => /^(apl|res|trf|bem):/.test(String(r.catId));
     const ehAj = (r) => String(r.catId).startsWith("aj:");
     const antesC = db.contas;
+    const extrasPc = [], parcPc = [];
+    const novoDiv = (k) => "v" + Date.now() + "_" + k + Math.floor(Math.random() * 1000);
     const nomeInv = "Investimentos " + (imp.banco ? imp.banco.replace(/^Banco /, "") : (conta ? conta.nome : ""));
     const datasTr = sel.filter(ehTr).map(r => r.data).sort();
     const juntados = new Map();   // id do lançamento da outra conta -> importId dele
@@ -7982,7 +8177,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     }) : [];
     // Parcela de compra (fatura): vira o grupo da compra, com esta parcela e as próximas.
     const parcNovos = [], usadosParc = new Set(imp.rows.filter(r => r.status === "parcprevista" && r.ajustePrev).map(r => r.ajustePrev));
-    if (cart) sel.filter(r => r.parc && !pesDe(r.catId)).forEach((r, k0) => {
+    if (cart) sel.filter(r => r.parc && (!pesDe(r.catId) || r.pc)).forEach((r, k0) => {
       const cat = db.categorias.find(c => c.id === r.catId);
       const { k, n, base } = r.parc;
       const grupo = "p" + Date.now() + "_" + k0 + Math.floor(Math.random() * 1000);
@@ -7992,20 +8187,29 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const mf0 = temCiclo(cart) ? mesFatura(cart, r.data) : null;
       const dataParc = (i) => i === k ? r.data : mf0 ? fechaDe(cart, ymMais(mf0, i - k - 1)) : addMonthsKeepDay(r.data, i - k);
       // Se as parcelas seguintes já estão no app (arquivo mais novo importado antes), esta entra na mesma compra e para ali.
-      let fim = n, par = { grupo, valorTotal: r.cents * n, dataCompra };
+      const elaP = r.pc ? (r.pc.modo === "tudo" ? r.cents : pcParte(r, r.cents)) : 0, divP = elaP && elaP < r.cents ? novoDiv(k0) : "";
+      let fim = n, par = { grupo, valorTotal: (r.cents - elaP) * n, dataCompra };
       for (let i = k + 1; i <= n; i++) {
         const ex = acharParcela(cart.id, base, i, n, r.cents, dataParc(i), usadosParc, true);
         if (ex) { usadosParc.add(ex.id); fim = i - 1; par = { grupo: ex.parcela.grupo, valorTotal: ex.parcela.valorTotal, dataCompra: ex.parcela.dataCompra }; break; }
       }
       for (let i = k; i <= fim; i++) {
-        const l = { id: "l" + Date.now() + "_" + k0 + "_" + i + Math.floor(Math.random() * 1000), tipo: "despesa", cents: r.cents, data: dataParc(i),
+        const l = { id: "l" + Date.now() + "_" + k0 + "_" + i + Math.floor(Math.random() * 1000), tipo: "despesa", cents: r.cents - elaP, data: dataParc(i),
           catId: cat ? cat.id : "", desc: base, budget: cat ? cat.budgetDefault || null : null, pagamento: "credito", cartaoId: cart.id,
           parcela: { grupo: par.grupo, n: i, total: n, valorTotal: par.valorTotal, dataCompra: par.dataCompra } };
+        if (elaP) {
+          const o = Object.assign({}, l, { id: l.id + "e", cents: elaP, catId: "", budget: null, pessoaId: r.pc.pes,
+            parcela: Object.assign({}, l.parcela, { grupo: divP ? par.grupo + "e" : par.grupo, valorTotal: elaP * n }) });
+          if (divP) { o.divisao = divP; l.divisao = divP; }
+          if (i === k && r.importId && !divP) o.importId = r.importId;
+          parcPc.push(o);
+          if (!divP) continue;
+        }
         if (i === k && r.importId) l.importId = r.importId;
         parcNovos.push(l);
       }
     });
-    const novos = sel.filter(r => !ehFat(r) && !ehTr(r) && !ehAj(r) && !(cart && r.parc && !pesDe(r.catId))).map((r, k) => {
+    const novos = sel.filter(r => !ehFat(r) && !ehTr(r) && !ehAj(r) && !(cart && r.parc && (!pesDe(r.catId) || r.pc))).map((r, k) => {
       const pes = pesDe(r.catId);
       const cat = pes ? { id: "", nome: "", budgetDefault: null } : db.categorias.find(c => c.id === r.catId);
       const base = { id: (r.tipo === "receita" ? "r" : "l") + Date.now() + "_" + k + Math.floor(Math.random() * 1000),
@@ -8018,6 +8222,13 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         Object.assign(base, { catId: cat.id, budget: cat.budgetDefault || null });
         if (cart) Object.assign(base, { pagamento: "credito", cartaoId: cart.id });
         else if (r.pagamento) base.pagamento = r.pagamento;
+        if (r.pc && r.pc.modo !== "tudo" && r.tipo === "despesa") {
+          const ela = pcParte(r, r.cents), dv = novoDiv(k);
+          base.cents = r.cents - ela; base.divisao = dv;
+          const o = Object.assign({}, base, { id: base.id + "e", cents: ela, catId: "", budget: null, pessoaId: r.pc.pes, divisao: dv });
+          delete o.importId;
+          extrasPc.push(o);
+        }
       }
       return base;
     });
@@ -8027,8 +8238,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       return f;
     }) : [];
     const lote = "imp" + Date.now() + Math.floor(Math.random() * 1000);
-    novos.push(...parcNovos);
+    const nExtras = extrasPc.length + parcPc.length;
+    novos.push(...parcNovos, ...extrasPc, ...parcPc);
     novos.forEach(l => { l.importLote = lote; });
+    pcGuardarLojas(sel.filter(r => r.pc));
     fats.forEach(f => { f.importLote = lote; });
     trs.forEach(t => { t.importLote = lote; });
     rends.forEach(y => { y.importLote = lote; });
@@ -8054,7 +8267,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     // Parcelas previstas com centavos diferentes do banco: ficam com o valor do banco (Desfazer volta o valor previsto).
     const ajustes = new Map(imp.rows.filter(r => r.status === "parcprevista" && r.ajustePrev).map(r => [r.ajustePrev, r.cents]));
     db.lancamentos = antes.filter(l => !juntados.has(l.id)).map(l => ajustes.has(l.id) && !l.ajuste
-      ? Object.assign({}, l, { cents: ajustes.get(l.id), ajuste: { lote, cents: l.cents } }) : l).concat(novos);
+      ? Object.assign({}, l, { cents: ajustes.get(l.id) - (centsEfetivo(l) - Number(l.cents)), ajuste: { lote, cents: l.cents } }) : l).concat(novos);
     db.rendimentos = antesY.concat(rends);
     db.faturas = antesF.concat(fats);
     db.transfs = antesT.map(t => {
@@ -8070,12 +8283,14 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (todos.length || pul.length || completar.length) { db.importacoes = antesH.concat(hist); db.pulados = antesP.concat(pul); }
     if (!save()) { db.lancamentos = antes; db.faturas = antesF; db.importacoes = antesH; db.pulados = antesP; db.transfs = antesT; db.contas = antesC; db.rendimentos = antesY; $("#err-imp-geral").textContent = "Não foi possível salvar. Nada foi importado. Tente novamente."; return; }
     renderAll();
-    toast(`${novos.length - parcNovos.length + new Set(parcNovos.map(l => l.parcela.grupo)).size + fats.length} item(ns) importado(s).`);
+    toast(`${novos.length - nExtras - parcNovos.length + new Set(parcNovos.map(l => l.parcela.grupo)).size + fats.length} item(ns) importado(s).`);
     // Resultado e conferência de saldo
     const res = $("#imp-result");
     res.replaceChildren();
     const nGrupos = new Set(parcNovos.map(l => l.parcela.grupo)).size;
-    res.append(el("p", "m-0 font-semibold", `${novos.length - parcNovos.length + nGrupos} lançamento(s) importado(s) para ${conta ? conta.nome : "a fatura " + cart.nome}.`));
+    res.append(el("p", "m-0 font-semibold", `${novos.length - nExtras - parcNovos.length + nGrupos} lançamento(s) importado(s) para ${conta ? conta.nome : "a fatura " + cart.nome}.`));
+    const nPcImp = sel.filter(r => r.pc && pessoaOf(r.pc.pes)).length;
+    if (nPcImp) res.append(el("p", "text-sm m-0", `${nPcImp} linha(s) ficaram "por conta de" outra pessoa e entraram nas pendências dela, em Contas. O total da fatura continua o mesmo.`));
     if (imp.nSemCat) res.append(el("p", "text-sm m-0", `${imp.nSemCat} foram para "Sem categoria". Classifique quando puder: no Resumo aparece o aviso com o atalho.`));
     if (nGrupos) res.append(el("p", "text-sm m-0", `${nGrupos} compra(s) parcelada(s) criada(s), com ${parcNovos.length - nGrupos} parcela(s) prevista(s) nas próximas faturas.`));
     if (cart && imp.fatura && imp.fatura.total != null && imp.fatura.fim) {
