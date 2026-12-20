@@ -1368,6 +1368,29 @@ body { background: var(--ui-bg); color: var(--ui-text); }
 @media (max-width: 640px) { .mode-switch { width: 100%; } .mode-switch button { flex: 1 1 0; } }
 .analise-dlg { width: min(640px, calc(100vw - 1.5rem)); max-width: calc(100vw - 1.5rem); max-height: calc(100vh - 2rem); overflow-y: auto; }
 .analise-dlg:not([open]) { display: none; }
+.an-concl { background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--radius); padding: .75rem .9rem; display: flex; flex-direction: column; gap: .4rem; }
+.an-concl h3 { margin: 0; font-size: 1rem; }
+.an-concl p { margin: 0; font-size: .875rem; color: var(--ui-text); overflow-wrap: anywhere; }
+.an-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; }
+.an-kpi { border: 1px solid var(--ui-border); border-radius: var(--radius); padding: .55rem .7rem; background: var(--ui-surface); display: flex; flex-direction: column; gap: .1rem; }
+.an-kpi b { font-size: 1.1rem; }
+.an-kpi span { font-size: .75rem; color: var(--ui-muted); }
+.an-cmp { display: grid; grid-template-columns: minmax(6rem, 10rem) 1fr auto; gap: .35rem .6rem; align-items: center; font-size: .8125rem; }
+.an-cmp .tr { position: relative; height: .6rem; background: var(--ui-border); border-radius: 99px; }
+.an-cmp .tr > span { position: absolute; left: 0; top: 0; bottom: 0; background: #94a3b8; border-radius: 99px; }
+.an-cmp .tr > i { position: absolute; top: -.2rem; bottom: -.2rem; width: 2px; background: var(--ui-text); }
+.an-cmp .n { text-align: right; white-space: nowrap; }
+.an-stack { display: flex; height: .9rem; border-radius: 99px; overflow: hidden; background: var(--ui-border); }
+.an-leg { display: flex; flex-wrap: wrap; gap: .25rem .9rem; font-size: .75rem; color: var(--ui-muted); }
+.an-leg i { display: inline-block; width: .6rem; height: .6rem; border-radius: 2px; margin-right: .3rem; }
+.an-mini { display: flex; gap: .4rem; align-items: flex-end; }
+.an-mini > div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: .15rem; font-size: .6875rem; color: var(--ui-muted); text-align: center; }
+.an-mini span.b { display: block; width: 100%; background: #94a3b8; border-radius: 4px 4px 0 0; }
+.an-tag { font-size: .6875rem; border-radius: 99px; padding: .05rem .45rem; margin-right: .4rem; background: var(--ui-border); color: var(--ui-text); }
+.an-claude-txt { border: 1px dashed var(--ui-border); border-radius: var(--radius); padding: .6rem .8rem; font-size: .875rem; }
+.an-claude-txt p { margin: 0 0 .4rem; }
+.analise-det > summary { cursor: pointer; font-weight: 600; font-size: .875rem; padding: .35rem 0; }
+.analise-det[open] > summary { margin-bottom: .5rem; }
 .analise-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .5rem; }
 .analise-list li { border: 1px solid var(--ui-border); border-radius: var(--radius); padding: .6rem .75rem; background: var(--ui-surface); color: var(--ui-text); overflow-wrap: anywhere; }
 .analise-fonte { display: block; font-size: .75rem; color: var(--ui-muted); margin-top: .25rem; }
@@ -3918,19 +3941,232 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       expCats: toList(expCur), incCats: toList(incCur),
       expVar: variacoes(expCur, expOld), incVar: variacoes(incCur, incOld) };
   }
+
+  // ---------- MVP 51: Analisar mês que explica (o que mudou, por quê e o que vem aí) ----------
+  function insightsMes(ym) {
+    const hoje = todayISO(), emAndamento = ym === hoje.slice(0, 7);
+    const dia = Number(hoje.slice(8, 10)), dias = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
+    const catOf = (id) => db.categorias.find(c => c.id === id);
+    const nomeCat = (id) => id === SEM_CAT_ID ? "Sem categoria" : (catOf(id) || { nome: "Categoria removida" }).nome;
+    const ehFixa = (l) => { const c = catOf(l.catId); return !!c && tipoDaCat(c) === "fixa"; };
+    const ehParc = (l) => !!(l.parcela && l.parcela.grupo);
+    const soma = (list) => list.reduce((t, l) => t + Number(l.cents), 0);
+    const fig = (m) => {
+      const itens = summaryExpenses(m);
+      const fixas = soma(itens.filter(ehFixa));
+      const parcAnt = summaryMode === "caixa" ? soma(itens.filter(l => ehParc(l) && Number(l.parcela.n) > 1 && !ehFixa(l))) : 0;
+      const parcTodas = summaryMode === "caixa" ? soma(itens.filter(l => ehParc(l) && !ehFixa(l))) : 0;
+      const porCat = {};
+      itens.forEach(l => { porCat[l.catId] = (porCat[l.catId] || 0) + Number(l.cents); });
+      const inc = soma(summaryIncomes(m));
+      return { m, itens, total: soma(itens), fixas, parcAnt, parcTodas, porCat, inc };
+    };
+    const cur = fig(ym);
+    // meses de comparação: os 3 antes (só os que têm despesa)
+    const ant = [1, 2, 3].map(k => fig(somaMeses(ym, -k))).filter(f => f.total > 0);
+    const nAnt = ant.length;
+    const med = (fn) => nAnt ? ant.reduce((t, f) => t + fn(f), 0) / nAnt : 0;
+    const totMed = Math.round(med(f => f.total));
+    // projeção do mês em andamento: só o gasto do dia a dia (sem fixas, parcelas, fatura de cartão) é esticado até o fim do mês
+    let tot = cur.total, projExtra = 0;
+    if (emAndamento && dia < dias) {
+      const dd = cur.itens.filter(l => !ehFixa(l) && !ehParc(l) && !(summaryMode === "caixa" && l.pagamento === "credito") && normDateMonth(l.data) === ym && l.data <= hoje);
+      projExtra = Math.round(soma(dd) * (dias / dia - 1));
+      tot += projExtra;
+    }
+    const cats = new Set(Object.keys(cur.porCat));
+    ant.forEach(f => Object.keys(f.porCat).forEach(k => cats.add(k)));
+    const fora = [...cats].map(id => {
+      const v = (cur.porCat[id] || 0) + (emAndamento ? Math.round((cur.porCat[id] || 0) > 0 && projExtra ? projCat(id) : 0) : 0);
+      const m = Math.round(med(f => f.porCat[id] || 0));
+      return { id, nome: nomeCat(id), v, med: m, dif: v - m };
+    }).filter(x => nAnt && Math.abs(x.dif) >= 10000 && (x.med === 0 || Math.abs(x.dif) / x.med >= 0.25))
+      .sort((a, b) => Math.abs(b.dif) - Math.abs(a.dif)).slice(0, 5);
+    function projCat(id) {
+      const dd = cur.itens.filter(l => l.catId === id && !ehFixa(l) && !ehParc(l) && !(summaryMode === "caixa" && l.pagamento === "credito") && normDateMonth(l.data) === ym && l.data <= hoje);
+      return Math.round(soma(dd) * (dias / dia - 1));
+    }
+    // lojas vistas nos 6 meses antes
+    const vistas = new Set(); let mesesHist = 0;
+    for (let k = 1; k <= 6; k++) { const it = summaryExpenses(somaMeses(ym, -k)); if (it.length) mesesHist++; it.forEach(l => vistas.add(lojaDe(l).chave)); }
+    const lojas = new Map();
+    cur.itens.filter(l => !ehParc(l) && !l.compraParcelada).forEach(l => {
+      const lj = lojaDe(l), x = lojas.get(lj.chave) || { chave: lj.chave, nome: lj.nome, total: 0, n: 0, maior: 0 };
+      x.total += Number(l.cents); x.n++; x.maior = Math.max(x.maior, Number(l.cents)); lojas.set(lj.chave, x);
+    });
+    const pont = [], novas = [];
+    if (mesesHist >= 1) lojas.forEach(x => {
+      if (vistas.has(x.chave)) return;
+      if (x.maior >= 30000) pont.push([x.nome, x.total]); else if (x.total >= 5000) novas.push([x.nome, x.total]);
+    });
+    pont.sort((a, b) => b[1] - a[1]); novas.sort((a, b) => b[1] - a[1]);
+    const parcNovas = cur.itens.filter(l => ehParc(l) && (summaryMode === "caixa" ? Number(l.parcela.n) === 1 : l.compraParcelada))
+      .map(l => ({ nome: (l.desc || "Compra").replace(/\s*\(parcela \d+\/\d+\)\s*$/i, ""), n: Number(l.parcela.total), mensal: summaryMode === "caixa" ? Number(l.cents) : Math.round(Number(l.parcela.valorTotal) / Number(l.parcela.total)) }));
+    // parcelas já lançadas nos próximos meses
+    const futuro = [1, 2, 3, 4, 5, 6].map(k => {
+      const m = somaMeses(ym, k);
+      return { m, v: soma(db.lancamentos.filter(l => l.tipo === "despesa" && !l.pessoaId && ehParc(l) && Number(l.cents) > 0 && mesCaixa(l) === m)) };
+    });
+    // cobranças recorrentes: mesma loja, 1 lançamento por mês, valor parecido, 2+ meses seguidos
+    const recorr = [];
+    const m1 = lojasDoMesSimples(somaMeses(ym, -1)), m2 = lojasDoMesSimples(somaMeses(ym, -2));
+    lojas.forEach(x => {
+      if (x.n !== 1 || x.total < 500) return;
+      const a = m1.get(x.chave); if (!a || a.n !== 1) return;
+      const r = x.total / a.total; if (r < 0.97 || r > 1.35) return;
+      const b = m2.get(x.chave);
+      const tag = !b || b.n !== 1 ? "nova" : (x.total > a.total * 1.03 ? "subiu de " + fmtBRL(a.total) : "");
+      recorr.push({ nome: x.nome, v: x.total, tag });
+    });
+    recorr.sort((a, b) => b.v - a.v);
+    function lojasDoMesSimples(m) {
+      const mp = new Map();
+      summaryExpenses(m).filter(l => !ehParc(l)).forEach(l => { const k = lojaDe(l).chave, x = mp.get(k) || { n: 0, total: 0 }; x.n++; x.total += Number(l.cents); mp.set(k, x); });
+      return mp;
+    }
+    // pendências
+    const semcat = cur.itens.filter(l => l.catId === SEM_CAT_ID);
+    const revisar = cur.itens.filter(l => l.revisar).length;
+    const pessoas = (db.pessoas || []).map(pp => { const R = pendenciasPessoa(pp); return { nome: pp.nome, aberto: R.pend.filter(x => !x.futura).reduce((t, x) => t + Math.max(0, x.aberto), 0) }; }).filter(x => x.aberto > 0);
+    // previsão do mês seguinte
+    const jan = emAndamento ? [1, 2, 3] : [0, 1, 2];
+    const base = jan.map(k => fig(somaMeses(ym, -k))).filter(f => f.total > 0 || f.inc > 0);
+    const recPrev = base.length ? Math.round(base.reduce((t, f) => t + f.inc, 0) / base.length) : 0;
+    const diaDia = base.length ? Math.round(base.reduce((t, f) => t + (f.total - f.fixas - f.parcTodas), 0) / base.length) : 0;
+    const fixasProx = cur.fixas, parcProx = summaryMode === "caixa" ? futuro[0].v : 0;
+    const prev = { rec: recPrev, fixasParc: fixasProx + parcProx, diaDia: 0, sobra: 0, mes: somaMeses(ym, 1) };
+    prev.diaDia = Math.max(0, diaDia);
+    prev.sobra = prev.rec - (prev.fixasParc + prev.diaDia);
+    const receita = cur.inc;
+    return { ym, emAndamento, dia, dias, cur, tot, totMed, nAnt, fora, pont, novas, parcNovas, futuro, recorr, semcat, revisar, pessoas, prev, receita,
+      sobra: receita - tot, sobraMed: Math.round(med(f => f.inc - f.total)), recMed: Math.round(med(f => f.inc)), mesesHist,
+      comprom: { fixas: cur.fixas, parc: cur.parcAnt, escolha: Math.max(0, tot - cur.fixas - cur.parcAnt) } };
+  }
+  function renderInsights(ym, host) {
+    const I = insightsMes(ym);
+    const sec = (t, ...k) => el("div", "stack gap-2", el("h3", "text-sm font-semibold m-0", t), ...k);
+    const sub = (t) => el("p", "muted text-xs m-0", t);
+    const mesTxt = monthLabel(ym).split(" de ")[0];
+    const proxTxt = monthLabel(I.prev.mes).split(" de ")[0];
+    const R = (v) => fmtBRL(Math.abs(v));
+    const lista = (...li) => el("ul", "analise-list", ...li);
+    const linha = (esq, dir) => el("li", "", el("div", "analise-row", esq, el("span", "", dir)));
+    const acima = I.tot - I.totMed, pontSoma = I.pont.reduce((t, x) => t + x[1], 0);
+    const maior = I.fora[0];
+    // 1. conclusão
+    const concl = el("div", "an-concl");
+    concl.append(el("h3", "", I.emAndamento ? `Até dia ${I.dia}: no ritmo atual, ${mesTxt} deve fechar ${R(I.tot)}` : `${mesTxt[0].toUpperCase() + mesTxt.slice(1)} fechou ${R(I.tot)} de despesas`));
+    if (I.nAnt) {
+      const p = el("p", "");
+      p.append("Isso é ", el("strong", acima > 0 ? "expense" : "income", `${R(acima)} ${acima > 0 ? "acima" : "abaixo"}`), ` do seu normal (média dos ${I.nAnt === 1 ? "mês" : I.nAnt + " meses"} antes: ${R(I.totMed)}).`);
+      if (maior) p.append(` O que mais pesou: `, el("strong", "", maior.nome), ` (${maior.dif > 0 ? "+" : "−"}${R(maior.dif)} sobre a média).`);
+      concl.append(p);
+      if (pontSoma) concl.append(el("p", "", `${R(pontSoma)} foram gastos pontuais que talvez não se repitam (${I.pont.map(x => x[0]).slice(0, 3).join(", ")}). Sem eles, o mês ficaria ${R(I.tot - pontSoma - I.totMed)} ${I.tot - pontSoma > I.totMed ? "acima" : "abaixo"} do normal.`));
+    } else {
+      concl.append(el("p", "", "Ainda não há meses anteriores com despesas para comparar. Quando houver, aqui aparece o que saiu do seu normal."));
+    }
+    if (I.receita || I.recMed) {
+      const p = el("p", "");
+      p.append(`Sobra ${I.emAndamento ? "prevista" : "do mês"}: `, el("strong", I.sobra < 0 ? "expense" : "income", (I.sobra < 0 ? "− " : "") + R(I.sobra)), I.nAnt ? ` (normal: ${I.sobraMed < 0 ? "− " : ""}${R(I.sobraMed)}).` : ".");
+      if (I.parcNovas.length) p.append(` Você começou ${I.parcNovas.length} compra(s) parcelada(s) nova(s), que já tiram ${R(I.parcNovas.reduce((t, x) => t + x.mensal, 0))} por mês dos próximos meses.`);
+      concl.append(p);
+    }
+    host.append(concl);
+    // kpis
+    const kp = (t, v, d, cls) => el("div", "an-kpi", el("span", "", t), el("b", cls || "", v), el("span", "", d || ""));
+    host.append(el("div", "an-kpis",
+      kp("Receitas", fmtBRL(I.receita), I.nAnt ? (Math.abs(I.receita - I.recMed) < 100 ? "igual ao normal" : `normal: ${fmtBRL(I.recMed)}`) : ""),
+      kp("Despesas" + (I.emAndamento ? " (projeção)" : ""), fmtBRL(I.tot), I.nAnt ? `${acima > 0 ? "+" : "−"}${R(acima)} vs. média` : "", ""),
+      kp("Sobra" + (I.emAndamento ? " prevista" : ""), (I.sobra < 0 ? "− " : "") + R(I.sobra), I.nAnt ? `normal: ${I.sobraMed < 0 ? "− " : ""}${R(I.sobraMed)}` : "", I.sobra < 0 ? "expense" : ""),
+      ...(I.emAndamento ? [kp(`Gasto até dia ${I.dia}`, fmtBRL(I.cur.total), `${Math.round(I.dia / I.dias * 100)}% do mês passou`)] : [])));
+    // 2. fora do normal
+    if (I.fora.length) {
+      const mx = Math.max(...I.fora.map(x => Math.max(x.v, x.med)), 1), g = el("div", "an-cmp");
+      I.fora.forEach(x => {
+        const tr = el("span", "tr", el("span", ""), el("i", ""));
+        tr.firstChild.style.width = (x.v / mx * 100) + "%"; tr.lastChild.style.left = (x.med / mx * 100) + "%";
+        g.append(el("span", "", x.nome), tr, el("span", "n " + (x.dif > 0 ? "expense" : "income"), `${x.dif > 0 ? "+" : "−"}${R(x.dif)}${x.med ? ` (${x.dif > 0 ? "+" : "−"}${Math.round(Math.abs(x.dif) / x.med * 100)}%)` : " (novo)"}`));
+      });
+      host.append(sec("Fora do seu normal", sub(`Barra = ${I.emAndamento ? "projeção do mês" : "este mês"}; risco = média dos meses anteriores.`), g));
+    }
+    // 3. de onde veio
+    const liOrig = [];
+    I.pont.slice(0, 4).forEach(x => liOrig.push(el("li", "", el("div", "analise-row", el("span", "", el("span", "an-tag", "pontual"), x[0]), el("span", "", fmtBRL(x[1]))))));
+    I.novas.slice(0, 4).forEach(x => liOrig.push(el("li", "", el("div", "analise-row", el("span", "", el("span", "an-tag", "loja nova"), x[0]), el("span", "", fmtBRL(x[1]))))));
+    I.parcNovas.slice(0, 4).forEach(x => liOrig.push(el("li", "", el("div", "analise-row", el("span", "", el("span", "an-tag", "parcela nova"), `${x.nome} · ${x.n}x`), el("span", "", fmtBRL(x.mensal) + "/mês")))));
+    if (liOrig.length) host.append(sec("De onde veio a diferença", el("ul", "analise-list", ...liOrig)));
+    // 4. comprometido x escolha
+    if (I.tot > 0) {
+      const c = I.comprom, pf = c.fixas / I.tot * 100, pp = c.parc / I.tot * 100, pe = Math.max(0, 100 - pf - pp);
+      const seg = (w, cor) => { const x = el("span", ""); x.style.width = w + "%"; x.style.background = cor; return x; };
+      const leg = (cor, t) => { const i = el("i", ""); i.style.background = cor; return el("span", "", i, t); };
+      host.append(sec("Comprometido × escolha", sub(`${Math.round(pf + pp)}% do mês já estava preso antes de ele começar.`),
+        el("div", "an-stack", seg(pf, "#64748b"), seg(pp, "#94a3b8"), seg(pe, "#fb7185")),
+        el("div", "an-leg", leg("#64748b", `Fixas ${fmtBRL(c.fixas)}`), leg("#94a3b8", `Parcelas de compras antigas ${fmtBRL(c.parc)}`), leg("#fb7185", `Decisões do mês ${fmtBRL(c.escolha)}`))));
+    }
+    // 5. parcelas futuras
+    const fm = Math.max(...I.futuro.map(x => x.v));
+    if (fm > 0) {
+      const mini = el("div", "an-mini");
+      I.futuro.forEach(x => { const b = el("span", "b"); b.style.height = Math.max(2, x.v / fm * 52) + "px"; mini.append(el("div", "", b, MONTHS_PT[Number(x.m.slice(5)) - 1].slice(0, 3), el("br"), fmtBRL(x.v))); });
+      host.append(sec("Parcelas que já estão nos próximos meses", sub("Quanto do seu cartão já está comprometido, mês a mês."), mini));
+    }
+    // 6. recorrentes
+    if (I.recorr.length) {
+      const tr = I.recorr.reduce((t, x) => t + x.v, 0);
+      host.append(sec("Assinaturas e cobranças recorrentes", sub(`${I.recorr.length} cobrança(s) parecida(s) em meses seguidos, ${fmtBRL(tr)} por mês (${fmtBRL(tr * 12)} por ano).`),
+        el("ul", "analise-list", ...I.recorr.slice(0, 10).map(x => el("li", "", el("div", "analise-row", el("span", "", x.nome, ...(x.tag ? [" ", el("span", "an-tag", x.tag)] : [])), el("span", "", fmtBRL(x.v))))))));
+    }
+    // 7. pendências
+    const pend = [];
+    if (I.semcat.length) pend.push(linha(`Em "Sem categoria": ${I.semcat.length} despesa(s)`, fmtBRL(I.semcat.reduce((t, l) => t + Number(l.cents), 0))));
+    if (I.revisar) pend.push(linha(`Marcadas para revisar: ${I.revisar} lançamento(s)`, ""));
+    I.pessoas.forEach(x => pend.push(linha(`${x.nome} te deve`, fmtBRL(x.aberto))));
+    if (pend.length) host.append(sec("Pendências", lista(...pend)));
+    // 8. previsão
+    const pv = I.prev;
+    if (pv.rec || pv.diaDia) host.append(sec(`Previsão para ${proxTxt}`, sub("Receitas e gastos do dia a dia pela média dos últimos meses; fixas e parcelas já lançadas."),
+      lista(linha("Receitas previstas (média)", fmtBRL(pv.rec)), linha(summaryMode === "caixa" ? "Fixas e parcelas já lançadas" : "Fixas do mês", fmtBRL(pv.fixasParc)), linha("Gastos do dia a dia (sua média)", fmtBRL(pv.diaDia)),
+        el("li", "", el("div", "analise-row", el("strong", "", "Deve sobrar"), el("strong", pv.sobra < 0 ? "expense" : "", (pv.sobra < 0 ? "− " : "") + R(pv.sobra)))))));
+    // Claude
+    const bt = el("button", "btn", "Pedir análise ao Claude"); bt.type = "button"; bt.dataset.variant = "outline"; bt.dataset.size = "sm"; bt.id = "an-claude";
+    const out = el("div", "an-claude-txt"); out.hidden = true;
+    const dica = el("span", "muted text-xs", leitor ? "O Claude lê estes números e escreve um resumo." : "Só funciona com o app aberto dentro do Claude.");
+    if (!leitor) bt.disabled = true;
+    bt.addEventListener("click", async () => {
+      if (!leitor) return;
+      bt.disabled = true; const t0 = bt.textContent; bt.textContent = "Pedindo ao Claude…";
+      const dados = { mes: monthLabel(ym), emAndamento: I.emAndamento, dia: I.dia, despesas: I.tot, mediaDespesas: I.totMed, receitas: I.receita, sobra: I.sobra, sobraNormal: I.sobraMed,
+        foraDoNormal: I.fora.map(x => ({ categoria: x.nome, valor: x.v, media: x.med })), pontuais: I.pont, lojasNovas: I.novas, parcelasNovas: I.parcNovas,
+        fixas: I.comprom.fixas, parcelasAntigas: I.comprom.parc, parcelasProximosMeses: I.futuro.map(x => x.v), recorrentes: I.recorr.map(x => ({ nome: x.nome, valor: x.v, aviso: x.tag })),
+        semCategoria: I.semcat.length, previsaoProximoMes: { receitas: I.prev.rec, fixasEParcelas: I.prev.fixasParc, diaADia: I.prev.diaDia, sobra: I.prev.sobra } };
+      const prompt = ["Você analisa o mês financeiro de uma pessoa no Brasil. Valores em centavos de real.",
+        "Escreva de 2 a 4 parágrafos curtos, em português simples, dizendo: o que explica o resultado do mês, o que merece atenção e uma sugestão prática. Não repita todos os números; cite só os que importam, em reais.",
+        "Não invente nada que não esteja nos dados. Responda só com JSON: {\"paragrafos\":[\"...\",\"...\"]}", "", JSON.stringify(dados)].join("\n");
+      try {
+        const r = await leitor.json(prompt, {});
+        const ps = r && Array.isArray(r.paragrafos) ? r.paragrafos.filter(x => typeof x === "string" && x.trim()) : [];
+        out.replaceChildren(el("strong", "", "Análise do Claude:"), ...(ps.length ? ps : ["O Claude não devolveu texto desta vez."]).map(x => el("p", "", x)));
+        out.hidden = false;
+      } catch (e) { toast("Não consegui falar com o Claude agora. Tente de novo.", "error"); }
+      bt.disabled = false; bt.textContent = t0;
+    });
+    host.append(el("div", "row gap-2 items-center", bt, dica), out);
+  }
   function renderAnalysis(ym) {
     const a = buildAnalysis(ym);
     const { cur, old } = a;
     $("#analise-title").textContent = "Análise do mês — " + monthLabel(ym);
-    $("#analise-sub").textContent = (summaryMode === "competencia" ? "Regime: Competência" : "Regime: Caixa") + ". Observações geradas por regras locais a partir dos lançamentos salvos neste navegador.";
+    $("#analise-sub").textContent = (summaryMode === "competencia" ? "Regime: Competência" : "Regime: Caixa") + ". Regras locais, a partir dos lançamentos salvos. O texto do Claude só aparece se você pedir.";
     const body = $("#analise-body");
     body.replaceChildren();
+    const det = el("details", "analise-det", el("summary", "", "Números e comparação detalhada"));
     const section = (title, ...kids) => el("div", "stack gap-2", el("h3", "text-sm font-semibold m-0", title), ...kids);
     const signed = (v) => (v > 0 ? "+ " : v < 0 ? "− " : "") + fmtBRL(Math.abs(v));
     const pctTxt = (diff, base) => (base ? ` (${diff > 0 ? "+" : ""}${Math.round(diff / Math.abs(base) * 100)}%)` : "");
     if (!a.hasCur) {
       body.append(el("div", "empty-state", el("strong", "", "Sem lançamentos neste mês"), "Registre receitas e despesas para gerar a análise."));
-    }
+    } else { renderInsights(ym, body); }
 
     // 1. Visão geral: receitas, despesas e saldo
     const linhas = [
@@ -3938,7 +4174,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       { nome: "Despesas", v: cur.totalExp, p: old.totalExp, cls: "expense", n: cur.exp.length },
       { nome: "Saldo", v: cur.saldo, p: old.saldo, cls: cur.saldo < 0 ? "expense" : "income", n: null }
     ];
-    body.append(section("Visão geral",
+    det.append(section("Visão geral",
       el("ul", "analise-list", ...linhas.map(x => el("li", "",
         el("div", "analise-row", el("strong", "", x.nome), el("strong", x.cls, (x.nome === "Saldo" && x.v < 0 ? "− " : "") + fmtBRL(Math.abs(x.v)))),
         el("span", "analise-fonte", x.n === null ? "Receitas menos despesas" : `${x.n} lançamento(s)`))))));
@@ -3965,34 +4201,35 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
           el("span", "analise-fonte", `${monthLabel(a.prev)}: ${fmtBRL(v.old)} · ${monthLabel(ym)}: ${fmtBRL(v.cur)}`)))) ] : [];
       comp.push(...varList("Despesas que mais mudaram", a.expVar), ...varList("Receitas que mais mudaram", a.incVar));
     }
-    body.append(section("Comparação com o mês anterior", ...comp));
+    det.append(section("Comparação com o mês anterior", ...comp));
 
     // 3. Categorias
     const catList = (list, total, vazio) => list.length
       ? el("ul", "analise-list", ...list.map(c => el("li", "", el("div", "analise-row", el("span", "", c.nome), el("span", "", fmtBRL(c.total))),
           el("span", "analise-fonte", `${Math.round(c.total / total * 100)}% do total de ${fmtBRL(total)}`))))
       : el("p", "text-sm m-0", vazio);
-    body.append(section("Receitas por categoria", catList(a.incCats, cur.totalInc, "Nenhuma receita neste mês.")));
-    body.append(section("Receitas por classificação", catList(recClasseTotais(cur.inc), cur.totalInc, "Nenhuma receita neste mês.")));
+    det.append(section("Receitas por categoria", catList(a.incCats, cur.totalInc, "Nenhuma receita neste mês.")));
+    det.append(section("Receitas por classificação", catList(recClasseTotais(cur.inc), cur.totalInc, "Nenhuma receita neste mês.")));
     const invA = invMes(ym);
-    if (invA.aplicado || invA.resgatado) body.append(section("Investimentos",
+    if (invA.aplicado || invA.resgatado) det.append(section("Investimentos",
       el("ul", "analise-list",
         el("li", "", el("div", "analise-row", el("span", "", "↓ Aplicado"), el("span", "invest", fmtBRL(invA.aplicado)))),
         el("li", "", el("div", "analise-row", el("span", "", "↑ Resgatado"), el("span", "resgate", fmtBRL(invA.resgatado)))),
         el("li", "", el("div", "analise-row", el("span", "", "Investido no mês"), el("span", invA.liquido < 0 ? "resgate" : "invest", (invA.liquido < 0 ? "− " : "") + fmtBRL(Math.abs(invA.liquido)))),
           el("span", "analise-fonte", invA.liquido < 0 ? "Saiu mais dinheiro dos investimentos do que entrou: houve resgate para cobrir gastos ou para outro uso." : cur.totalInc ? `${Math.round(invA.liquido / cur.totalInc * 100)}% da receita do mês.` : "")))));
-    body.append(section("Despesas por categoria", catList(a.expCats, cur.totalExp, "Nenhuma despesa neste mês.")));
-    body.append(section("Maiores despesas",
+    det.append(section("Despesas por categoria", catList(a.expCats, cur.totalExp, "Nenhuma despesa neste mês.")));
+    det.append(section("Maiores despesas",
       a.top.length
         ? el("ul", "analise-list", ...a.top.map(l => el("li", "", el("div", "analise-row", el("span", "", (l.desc || "Sem descrição") + " · " + fmtDate(l.data)), el("span", "", fmtBRL(Number(l.cents)))),
             el("span", "analise-fonte", (db.categorias.find(c => c.id === l.catId) || { nome: "Categoria removida" }).nome))))
         : el("p", "text-sm m-0", "Nenhuma despesa para listar.")));
-    body.append(section("Observações objetivas", el("ul", "analise-list", ...a.obs.map(o => el("li", "", o.texto, el("span", "analise-fonte", "Base: " + o.fonte))))));
-    body.append(el("p", "mode-note", (summaryMode === "competencia"
+    det.append(section("Observações objetivas", el("ul", "analise-list", ...a.obs.map(o => el("li", "", o.texto, el("span", "analise-fonte", "Base: " + o.fonte))))));
+    det.append(el("p", "mode-note", (summaryMode === "competencia"
       ? "Competência: compras parceladas contam uma vez, no mês da compra. "
       : "Caixa: parcelas contam no mês em que vencem. ")
       + (summaryMode === "competencia" ? "Receitas contam no mês de referência, quando informado; sem ele, no mês da data. " : "Receitas contam no mês em que foram recebidas. ")
       + "Resgate de investimento não entra nas receitas. Nenhuma inferência externa é feita."));
+    if (a.hasCur) body.append(det);
     $("#dlg-analise").showModal();
   }
   $("#btn-analisar-mes").addEventListener("click", () => renderAnalysis($("#resumo-mes").value || currentMonth));
