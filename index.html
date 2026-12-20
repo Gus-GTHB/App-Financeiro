@@ -2715,6 +2715,14 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
           <span class="field-error" id="err-pessoa-nome"></span>
         </div>
         <div class="field">
+          <label for="pessoa-tipo" class="text-sm font-medium">Tipo</label>
+          <select class="input" id="pessoa-tipo">
+            <option value="pessoa">Pessoa que vai me reembolsar</option>
+            <option value="trabalho">Trabalho (não cobrar)</option>
+          </select>
+          <span class="text-xs muted" id="pessoa-tipo-dica">O que você paga por ela vira pendência, para ir abatendo quando ela pagar.</span>
+        </div>
+        <div class="field" id="pessoa-situacao-wrap">
           <label for="pessoa-situacao" class="text-sm font-medium">Já tem algo pendente com essa pessoa?</label>
           <select class="input" id="pessoa-situacao">
             <option value="zero">Não, começa do zero</option>
@@ -4040,7 +4048,9 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     // pendências
     const semcat = cur.itens.filter(l => l.catId === SEM_CAT_ID);
     const revisar = cur.itens.filter(l => l.revisar).length;
-    const pessoas = (db.pessoas || []).map(pp => { const R = pendenciasPessoa(pp); return { nome: pp.nome, aberto: R.pend.filter(x => !x.futura).reduce((t, x) => t + Math.max(0, x.aberto), 0) }; }).filter(x => x.aberto > 0);
+    const pessoas = (db.pessoas || []).filter(pp => !ehTrabalho(pp)).map(pp => { const R = pendenciasPessoa(pp); return { nome: pp.nome, aberto: R.pend.filter(x => !x.futura).reduce((t, x) => t + Math.max(0, x.aberto), 0) }; }).filter(x => x.aberto > 0);
+    const trabalho = db.lancamentos.filter(l => l.tipo === "despesa" && l.pessoaId && ehTrabalho(pessoaOf(l.pessoaId)) && (l.pagamento === "credito" && l.cartaoId ? mesCaixa(l) : normDateMonth(l.data)) === ym)
+      .reduce((t, l) => t + Number(l.cents), 0);
     // previsão do mês seguinte
     const jan = emAndamento ? [1, 2, 3] : [0, 1, 2];
     const base = jan.map(k => fig(somaMeses(ym, -k))).filter(f => f.total > 0 || f.inc > 0);
@@ -4051,7 +4061,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     prev.diaDia = Math.max(0, diaDia);
     prev.sobra = prev.rec - (prev.fixasParc + prev.diaDia);
     const receita = cur.inc;
-    return { ym, emAndamento, dia, dias, cur, tot, totMed, nAnt, fora, pont, novas, parcNovas, futuro, recorr, semcat, revisar, pessoas, prev, receita,
+    return { ym, emAndamento, dia, dias, cur, tot, totMed, nAnt, fora, pont, novas, parcNovas, futuro, recorr, semcat, revisar, pessoas, trabalho, prev, receita,
       sobra: receita - tot, sobraMed: Math.round(med(f => f.inc - f.total)), recMed: Math.round(med(f => f.inc)), mesesHist,
       comprom: { fixas: cur.fixas, parc: cur.parcAnt, escolha: Math.max(0, tot - cur.fixas - cur.parcAnt) } };
   }
@@ -4135,6 +4145,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (I.semcat.length) pend.push(linha(`Em "Sem categoria": ${I.semcat.length} despesa(s)`, fmtBRL(I.semcat.reduce((t, l) => t + Number(l.cents), 0))));
     if (I.revisar) pend.push(linha(`Marcadas para revisar: ${I.revisar} lançamento(s)`, ""));
     I.pessoas.forEach(x => pend.push(linha(`${x.nome} te deve`, fmtBRL(x.aberto))));
+    if (I.trabalho) pend.push(linha("Gastos do trabalho pagos por você neste mês (sem cobrança)", fmtBRL(I.trabalho)));
     if (pend.length) host.append(sec("Pendências", lista(...pend)));
     // 8. previsão
     const pv = I.prev;
@@ -5537,9 +5548,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   function recPesFill(escolhido) {
     const sel = $("#rec-pes");
     sel.replaceChildren();
-    (db.pessoas || []).forEach(pp => { const o = el("option", "", pp.nome); o.value = pp.id; sel.append(o); });
+    const lista = (db.pessoas || []).filter(pp => !ehTrabalho(pp));
+    lista.forEach(pp => { const o = el("option", "", pp.nome); o.value = pp.id; sel.append(o); });
     const n = el("option", "", "↔ Cadastrar pessoa…"); n.value = "novo"; sel.append(n);
-    sel.value = escolhido && pessoaOf(escolhido) ? escolhido : ((db.pessoas || [])[0] ? db.pessoas[0].id : "novo");
+    sel.value = escolhido && pessoaOf(escolhido) && !ehTrabalho(pessoaOf(escolhido)) ? escolhido : (lista[0] ? lista[0].id : "novo");
   }
   function recPesUI(alvoIni) {
     const on = $("#rec-pes-on").checked;
@@ -7703,7 +7715,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const total = getTotal(), pp = pessoaOf(r.pc.pes);
       const tocou = () => { r.pc.sug = false; pcAplicarCat(r); draw(); onChange(); };
       const sel = el("select", "input"); sel.setAttribute("aria-label", "Pessoa");
-      (db.pessoas || []).forEach(x => { const o = el("option", "", x.nome); o.value = x.id; sel.append(o); });
+      (db.pessoas || []).forEach(x => { const o = el("option", "", x.nome + (ehTrabalho(x) ? " (trabalho, não cobrar)" : "")); o.value = x.id; sel.append(o); });
       const on = el("option", "", "+ Cadastrar pessoa…"); on.value = "__novo"; sel.append(on);
       sel.value = r.pc.pes;
       sel.addEventListener("change", () => {
@@ -7729,9 +7741,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const resTxt = () => {
         const e = pcParte(r, getTotal()), t = getTotal(), nm = pessoaOf(r.pc.pes);
         if (!nm) return "";
-        if (r.pc.modo === "tudo") return `Tudo é de ${nm.nome}: ${fmtBRL(t)} saem das suas despesas e entram nas pendências dela.`;
+        const trab = ehTrabalho(nm), fim = trab ? ` Fica em "Gastos do trabalho pagos por mim", sem cobrança.` : "";
+        if (r.pc.modo === "tudo") return trab ? `Tudo é do trabalho: ${fmtBRL(t)} saem das suas despesas.${fim}` : `Tudo é de ${nm.nome}: ${fmtBRL(t)} saem das suas despesas e entram nas pendências dela.`;
         if (!(e > 0 && e < t)) return "";
-        return `Sua parte ${fmtBRL(t - e)} · ${nm.nome} ${fmtBRL(e)}.` + (r.parc ? ` Vale para as parcelas que faltam.` : "");
+        return `Sua parte ${fmtBRL(t - e)} · ${nm.nome} ${fmtBRL(e)}.` + fim + (r.parc ? ` Vale para as parcelas que faltam.` : "");
       };
       const res = el("div", "", resTxt());
       const err = el("div", "field-error m-0", r.pc.modo === "outro" ? pcErro(r, total) : "");
@@ -8097,7 +8110,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const st = { pes: db.pessoas[0].id, modo: "tudo", lembrar: false };
     const draw = () => {
       box.replaceChildren();
-      const sel = el("select", "input"); db.pessoas.forEach(x => { const o = el("option", "", x.nome); o.value = x.id; sel.append(o); }); sel.value = st.pes;
+      const sel = el("select", "input"); db.pessoas.forEach(x => { const o = el("option", "", x.nome + (ehTrabalho(x) ? " (trabalho, não cobrar)" : "")); o.value = x.id; sel.append(o); }); sel.value = st.pes;
       sel.addEventListener("change", () => { st.pes = sel.value; });
       const seg = el("span", "pc-seg");
       [["tudo", "Tudo"], ["metade", "Metade"]].forEach(([k, t]) => { const b = el("button", "", t); b.type = "button"; b.setAttribute("aria-pressed", String(st.modo === k)); b.addEventListener("click", () => { st.modo = k; draw(); }); seg.append(b); });
@@ -8290,7 +8303,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const nGrupos = new Set(parcNovos.map(l => l.parcela.grupo)).size;
     res.append(el("p", "m-0 font-semibold", `${novos.length - nExtras - parcNovos.length + nGrupos} lançamento(s) importado(s) para ${conta ? conta.nome : "a fatura " + cart.nome}.`));
     const nPcImp = sel.filter(r => r.pc && pessoaOf(r.pc.pes)).length;
-    if (nPcImp) res.append(el("p", "text-sm m-0", `${nPcImp} linha(s) ficaram "por conta de" outra pessoa e entraram nas pendências dela, em Contas. O total da fatura continua o mesmo.`));
+    if (nPcImp) res.append(el("p", "text-sm m-0", `${nPcImp} linha(s) ficaram "por conta de" outra pessoa ou do trabalho: as de pessoas entraram nas pendências, em Contas, e as do trabalho em "Gastos do trabalho pagos por mim". O total da fatura continua o mesmo.`));
     if (imp.nSemCat) res.append(el("p", "text-sm m-0", `${imp.nSemCat} foram para "Sem categoria". Classifique quando puder: no Resumo aparece o aviso com o atalho.`));
     if (nGrupos) res.append(el("p", "text-sm m-0", `${nGrupos} compra(s) parcelada(s) criada(s), com ${parcNovos.length - nGrupos} parcela(s) prevista(s) nas próximas faturas.`));
     if (cart && imp.fatura && imp.fatura.total != null && imp.fatura.fim) {
@@ -8425,8 +8438,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     itens.push({ k: "patrimonio", t: "Bens e dívidas atualizados no Patrimônio",
       d: bensV.length || dvs.length ? `${bensV.length} bem(ns) e ${dvs.length} dívida(s). Atualização mais antiga: ${datas.length ? fmtDate(datas[0]) : "nenhuma"}.` : "Nenhum bem ou dívida cadastrado. Cadastre o carro, imóveis e financiamentos.",
       ir: ["Abrir Patrimônio", () => irPara("patrimonio")] });
-    const pes = (db.pessoas || []).filter(p => pessoaSaldo(p, fim, "data") !== 0);
-    if ((db.pessoas || []).length) itens.push({ k: "pessoas", t: "Acertos com pessoas conferidos", d: pes.length ? `${pes.length} pessoa(s) com saldo em aberto em 31/12.` : "Tudo acertado em 31/12.",
+    const pes = (db.pessoas || []).filter(p => !ehTrabalho(p) && pessoaSaldo(p, fim, "data") !== 0);
+    if ((db.pessoas || []).filter(p => !ehTrabalho(p)).length) itens.push({ k: "pessoas", t: "Acertos com pessoas conferidos", d: pes.length ? `${pes.length} pessoa(s) com saldo em aberto em 31/12.` : "Tudo acertado em 31/12.",
       ir: ["Abrir Contas", () => irPara("contas", () => $("#pessoas-panel").scrollIntoView({ behavior: "smooth" }))] });
     const metas = db.categorias.filter(c => c.tipo === "despesa" && c.meta).length;
     itens.push({ k: "metas", t: `Metas de ${prox} definidas`, d: metas ? `${metas} categoria(s) com meta. Confira se valem para ${prox}.` : "Nenhuma meta ainda. O app sugere valores pela média dos últimos meses.",
@@ -9178,6 +9191,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   //   receita com pessoaId = "Recebido de" (você passa a dever); despesa com pessoaId = "Por conta de" (abate ou vira a receber).
   const pessoaOf = (id) => (db.pessoas || []).find(p => p.id === id) || null;
   const pessoaLancs = (id) => db.lancamentos.filter(l => l.pessoaId === id);
+  // Pessoa do tipo "Trabalho": gasto pago por você que não é cobrado de volta. Não gera pendência nem saldo, só o quadro "Gastos do trabalho pagos por mim".
+  const ehTrabalho = (p) => !!p && p.tipo === "trabalho";
   const efeitoPessoa = (l) => (l.tipo === "despesa" ? 1 : -1) * (Number(l.cents) || 0);
   const dataCompraL = (l) => (l.parcela && l.parcela.dataCompra) || l.data;
   // modo "data": pelo dia em que o dinheiro sai/entra (parcelas futuras ainda não contam);
@@ -9188,7 +9203,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   }
   function pessoasTotais(d, modo) {
     let receber = 0, devo = 0;
-    (db.pessoas || []).forEach(p => { const s = pessoaSaldo(p, d, modo); if (s > 0) receber += s; else devo -= s; });
+    (db.pessoas || []).filter(p => !ehTrabalho(p)).forEach(p => { const s = pessoaSaldo(p, d, modo); if (s > 0) receber += s; else devo -= s; });
     return { receber, devo };
   }
 
@@ -9238,7 +9253,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   const textoSaldoPessoa = (p, s) => (s > 0 ? `${p.nome} te deve` : s < 0 ? `Você deve a ${p.nome}` : "Tudo acertado");
   function addPessoaOpts(sel, tipo, comNova) {
     const og = el("optgroup"); og.label = tipo === "despesa" ? "Não é sua despesa (acerto com pessoas)" : "Não é sua receita (acerto com pessoas)";
-    (db.pessoas || []).forEach(p => { const o = el("option", "", (tipo === "despesa" ? "↔ Por conta de · " : "↔ Recebido de · ") + p.nome); o.value = "pes:" + p.id; og.append(o); });
+    (db.pessoas || []).filter(p => tipo === "despesa" || !ehTrabalho(p)).forEach(p => { const o = el("option", "", (tipo === "despesa" ? "↔ Por conta de · " : "↔ Recebido de · ") + p.nome + (ehTrabalho(p) ? " (trabalho, não cobrar)" : "")); o.value = "pes:" + p.id; og.append(o); });
     if (comNova) { const o = el("option", "", "↔ Cadastrar pessoa…"); o.value = "pes:novo"; og.append(o); }
     if (og.children.length) sel.append(og);
   }
@@ -9256,19 +9271,28 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     $("#pessoa-situacao").value = s > 0 ? "receber" : s < 0 ? "devo" : "zero";
     $("#pessoa-valor").value = s ? centsToInput(Math.abs(s)) : "";
     $("#pessoa-data").value = p && p.dataSaldo ? p.dataSaldo : todayISO();
+    $("#pessoa-tipo").value = p && p.tipo === "trabalho" ? "trabalho" : "pessoa";
     syncPessoaSit();
     clearErrors(["err-pessoa-nome", "err-pessoa-valor"]);
     $("#dlg-pessoa").showModal();
     setTimeout(() => $("#pessoa-nome").focus(), 30);
   }
-  function syncPessoaSit() { $("#pessoa-valor-wrap").hidden = $("#pessoa-situacao").value === "zero"; }
+  function syncPessoaSit() {
+    const trab = $("#pessoa-tipo").value === "trabalho";
+    $("#pessoa-situacao-wrap").hidden = trab;
+    $("#pessoa-valor-wrap").hidden = trab || $("#pessoa-situacao").value === "zero";
+    $("#pessoa-tipo-dica").textContent = trab ? "O que você paga pelo trabalho sai das suas despesas e fica em \"Gastos do trabalho pagos por mim\", sem cobrança e sem pendência."
+      : "O que você paga por ela vira pendência, para ir abatendo quando ela pagar.";
+  }
   $("#pessoa-situacao").addEventListener("change", syncPessoaSit);
+  $("#pessoa-tipo").addEventListener("change", syncPessoaSit);
   $("#btn-new-pessoa").addEventListener("click", () => openPessoa(null));
   $("#dlg-pessoa").addEventListener("close", () => { const f = aoSalvarPessoa; aoSalvarPessoa = null; if (f && f.cancel) f(null); });
   $("#form-pessoa").addEventListener("submit", (e) => {
     e.preventDefault();
     clearErrors(["err-pessoa-nome", "err-pessoa-valor"]);
-    const nome = $("#pessoa-nome").value.trim(), sit = $("#pessoa-situacao").value;
+    const trabalho = $("#pessoa-tipo").value === "trabalho";
+    const nome = $("#pessoa-nome").value.trim(), sit = trabalho ? "zero" : $("#pessoa-situacao").value;
     const v = sit === "zero" ? 0 : parseCents($("#pessoa-valor").value);
     let ok = true;
     if (!nome) { $("#err-pessoa-nome").textContent = "Informe o nome ou apelido, como Mãe."; ok = false; }
@@ -9276,7 +9300,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (v === null) { $("#err-pessoa-valor").textContent = "Informe o valor, por exemplo 300,00."; ok = false; }
     if (!ok) return;
     const antes = db.pessoas, orig = editingPessoaId ? pessoaOf(editingPessoaId) : null;
-    const p = Object.assign({}, orig || { id: "h" + Date.now() + Math.floor(Math.random() * 1000) }, { nome, saldoInicial: sit === "devo" ? -v : v, dataSaldo: $("#pessoa-data").value || todayISO() });
+    const p = Object.assign({}, orig || { id: "h" + Date.now() + Math.floor(Math.random() * 1000) }, { nome, saldoInicial: sit === "devo" ? -v : v, dataSaldo: $("#pessoa-data").value || todayISO(), tipo: trabalho ? "trabalho" : "pessoa" });
     db.pessoas = orig ? antes.map(x => (x.id === orig.id ? p : x)) : antes.concat(p);
     if (!save()) { db.pessoas = antes; $("#err-pessoa-nome").textContent = "Não foi possível salvar. Tente novamente."; return; }
     const f = aoSalvarPessoa; aoSalvarPessoa = null;
@@ -9325,14 +9349,15 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     aviso.hidden = !t.devo;
     aviso.replaceChildren();
     if (t.devo) {
-      const quem = db.pessoas.map(p => [p, pessoaSaldo(p, hoje, "data")]).filter(([, s]) => s < 0).map(([p, s]) => `${p.nome} ${fmtBRL(-s)}`).join(", ");
+      const quem = db.pessoas.filter(p => !ehTrabalho(p)).map(p => [p, pessoaSaldo(p, hoje, "data")]).filter(([, s]) => s < 0).map(([p, s]) => `${p.nome} ${fmtBRL(-s)}`).join(", ");
       aviso.append(el("strong", "", `${fmtBRL(t.devo)} do seu saldo é de terceiros`), ` (${quem}). Esse dinheiro está nas suas contas, mas ainda vai ser usado para pagar o que é deles.`);
     }
+    const trabs = db.pessoas.filter(ehTrabalho);
     if (!db.pessoas.length) {
       box.append(el("p", "text-sm muted m-0", "Ninguém cadastrado. Use quando receber dinheiro de alguém para pagar algo por essa pessoa (ou o contrário). Esses valores não entram nas suas receitas e despesas."));
       return;
     }
-    db.pessoas.forEach(p => {
+    db.pessoas.filter(p => !ehTrabalho(p)).forEach(p => {
       const sHoje = pessoaSaldo(p, hoje, "data"), sFim = pessoaSaldo(p, null);
       const R = pendenciasPessoa(p, hoje);
       const todas = !!pessoasVerTodas[p.id];
@@ -9367,6 +9392,30 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         wrap, R.pend.length || R.pags.length ? det : "",
         el("div", "row gap-1 mt-1", ...acoes)));
     });
+    trabs.forEach(p => box.append(cardTrabalho(p)));
+  }
+  // "Gastos do trabalho pagos por mim": despesas por conta do trabalho, sem cobrança e sem pendência.
+  function cardTrabalho(p) {
+    const ls = pessoaLancs(p.id).filter(l => l.tipo === "despesa").slice().sort((a, b) => b.data.localeCompare(a.data));
+    const mesDe = (l) => (l.pagamento === "credito" && l.cartaoId ? mesCaixa(l) : normDateMonth(l.data));
+    const porMes = {};
+    ls.forEach(l => { const m = mesDe(l); (porMes[m] = porMes[m] || []).push(l); });
+    const meses = Object.keys(porMes).sort().reverse();
+    const tot = (arr) => arr.reduce((t, l) => t + Number(l.cents), 0);
+    const mesAtual = currentMonth;
+    const card = el("div", "pes-card stack gap-1",
+      el("div", "linha", el("span", "font-semibold", "Gastos do trabalho pagos por mim · " + p.nome), el("span", "font-semibold", fmtBRL(tot(porMes[mesAtual] || [])))),
+      el("div", "text-xs muted", `Este mês (${monthLabel(mesAtual)}). Total de tudo: ${fmtBRL(tot(ls))}. Saem das suas despesas, não geram cobrança nem pendência.`));
+    if (!ls.length) card.append(el("p", "text-xs muted m-0", "Nenhum gasto ainda. Na fatura, use o ↔ da linha e escolha este nome."));
+    meses.slice(0, 12).forEach((m, i) => {
+      const det = el("details", "mt-1"); if (i === 0) det.open = true;
+      det.append(el("summary", "text-xs", `${monthLabel(m)} · ${fmtBRL(tot(porMes[m]))} (${porMes[m].length})`));
+      const tb = el("table", "pes-ext"); const th = el("tr"); ["Data", "O quê", "Valor"].forEach((t, k) => th.append(el("th", k > 1 ? "n" : "", t))); tb.append(th);
+      porMes[m].forEach(l => tb.append(el("tr", "", el("td", "", fmtDate(l.data)), el("td", "", (l.desc || "Sem descrição") + (l.parcela ? ` (parcela ${l.parcela.n}/${l.parcela.total})` : "")), el("td", "n", fmtBRL(Number(l.cents))))));
+      det.append(tb); card.append(det);
+    });
+    card.append(el("div", "row gap-1 mt-1", btnPat("Editar", "ghost", () => openPessoa(p.id)), btnPat("Excluir", "ghost", () => confirmDeletePessoa(p.id))));
+    return card;
   }
 
   function renderSemCat() {
