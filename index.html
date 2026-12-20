@@ -1461,6 +1461,65 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
   .panel, .card, .hero-card { border: 1px solid #999 !important; background: #fff !important; color: #000 !important; }
   .hero-value, .income, .expense { color: #000 !important; }
 }
+/* ---------- Categorias em árvore (MVP 43) ---------- */
+.ct-tools { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-bottom: .75rem; }
+.ct-tools input { flex: 1 1 14rem; min-height: 2.5rem; }
+.ct-nota { margin: -.25rem 0 .75rem; }
+details.ct-tipo { border: 1px solid var(--ui-border); border-radius: 12px; margin-bottom: .6rem; background: var(--ui-surface); overflow: hidden; }
+details.ct-tipo > summary { list-style: none; cursor: pointer; padding: .7rem .85rem; display: flex; gap: .6rem; align-items: baseline; background: var(--ui-surface-2); }
+details.ct-tipo > summary::-webkit-details-marker { display: none; }
+.ct-chev { display: inline-block; width: .8rem; transition: transform .15s; color: var(--ui-muted); }
+details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
+.ct-tipo-n { font-weight: 700; font-size: 1rem; color: #9f1239; }
+:root[data-mode="dark"] .ct-tipo-n { color: #fda4af; }
+.ct-tipo-d { color: var(--ui-muted); font-size: .8rem; flex: 1; }
+.ct-tot { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ct-grupo { border-top: 1px solid var(--ui-border); padding: .35rem .85rem .6rem; }
+.ct-grupo.ct-drop { background: #ffe4e6; }
+:root[data-mode="dark"] .ct-grupo.ct-drop { background: rgba(244,63,94,.15); }
+.ct-g-head { display: flex; align-items: center; gap: .5rem; padding: .35rem 0; }
+.ct-g-nome { font-weight: 600; color: #9f1239; background: none; border: 0; padding: .1rem .25rem; border-radius: 6px; cursor: pointer; text-align: left; font-size: .95rem; }
+:root[data-mode="dark"] .ct-g-nome { color: #fda4af; }
+.ct-g-nome:hover { text-decoration: underline; }
+.ct-g-nome.ct-sem { color: var(--ui-muted); cursor: default; text-decoration: none; }
+.ct-g-head .ct-tot { margin-left: auto; font-size: .82rem; }
+.ct-cat { display: flex; align-items: center; gap: .5rem; padding: .3rem .5rem; border-radius: 8px; margin-left: .6rem; }
+.ct-cat:hover { background: var(--ui-surface-2); }
+.ct-cat.ct-dragging { opacity: .4; }
+.ct-grip { cursor: grab; color: var(--ui-muted); user-select: none; padding: 0 .1rem; }
+.ct-nome { background: none; border: 0; padding: .1rem .25rem; border-radius: 6px; cursor: pointer; text-align: left; color: var(--ui-text); font-size: .92rem; }
+.ct-nome:hover { text-decoration: underline; }
+.ct-info { color: var(--ui-muted); font-size: .75rem; margin-left: auto; white-space: nowrap; }
+.ct-val { width: 6.2rem; text-align: right; font-variant-numeric: tabular-nums; font-size: .88rem; }
+.ct-menu-btn { border: 0; background: none; cursor: pointer; width: 2rem; height: 2rem; border-radius: 8px; color: var(--ui-muted); font-size: 1.1rem; line-height: 1; flex: none; }
+.ct-menu-btn:hover { background: var(--ui-hover); }
+.ct-add { border: 1px dashed var(--ui-border); background: none; border-radius: 8px; padding: .3rem .65rem; margin: .35rem 0 0 1.1rem; color: var(--ui-muted); cursor: pointer; font-size: .8rem; }
+.ct-add:hover { color: #9f1239; border-color: #9f1239; }
+.ct-add.ct-add-g { margin-left: 0; }
+.ct-pop { position: fixed; z-index: 60; background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: .35rem; min-width: 12rem; }
+.ct-pop button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: .55rem .65rem; border-radius: 7px; cursor: pointer; color: var(--ui-text); font-size: .9rem; }
+.ct-pop button:hover { background: var(--ui-surface-2); }
+.ct-pop button[disabled] { opacity: .5; cursor: default; }
+.ct-undo { position: fixed; left: 50%; bottom: 1.1rem; transform: translateX(-50%); background: #141821; color: #fff; border-radius: 12px; padding: .6rem .75rem .6rem 1rem; display: flex; gap: .75rem; align-items: center; box-shadow: 0 10px 30px rgba(0,0,0,.25); z-index: 70; max-width: calc(100vw - 1.5rem); font-size: .9rem; }
+.ct-undo button { background: none; border: 0; color: #fda4af; font-weight: 700; cursor: pointer; min-height: 2.2rem; }
+.ct-migr { border: 1px solid #fcd34d; background: #fffbeb; color: #78350f; border-radius: 12px; padding: .75rem .9rem; margin-bottom: .75rem; font-size: .88rem; }
+:root[data-mode="dark"] .ct-migr { background: rgba(251,191,36,.1); color: #fde68a; border-color: rgba(251,191,36,.4); }
+.ct-migr ul { margin: .4rem 0 0; padding-left: 1.1rem; max-height: 16rem; overflow: auto; }
+.ct-migr details summary { cursor: pointer; font-weight: 600; margin-top: .35rem; }
+/* Receitas: linha de cores própria (verde, ou a cor escolhida em Cores) */
+.ct-panel[data-flow="receita"] details.ct-tipo { border-color: var(--ui-rec-border); }
+.ct-panel[data-flow="receita"] details.ct-tipo > summary { background: var(--ui-rec-bg); }
+.ct-panel[data-flow="receita"] .ct-tipo-n, .ct-panel[data-flow="receita"] .ct-g-nome:not(.ct-sem), .ct-panel[data-flow="receita"] .ct-tot { color: var(--ui-rec-text); }
+.ct-panel[data-flow="receita"] .ct-grupo { border-top-color: var(--ui-rec-border); }
+.ct-panel[data-flow="receita"] .ct-grupo.ct-drop { background: var(--ui-rec-hover); }
+.ct-panel[data-flow="receita"] .ct-add:hover { color: var(--ui-rec-text); border-color: var(--ui-rec-border); }
+.ct-panel[data-flow="receita"] .ct-cat:hover { background: var(--ui-rec-bg); }
+.ct-panel[data-flow="receita"] details.ct-tipo.ct-fora > summary { background: var(--ui-surface-2); }
+.ct-panel[data-flow="receita"] details.ct-tipo.ct-fora .ct-tipo-n { color: var(--ui-muted); }
+.ct-panel[data-flow="receita"] #btn-new-cat, .ct-panel[data-flow="receita"] .ct-tools .btn { color: var(--ui-rec-text); border-color: var(--ui-rec-border); }
+.ct-panel[data-flow="receita"] #btn-new-cat:hover, .ct-panel[data-flow="receita"] .ct-tools .btn:hover { background: var(--ui-rec-hover); }
+#dlg-ct[data-flow="receita"] #ct-dlg-ok { background: var(--ui-rec-sel); color: var(--ui-rec-sel-text); border-color: var(--ui-rec-sel); }
+@media (max-width: 640px) { .ct-val { width: 5rem; font-size: .8rem; } .ct-info { display: none; } .ct-val { margin-left: auto; } .ct-cat { margin-left: 0; } }
 </style>
 </head>
 <body>
@@ -1786,17 +1845,27 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
     <div class="row between items-center mb-4">
       <div>
         <h2 class="text-2xl font-bold m-0">Categorias</h2>
-        <p class="muted text-sm mt-1 mb-0">Organize despesas e receitas em Grupo → Categoria antes de lançá-las.</p>
-      </div>
-      <div class="row gap-2 no-print">
-        <button class="btn" data-variant="outline" id="btn-new-grp">Criar grupo</button>
+        <p class="muted text-sm mt-1 mb-0">Despesas e receitas em árvore: tipo › grupo › categoria. Arraste uma categoria para outro grupo, ou use o botão ⋯ para mover, juntar ou excluir.</p>
       </div>
     </div>
 
-    <div class="panel p-4 mb-4">
-      <h3 class="text-base font-semibold m-0 mb-1">Grupos</h3>
-      <p class="muted text-xs mb-3">Estrutura: Grupo → Categoria → Lançamento. Um grupo pode reunir categorias de receita e de despesa separadamente.</p>
-      <div id="grp-list" class="stack gap-2"></div>
+    <div class="panel p-4 mb-4 ct-panel" id="ct-panel" data-flow="despesa">
+      <div class="mode-switch mb-3" id="cat-seg-switch" data-flow="despesa" role="tablist" aria-label="Despesas ou receitas">
+        <button type="button" role="tab" id="cat-seg-despesa" aria-selected="true" aria-controls="cat-list-expense" data-seg="despesa">Despesas</button>
+        <button type="button" role="tab" id="cat-seg-receita" aria-selected="false" aria-controls="cat-list-income" data-seg="receita">Receitas</button>
+      </div>
+      <div id="ct-migr" class="ct-migr" hidden></div>
+      <h3 class="text-base font-semibold m-0 mb-1" id="cat-seg-title">Categorias de despesa</h3>
+      <p class="muted text-xs mb-3" id="cat-seg-help">Tipo › grupo › categoria. A classificação vem do tipo: mover uma categoria para outro tipo muda a classificação dos lançamentos dela.</p>
+      <div class="ct-tools no-print">
+        <input class="input" id="ct-busca" type="search" placeholder="Buscar categoria" aria-label="Buscar categoria" autocomplete="off">
+        <button type="button" class="btn" data-variant="outline" data-size="sm" id="ct-abrir">Abrir tudo</button>
+        <button type="button" class="btn" data-variant="outline" data-size="sm" id="ct-fechar">Fechar tudo</button>
+        <button type="button" class="btn" data-variant="outline" data-size="sm" id="btn-new-cat">Nova categoria</button>
+      </div>
+      <p class="muted text-xs ct-nota" id="ct-nota"></p>
+      <div id="cat-list-expense" role="tabpanel"></div>
+      <div id="cat-list-income" role="tabpanel" hidden></div>
     </div>
 
     <div class="panel p-4 mb-4">
@@ -1807,25 +1876,8 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
       <p class="muted text-xs mb-3">Use um apelido, como "Nubank" ou "Itaú Visa". Não digite o número do cartão. Cartões com despesas não podem ser excluídos.</p>
       <div id="cartao-list" class="stack gap-2"></div>
     </div>
-
-  <div class="panel p-4">
-  <div class="row between items-center mb-1">
-    <h3 class="text-base font-semibold m-0">Carregar estrutura da planilha</h3>
-  </div>
-  <p class="muted text-xs mb-3">Cadastra as classificações, grupos e categorias de despesa da planilha. Itens já existentes não são duplicados.</p>
-  <button class="btn" data-variant="outline" id="btn-load-structure">Começar com categorias sugeridas</button>
-</div>
-<div class="panel p-4 mt-4">
-  <div class="mode-switch mb-3" id="cat-seg-switch" data-flow="despesa" role="tablist" aria-label="Tipo de categoria">
-    <button type="button" role="tab" id="cat-seg-despesa" aria-selected="true" aria-controls="cat-list-expense" data-seg="despesa">Despesas</button>
-    <button type="button" role="tab" id="cat-seg-receita" aria-selected="false" aria-controls="cat-list-income" data-seg="receita">Receitas</button>
-  </div>
-  <h3 class="text-base font-semibold m-0 mb-1" id="cat-seg-title">Categorias de despesa</h3>
-  <p class="muted text-xs mb-3" id="cat-seg-help">Categorias com lançamentos não podem ser excluídas.</p>
-  <div id="cat-list-expense" class="stack gap-2" role="tabpanel"></div>
-  <div id="cat-list-income" class="stack gap-2" role="tabpanel" hidden></div>
-  <button type="button" class="btn mt-3" data-variant="outline" id="btn-new-cat">Nova categoria</button>
-  </div>
+    <div id="ct-pop" class="ct-pop" role="menu" hidden></div>
+    <div id="ct-undo" class="ct-undo" role="status" hidden><span id="ct-undo-m"></span><button type="button" id="ct-undo-b">Desfazer</button></div>
   </section>
 
   <footer class="shell-footer mt-6 pt-4 text-center muted text-xs" style="border-top:1px solid #1e293b;">
@@ -1843,6 +1895,26 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
     <footer class="row justify-end gap-2 mt-4">
       <button type="button" class="btn" data-variant="ghost" data-dialog-close>Fechar</button>
     </footer>
+  </div>
+</dialog>
+
+<!-- Dialog: árvore de categorias (mover, juntar, nomear) -->
+<dialog class="dialog" id="dlg-ct">
+  <div>
+    <header>
+      <h2 id="ct-dlg-t"></h2>
+      <p class="muted text-sm" id="ct-dlg-p"></p>
+    </header>
+    <form id="form-ct" novalidate>
+      <section class="stack gap-3 mt-3">
+        <div class="field" id="ct-dlg-body"></div>
+        <span class="field-error" id="err-ct"></span>
+      </section>
+      <footer class="row justify-end gap-2 mt-4">
+        <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
+        <button type="submit" class="btn" id="ct-dlg-ok">OK</button>
+      </footer>
+    </form>
   </div>
 </dialog>
 
@@ -2651,36 +2723,80 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
   const THEME_KEY = "financas-theme";
   const SEED_GRUPOS = [];
   const SEED_CATS = [];
-  const BUDGET_STRUCTURE = [
-    { classif: "fixa", label: "Fixas", grupos: [
-      { nome: "Habitação", cats: ["Aluguel", "Condomínio", "Prestação da casa", "Seguro da casa", "Diarista", "Mensalista"] },
-      { nome: "Transporte", cats: ["Prestação do carro", "Seguro do carro", "Estacionamento"] },
-      { nome: "Saúde", cats: ["Seguro saúde", "Plano de saúde"] },
-      { nome: "Educação", cats: ["Colégio", "Faculdade", "Curso"] },
-      { nome: "Impostos", cats: ["IPTU", "IPVA", "DARF", "IOF"] },
-      { nome: "Outros", cats: ["Empréstimos", "Seguro de vida"] }
+  // Estrutura antiga (até o MVP 42): só serve para reconhecer as categorias padrão que sobraram sem uso.
+  const ESTRUTURA_ANTIGA_DESP = ["Aluguel", "Condomínio", "Prestação da casa", "Seguro da casa", "Diarista", "Mensalista",
+    "Prestação do carro", "Seguro do carro", "Estacionamento", "Seguro saúde", "Plano de saúde", "Colégio", "Faculdade", "Curso",
+    "IPTU", "IPVA", "DARF", "IOF", "Empréstimos", "Seguro de vida", "Luz", "Água", "Telefone", "Celular", "Gás", "TV e Streaming",
+    "Internet", "Metrô", "Ônibus", "Uber e Táxi", "Combustível", "Supermercado", "Feira", "Padaria", "Delivery", "Farmácia",
+    "Cabeleireiro", "Manicure", "Esteticista", "Academia", "Nutricionista", "Clube", "Esqueci", "Médico", "Psicólogo", "Dentista",
+    "Exames", "Hospital", "Carro", "Casa", "Móveis", "Material escolar", "Uniforme", "Estética Automotiva", "Tratamentos", "Viagens",
+    "Cinema", "Bares e Restaurantes", "Rolê dos Brodi", "iFood", "Shows", "Outros", "Roupas e Calçados", "Calçados", "Acessórios",
+    "Avulsas", "Presentes", "Juros e Multas", "Reembolsável"];
+  // Estrutura nova (MVP 43): tipo › grupo › categoria. Cada categoria é [nome, ...nomes antigos que viram ela].
+  // "de" no grupo: nomes antigos do grupo, no mesmo tipo, que passam a ter o nome novo.
+  const ESTRUTURA_DESP = [
+    { classif: "fixa", grupos: [
+      { nome: "Moradia", de: ["Habitação"], cats: [["Aluguel"], ["Condomínio"], ["IPTU"], ["Seguro da casa"]] },
+      { nome: "Veículos", de: ["Transporte"], cats: [["Seguro do carro"], ["Seguro da moto"], ["IPVA"], ["Parcela do veículo", "Prestação do carro"]] },
+      { nome: "Assinaturas", cats: [["Streaming", "TV e Streaming"], ["Apps e clubes"]] },
+      { nome: "Saúde", cats: [["Plano de saúde", "Seguro saúde"], ["Seguro de vida"]] },
+      { nome: "Educação", cats: [["Curso"], ["Faculdade", "Colégio"]] },
+      { nome: "Impostos e dívidas", de: ["Impostos", "Outros"], cats: [["DARF"], ["Empréstimos"]] }
     ]},
-    { classif: "variavel", label: "Variáveis", grupos: [
-      { nome: "Habitação", cats: ["Luz", "Água", "Telefone", "Celular", "Gás", "TV e Streaming", "Internet"] },
-      { nome: "Transporte", cats: ["Metrô", "Ônibus", "Uber e Táxi", "Combustível", "Estacionamento"] },
-      { nome: "Alimentação", cats: ["Supermercado", "Feira", "Padaria", "Delivery"] },
-      { nome: "Saúde", cats: ["Farmácia"] },
-      { nome: "Cuidados pessoais", cats: ["Cabeleireiro", "Manicure", "Esteticista", "Academia", "Nutricionista", "Clube"] },
-      { nome: "Aleatórias", cats: ["Esqueci"] }
+    { classif: "variavel", grupos: [
+      { nome: "Moradia", de: ["Habitação"], cats: [["Luz"], ["Água"], ["Gás"], ["Internet"], ["Celular", "Telefone"]] },
+      { nome: "Alimentação", cats: [["Supermercado", "Feira"], ["Padaria"], ["Delivery", "iFood"]] },
+      { nome: "Transporte", cats: [["Combustível"], ["Uber e Táxi"], ["Estacionamento"], ["Transporte público", "Metrô", "Ônibus"]] },
+      { nome: "Saúde", cats: [["Farmácia"]] },
+      { nome: "Cuidados pessoais", cats: [["Cabeleireiro"], ["Academia"], ["Lavanderia"], ["Manicure e estética", "Manicure", "Esteticista"]] },
+      { nome: "Outros", de: ["Aleatórias"], cats: [["Esqueci"]] }
     ]},
-    { classif: "extra", label: "Extras", grupos: [
-      { nome: "Saúde", cats: ["Médico", "Psicólogo", "Dentista", "Exames", "Hospital"] },
-      { nome: "Manutenção/prevenção", cats: ["Carro", "Casa", "Móveis"] },
-      { nome: "Educação", cats: ["Material escolar", "Uniforme"] }
+    { classif: "extra", grupos: [
+      { nome: "Saúde", cats: [["Médico"], ["Exames"], ["Psicólogo"], ["Dentista"], ["Hospital"], ["Tratamentos"]] },
+      { nome: "Veículos", cats: [["Manutenção do carro", "Carro"], ["Manutenção da moto"], ["Vistoria e documentos"]] },
+      { nome: "Casa", de: ["Manutenção/prevenção"], cats: [["Manutenção da casa", "Casa"], ["Móveis"]] }
     ]},
-    { classif: "adicional", label: "Adicionais", grupos: [
-      { nome: "Carro", cats: ["Estética Automotiva"] },
-      { nome: "Saúde", cats: ["Tratamentos"] },
-      { nome: "Lazer", cats: ["Viagens", "Cinema", "Bares e Restaurantes", "Rolê dos Brodi", "iFood", "Shows", "Outros"] },
-      { nome: "Vestuário", cats: ["Roupas e Calçados", "Calçados", "Acessórios"] },
-      { nome: "Outros", cats: ["Avulsas", "Presentes", "Juros e Multas", "Reembolsável"] }
+    { classif: "adicional", grupos: [
+      { nome: "Lazer", cats: [["Bares e Restaurantes"], ["Rolê dos Brodi"], ["Eventos", "Shows", "Cinema"], ["Games"], ["Outros (lazer)", "Outros"]] },
+      { nome: "Viagens", cats: [["Passagens e hospedagem"], ["Compras na viagem"], ["Visto e documentos"], ["IOF exterior", "IOF"], ["Outros da viagem", "Viagens"]] },
+      { nome: "Veículos", de: ["Carro"], cats: [["Estética automotiva", "Estética Automotiva"]] },
+      { nome: "Compras", de: ["Vestuário"], cats: [["Compras online"], ["Roupas e calçados", "Roupas e Calçados", "Calçados"], ["Acessórios"]] },
+      { nome: "Outros", cats: [["Avulsas"], ["Presentes"], ["Juros e multas", "Juros e Multas"]] }
     ]}
   ];
+  const ESTRUTURA_REC = [
+    { classif: "fixa", grupos: [
+      { nome: "Trabalho", cats: [["Salário"], ["Adiantamento"]] },
+      { nome: "Imóveis", cats: [["Aluguel a receber", "Aluguel a Receber"]] }
+    ]},
+    { classif: "variavel", grupos: [
+      { nome: "Investimentos", cats: [["Dividendos de ações", "Dividendos", "Rendimentos - Ações"], ["JCP de ações", "JCP"],
+        ["Rendimentos de FII", "Rendimentos - FII", "Proventos de FII"], ["FI-Infra (isentos)", "Rendimentos - Isentos"],
+        ["Juros de renda fixa", "Rendimentos - Renda fixa"], ["Rendimento da aplicação automática"]] },
+      { nome: "Trabalho", cats: [["Horas extras"]] }
+    ]},
+    { classif: "extra", grupos: [
+      { nome: "Trabalho", cats: [["13º salário"], ["Férias"], ["PLR", "Bônus/PLR"]] },
+      { nome: "Outras", cats: [["Restituição do IR"], ["Venda de coisas usadas"], ["Outras receitas", "Outras Receitas"]] }
+    ]},
+    { classif: "fora", grupos: [
+      { nome: "Dinheiro voltando", cats: [["Resgate de investimento"], ["Reembolso"]] }
+    ]}
+  ];
+  // Tipos da árvore. Receita "fora" = entra na conta mas não é receita (não soma).
+  const TIPOS_CAT = {
+    despesa: [["fixa", "Fixas", "mesmo valor todo mês"], ["variavel", "Variáveis", "todo mês, dá para reduzir"],
+      ["extra", "Extras", "de vez em quando"], ["adicional", "Adicionais", "dá para viver sem"]],
+    receita: [["fixa", "Fixas", "entram todo mês, valor previsível"], ["variavel", "Variáveis", "todo mês, mas o valor muda"],
+      ["extra", "Extras", "de vez em quando"], ["fora", "Não é receita", "entra na conta, mas não soma nas receitas"]]
+  };
+  // Nome antigo → nome novo (para regras de importação escritas com os nomes antigos).
+  const NOMES_NOVOS = {};
+  [["despesa", ESTRUTURA_DESP], ["receita", ESTRUTURA_REC]].forEach(([tp, est]) => {
+    NOMES_NOVOS[tp] = {};
+    est.forEach(t => t.grupos.forEach(g => g.cats.forEach(([nome, ...de]) => de.forEach(d => { NOMES_NOVOS[tp][String(d).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim()] = nome; }))));
+  });
+  const BUDGET_STRUCTURE = ESTRUTURA_DESP.map(t => ({ classif: t.classif, grupos: t.grupos.map(g => ({ nome: g.nome, cats: g.cats.map(c => c[0]) })) }));
   const currentMonth = todayISO().slice(0, 7);
   const prevMonth = (() => {
     const [y, m] = currentMonth.split("-").map(Number);
@@ -2708,7 +2824,8 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
   function aplicarClasseRecPadrao() {
     db.categorias.forEach(c => {
       if (c.tipo !== "receita" || c.movimentacaoCapital || c.classeRec) return;
-      const k = REC_CLASSE_PADRAO[normName(c.nome)];
+      const g = c.grupoId ? db.grupos.find(x => x.id === c.grupoId) : null;
+      const k = (g && REC_CLASSE_LABELS[g.classif] && g.classif) || REC_CLASSE_PADRAO[normName(c.nome)];
       if (k) c.classeRec = k;
     });
   }
@@ -2745,13 +2862,13 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
     sel.replaceChildren();
     sel.append(el("option", "", "Selecione…"));
     sel.firstChild.value = "";
-    const efetivas = db.categorias.filter(c => c.tipo === "receita" && !c.movimentacaoCapital);
-    const cap = db.categorias.filter(c => c.tipo === "receita" && c.movimentacaoCapital);
-    const g1 = el("optgroup"); g1.label = "Receitas";
-    efetivas.forEach(c => { const o = el("option", "", c.nome); o.value = c.nome; g1.append(o); });
-    const g2 = el("optgroup"); g2.label = "Movimentação de capital";
-    cap.forEach(c => { const o = el("option", "", c.nome + " (movimentação de capital)"); o.value = c.nome; g2.append(o); });
-    sel.append(g1, g2);
+    TIPOS_CAT.receita.map(t => t[0]).concat(["sem"]).forEach(k => {
+      const cs = db.categorias.filter(c => c.tipo === "receita" && tipoDaCat(c) === k);
+      if (!cs.length) return;
+      const og = el("optgroup"); og.label = k === "fora" ? "Não é receita (não soma no mês)" : "Receitas " + tipoLabel("receita", k).toLowerCase();
+      cs.forEach(c => { const o = el("option", "", c.nome); o.value = c.nome; og.append(o); });
+      sel.append(og);
+    });
     addPessoaOpts(sel, "receita", true);
     sel.value = selectedVal && [...sel.options].some(o => o.value === selectedVal) ? selectedVal : "";
   }
@@ -2787,10 +2904,9 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
         migrar();
   }
   function novoDb() {
-    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], pulados: [], transfs: [], bens: [], dividas: [], pessoas: [], rendimentos: [], config: {}, migracoes: { avulsas: true, classeRec: true } };
-    loadBudgetStructure();
-    loadReceitaCats();
-    aplicarClasseRecPadrao();
+    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], pulados: [], transfs: [], bens: [], dividas: [], pessoas: [], rendimentos: [], config: {}, migracoes: { avulsas: true, classeRec: true, proventos: true, estrutura2: true } };
+    aplicarEstrutura("despesa", ESTRUTURA_DESP, []);
+    aplicarEstrutura("receita", ESTRUTURA_REC, []);
     save();
   }
   // Ajustes de uma vez só em dados já existentes.
@@ -2804,6 +2920,7 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
       });
       db.migracoes.proventos = true; save();
     }
+    if (!db.migracoes.estrutura2) migrarEstrutura2();
     if (db.migracoes.avulsas) return;
     // "Avulsas": gastos pequenos e esporádicos (vaquinha, salgadinho, gorjeta), em Adicionais > Outros.
     const usaEstrutura = db.categorias.some(c => c.tipo === "despesa" && c.budgetDefault);
@@ -2820,7 +2937,150 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
   const catsByClassGroup = (classif, grupoId) =>
     db.categorias.filter(c => c.tipo === "despesa" && c.budgetDefault === classif && c.grupoId === grupoId);
   const classGroups = (classif) =>
-    db.grupos.filter(g => g.classif === classif);
+    gruposDe("despesa").filter(g => g.classif === classif);
+  // ---------- Árvore de categorias: tipo › grupo › categoria ----------
+  const ehGrupoRec = (g) => !!g && g.tipo === "receita";
+  const gruposDe = (flow) => db.grupos.filter(g => flow === "receita" ? ehGrupoRec(g) : !ehGrupoRec(g));
+  const tipoLabel = (flow, classif) => { const t = TIPOS_CAT[flow].find(x => x[0] === classif); return t ? t[1] : "Sem classificação"; };
+  function tipoDaCat(c) {
+    if (c.tipo === "receita") return c.movimentacaoCapital ? "fora" : (REC_CLASSE_LABELS[c.classeRec] ? c.classeRec : "sem");
+    const g = grupoOf(c);
+    return c.budgetDefault || (g && g.classif) || "sem";
+  }
+  const nomeGrupoLongo = (g) => `${tipoLabel(ehGrupoRec(g) ? "receita" : "despesa", g.classif)} › ${g.nome}`;
+  function descCat(c) {
+    const g = grupoOf(c);
+    return `${tipoLabel(c.tipo, tipoDaCat(c))} › ${g ? g.nome : "Sem grupo"}`;
+  }
+  const novoId = (p) => p + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+  // Coloca a categoria no grupo e acerta a classificação dela (e dos lançamentos) pelo tipo do grupo.
+  function moverCatPara(c, g) {
+    c.grupoId = g ? g.id : null;
+    if (!g || !g.classif) return;
+    if (c.tipo === "despesa") {
+      c.budgetDefault = g.classif;
+      catUses(c).forEach(l => { if (l.tipo === "despesa") l.budget = g.classif; });
+    } else if (g.classif === "fora") {
+      c.movimentacaoCapital = true; delete c.classeRec;
+    } else {
+      delete c.movimentacaoCapital;
+      if (REC_CLASSE_LABELS[g.classif]) c.classeRec = g.classif;
+    }
+  }
+  // Junta "origem" em "destino": lançamentos, linhas não importadas e meta vão para o destino.
+  function juntarCats(origem, destino) {
+    catUses(origem).forEach(l => {
+      l.catId = destino.id;
+      if (destino.tipo === "receita") l.categoria = destino.nome;
+      else if (destino.budgetDefault) l.budget = destino.budgetDefault;
+    });
+    db.pulados.forEach(p => { if (p.catId === origem.id) p.catId = destino.id; });
+    if (Number(origem.meta)) destino.meta = (Number(destino.meta) || 0) + Number(origem.meta);
+    db.categorias = db.categorias.filter(x => x !== origem);
+  }
+  function renomearCat(c, nome) {
+    if (c.tipo === "receita") catUses(c).forEach(l => { l.categoria = nome; l.catId = c.id; });
+    c.nome = nome;
+  }
+  // Foto das categorias para Desfazer (grupos, categorias e o que os lançamentos guardam delas).
+  function fotoCats() {
+    return {
+      grupos: JSON.parse(JSON.stringify(db.grupos)), categorias: JSON.parse(JSON.stringify(db.categorias)),
+      lancs: db.lancamentos.map(l => [l.id, l.catId, l.budget, l.categoria]),
+      pulados: (db.pulados || []).map(p => [p.id, p.catId])
+    };
+  }
+  function soMudancas(f) {
+    const lm = new Map(db.lancamentos.map(l => [l.id, l])), pm = new Map(db.pulados.map(p => [p.id, p]));
+    const igual = (a, b) => (a == null ? null : a) === (b == null ? null : b);
+    f.lancs = f.lancs.filter(x => { const l = lm.get(x[0]); return l && !(igual(l.catId, x[1]) && igual(l.budget, x[2]) && igual(l.categoria, x[3])); });
+    f.pulados = f.pulados.filter(x => { const p = pm.get(x[0]); return p && !igual(p.catId, x[1]); });
+    return f;
+  }
+  function voltarFoto(f) {
+    const atuais = db.categorias, gruposAtuais = db.grupos;
+    db.grupos = JSON.parse(JSON.stringify(f.grupos));
+    db.categorias = JSON.parse(JSON.stringify(f.categorias));
+    const pos = (o, k, v) => { if (v == null) delete o[k]; else o[k] = v; };
+    const lm = new Map(f.lancs.map(x => [x[0], x]));
+    db.lancamentos.forEach(l => { const x = lm.get(l.id); if (x) { pos(l, "catId", x[1]); pos(l, "budget", x[2]); pos(l, "categoria", x[3]); } });
+    const pm = new Map(f.pulados.map(x => [x[0], x]));
+    db.pulados.forEach(p => { const x = pm.get(p.id); if (x) pos(p, "catId", x[1]); });
+    // Categoria criada depois da foto e já usada: continua existindo.
+    db.lancamentos.forEach(l => {
+      if (!l.catId || db.categorias.some(c => c.id === l.catId)) return;
+      const c = atuais.find(x => x.id === l.catId);
+      if (!c) return;
+      db.categorias.push(c);
+      if (c.grupoId && !db.grupos.some(g => g.id === c.grupoId)) { const g = gruposAtuais.find(x => x.id === c.grupoId); if (g) db.grupos.push(g); }
+    });
+  }
+  // Monta (ou reorganiza) a estrutura de um fluxo. Reaproveita categorias com o mesmo nome ou nome antigo;
+  // quando há mais de uma, junta todas na primeira. Devolve os ids que fazem parte da estrutura.
+  function aplicarEstrutura(tipo, estrutura, log) {
+    const usados = new Set(), gruposUsados = new Set();
+    estrutura.forEach(t => t.grupos.forEach(gDef => {
+      const daqui = gruposDe(tipo).filter(x => x.classif === t.classif && !gruposUsados.has(x.id));
+      const nomesG = [gDef.nome].concat(gDef.de || []).map(normName);
+      let g = daqui.find(x => normName(x.nome) === normName(gDef.nome)) || daqui.find(x => nomesG.includes(normName(x.nome)));
+      if (!g) {
+        g = { id: novoId(tipo === "receita" ? "gr-" : "g-"), nome: gDef.nome, classif: t.classif };
+        if (tipo === "receita") g.tipo = "receita";
+        db.grupos.push(g);
+      } else if (g.nome !== gDef.nome) {
+        log.push(`Grupo "${g.nome}" (${tipoLabel(tipo, t.classif)}) agora se chama "${gDef.nome}".`);
+        g.nome = gDef.nome;
+      }
+      gruposUsados.add(g.id);
+      gDef.cats.forEach(([nome, ...de]) => {
+        const nomes = [nome].concat(de).map(normName);
+        const cands = db.categorias.filter(c => c.tipo === tipo && !usados.has(c.id) && nomes.includes(normName(c.nome)));
+        const peso = (c) => (normName(c.nome) === normName(nome) ? 1e6 : 0) + (tipoDaCat(c) === t.classif ? 1e5 : 0) + catUses(c).length;
+        cands.sort((a, b) => peso(b) - peso(a));
+        let alvo = cands[0];
+        if (!alvo) {
+          alvo = { id: novoId(tipo === "receita" ? "rc-" : "c-"), nome, tipo, grupoId: g.id, budgetDefault: tipo === "despesa" ? t.classif : null };
+          if (tipo === "receita" && nome === MOV_CAPITAL) alvo.id = db.categorias.some(c => c.id === "rc-resgate") ? alvo.id : "rc-resgate";
+          db.categorias.push(alvo);
+          moverCatPara(alvo, g);
+          usados.add(alvo.id);
+          return;
+        }
+        const antes = alvo.nome, lugarAntes = descCat(alvo);
+        cands.slice(1).forEach(o => {
+          const n = catUses(o).length;
+          log.push(`"${o.nome}" (${descCat(o)}) foi juntada em "${nome}"${n ? `: ${n} lançamento(s) foram junto` : ""}.`);
+          juntarCats(o, alvo);
+        });
+        if (alvo.nome !== nome) renomearCat(alvo, nome);
+        moverCatPara(alvo, g);
+        const lugarDepois = descCat(alvo);
+        if (normName(antes) !== normName(nome) && lugarAntes !== lugarDepois) log.push(`"${antes}" (${lugarAntes}) agora é "${nome}", em ${lugarDepois}.`);
+        else if (normName(antes) !== normName(nome)) log.push(`"${antes}" agora se chama "${nome}".`);
+        else if (lugarAntes !== lugarDepois && !/ › Sem grupo$/.test(lugarAntes)) log.push(`"${nome}" foi de ${lugarAntes} para ${lugarDepois}.`);
+        usados.add(alvo.id);
+      });
+    }));
+    return usados;
+  }
+  // MVP 43: reorganiza as categorias de quem já usa o app (uma vez só, com Desfazer).
+  function migrarEstrutura2() {
+    const foto = fotoCats(), log = [];
+    const usados = new Set([...aplicarEstrutura("despesa", ESTRUTURA_DESP, log), ...aplicarEstrutura("receita", ESTRUTURA_REC, log)]);
+    const padrao = { despesa: new Set(ESTRUTURA_ANTIGA_DESP.map(normName)), receita: new Set(RECEITA_CATS_PADRAO.concat(PROVENTOS_CATS).map(normName)) };
+    const sobras = db.categorias.filter(c => !usados.has(c.id) && padrao[c.tipo] && padrao[c.tipo].has(normName(c.nome))
+      && !catUses(c).length && !Number(c.meta) && !db.pulados.some(p => p.catId === c.id));
+    if (sobras.length) {
+      log.push(`Excluídas por não terem nenhum lançamento: ${sobras.map(c => c.nome).join(", ")}.`);
+      db.categorias = db.categorias.filter(c => !sobras.includes(c));
+    }
+    const vazios = db.grupos.filter(g => !db.categorias.some(c => c.grupoId === g.id));
+    if (vazios.length) db.grupos = db.grupos.filter(g => !vazios.includes(g));
+    db.migracoes.estrutura2 = true;
+    db.config.estruturaAntes = { quando: todayISO(), foto: soMudancas(foto), log };
+    save();
+  }
+
   function loadBudgetStructure() {
     let added = 0;
     BUDGET_STRUCTURE.forEach(bs => {
@@ -3724,7 +3984,7 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
       const valCell = el("td", "num text-right font-semibold " + (l.tipo === "receita" ? "income income-row" : "expense"),
         `${sign} ${fmtBRL(l.cents)}`);
       const pes = l.pessoaId ? pessoaOf(l.pessoaId) : null;
-      const rowTipo = l.pessoaId ? "Acerto com pessoa" : l.tipo === "receita" ? (isMovCapital(l) ? "Movimentação de capital" : "Receita") : "Despesa";
+      const rowTipo = l.pessoaId ? "Acerto com pessoa" : l.tipo === "receita" ? (isMovCapital(l) ? "Não é receita" : "Receita") : "Despesa";
       if (l.incompleto) valCell.append(el("div", "text-xs muted", "Não consolidada por competência"));
       const cells = [
         el("td", "", fmtDate(l.data)),
@@ -3852,54 +4112,275 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
   });
 
   // ---------- Categories ----------
+  // ---------- Categorias em árvore ----------
+  let ctFlow = "despesa";
+  const ctFechados = new Set();
+  let ctDesfazer = null;
+  function ctValores(flow) {
+    const ym = $("#resumo-mes").value || currentMonth;
+    const v = {};
+    if (flow === "despesa") summaryExpenses(ym).forEach(l => { if (l.catId) v[l.catId] = (v[l.catId] || 0) + Number(l.cents); });
+    else db.lancamentos.filter(l => l.tipo === "receita" && !l.pessoaId && incomeMonth(l) === ym).forEach(l => { const c = recCatOf(l); if (c) v[c.id] = (v[c.id] || 0) + Number(l.cents); });
+    return { ym, v };
+  }
   function renderCats() {
-    const gbox = $("#grp-list");
-    gbox.replaceChildren();
-    if (!db.grupos.length) {
-      gbox.append(el("div", "empty-state",
-        el("strong", "", "Nenhum grupo cadastrado"),
-        "Grupos organizam categorias (ex.: Casa, Trabalho). Crie um grupo para começar."));
-    } else {
-      db.grupos.forEach(g => {
-        const n = db.categorias.filter(c => c.grupoId === g.id).length;
-        gbox.append(el("div", "cat-item row between items-center",
-          el("div", "", el("div", "font-semibold", g.nome),
-            el("div", "text-xs muted", n ? `${n} ${n === 1 ? "categoria" : "categorias"}` : "Sem categorias")),
-          el("span", "badge", n ? String(n) : "Vazio")));
+    if (!db) return;
+    const flow = ctFlow;
+    const box = $(flow === "despesa" ? "#cat-list-expense" : "#cat-list-income");
+    $("#cat-list-expense").replaceChildren(); $("#cat-list-income").replaceChildren();
+    renderMigrBanner();
+    const q = normName($("#ct-busca").value);
+    const { ym, v } = ctValores(flow);
+    $("#ct-nota").textContent = `Valores de ${monthLabel(ym)} (mês escolhido no Resumo).` + (flow === "receita" ? " A última parte junta o que entra na conta mas não é receita, para não inflar o mês." : "");
+    const cats = db.categorias.filter(c => c.tipo === flow);
+    const tipos = TIPOS_CAT[flow].map(t => t[0]).concat(["sem"]);
+    let algum = false;
+    tipos.forEach(k => {
+      const gs = gruposDe(flow).filter(g => (g.classif || "sem") === k || (k === "sem" && !TIPOS_CAT[flow].some(t => t[0] === g.classif)));
+      const semGrupo = cats.filter(c => tipoDaCat(c) === k && !(c.grupoId && gruposDe(flow).some(g => g.id === c.grupoId)));
+      const blocos = gs.map(g => ({ g, cs: cats.filter(c => c.grupoId === g.id) })).concat(semGrupo.length ? [{ g: null, cs: semGrupo }] : []);
+      if (k === "sem" && !blocos.some(b => b.cs.length || b.g)) return;
+      const t = TIPOS_CAT[flow].find(x => x[0] === k);
+      const det = el("details", "ct-tipo" + (k === "fora" ? " ct-fora" : ""));
+      det.dataset.t = k;
+      const chave = flow + ":" + k;
+      det.open = !!q || !ctFechados.has(chave);
+      det.addEventListener("toggle", () => { if (q) return; if (det.open) ctFechados.delete(chave); else ctFechados.add(chave); });
+      let totT = 0, nG = 0;
+      const corpo = [];
+      blocos.forEach(({ g, cs }) => {
+        const lista = cs.filter(c => !q || normName(c.nome).includes(q) || (g && normName(g.nome).includes(q)));
+        if (q && !lista.length) return;
+        const totG = cs.reduce((s2, c) => s2 + (v[c.id] || 0), 0);
+        totT += totG; if (g) nG++;
+        const gd = el("div", "ct-grupo");
+        if (g) gd.dataset.g = g.id;
+        const nomeG = el("button", "ct-g-nome" + (g ? "" : " ct-sem"), g ? g.nome : "Sem grupo");
+        nomeG.type = "button";
+        if (g) { nomeG.title = "Renomear o grupo"; nomeG.addEventListener("click", () => ctRenomearGrupo(g)); } else nomeG.disabled = true;
+        const head = el("div", "ct-g-head", nomeG);
+        if (g && !cs.length) {
+          const x = el("button", "btn", "Excluir grupo"); x.type = "button"; x.dataset.variant = "ghost"; x.dataset.size = "sm";
+          x.addEventListener("click", () => ctExcluirGrupo(g));
+          head.append(x);
+        }
+        head.append(el("span", "ct-tot", totG ? fmtBRL(totG) : ""));
+        gd.append(head);
+        lista.forEach(c => gd.append(ctLinhaCat(c, v[c.id] || 0)));
+        if (g && !q) {
+          const add = el("button", "ct-add", "+ categoria"); add.type = "button";
+          add.addEventListener("click", () => openCat(null, { tipo: flow, grupoId: g.id }));
+          gd.append(add);
+        }
+        corpo.push(gd);
       });
-    }
-    ["despesa", "receita"].forEach(tipo => {
-      const box = $(tipo === "despesa" ? "#cat-list-expense" : "#cat-list-income");
-      box.replaceChildren();
-      const cats = db.categorias.filter(c => c.tipo === tipo);
-      if (!cats.length) {
-        box.append(el("div", "empty-state" + (tipo === "receita" ? " rec-empty-state" : ""),
-          el("strong", "", "Nenhuma categoria de " + (tipo === "despesa" ? "despesa" : "receita")),
-          "Clique em \"Criar nova categoria\" e escolha o tipo " + tipo + "."));
-        return;
+      if (q && !corpo.length) return;
+      algum = true;
+      det.append(el("summary", "", el("span", "ct-chev", "›"), el("span", "ct-tipo-n", t ? t[1] : "Sem classificação"),
+        el("span", "ct-tipo-d", (t ? t[2] + " · " : "") + `${nG} ${nG === 1 ? "grupo" : "grupos"}`), el("span", "ct-tot", fmtBRL(totT))), ...corpo);
+      if (!q && t) {
+        const addG = el("button", "ct-add ct-add-g", "+ grupo em " + t[1]); addG.type = "button";
+        addG.addEventListener("click", () => ctNovoGrupo(flow, k));
+        det.append(el("div", "ct-grupo", addG));
       }
-      cats.forEach(c => {
-        const used = catUses(c).length;
-        const g = grupoOf(c);
-        const editB = el("button", "btn", "Editar");
-        editB.type = "button"; editB.dataset.variant = "outline"; editB.dataset.size = "sm";
-        editB.addEventListener("click", () => openCat(c.id));
-        const delB = el("button", "btn", "Excluir");
-        delB.type = "button"; delB.dataset.variant = "ghost"; delB.dataset.size = "sm";
-        delB.addEventListener("click", () => confirmDeleteCat(c.id));
-        box.append(el("div", "cat-item row between items-center",
-          el("div", "",
-            el("div", "text-xs muted", c.tipo === "receita" ? "Receita" : (g ? g.nome : "Sem grupo")),
-            el("div", "font-semibold", c.nome),
-            el("div", "text-xs muted", c.tipo === "despesa"
-              ? "Classificação: " + (c.budgetDefault ? BUDGET_LABELS[c.budgetDefault] : "não definida")
-              : (c.movimentacaoCapital ? "Movimentação de capital — não é receita efetiva" : "Classificação: " + (REC_CLASSE_LABELS[c.classeRec] || "não definida"))),
-            el("div", "text-xs muted", used ? `${used} ${used === 1 ? "lançamento usa" : "lançamentos usam"} esta categoria` : "Sem lançamentos — pode ser excluída")),
-          el("div", "row gap-2 items-center",
-            el("span", "badge " + (used ? "" : ""), used ? `${used} uso${used === 1 ? "" : "s"}` : "Livre"),
-            editB, delB)));
-      });
+      box.append(det);
     });
+    if (!algum) box.append(el("div", "empty-state" + (flow === "receita" ? " rec-empty-state" : ""), el("strong", "", q ? "Nada encontrado" : "Nenhuma categoria"), q ? "Tente outro nome." : "Use \"+ grupo\" ou \"Nova categoria\"."));
+  }
+  function ctLinhaCat(c, val) {
+    const n = catUses(c).length;
+    const row = el("div", "ct-cat");
+    row.dataset.c = c.id;
+    row.draggable = true;
+    const nome = el("button", "ct-nome", c.nome); nome.type = "button"; nome.title = "Editar ou renomear";
+    nome.addEventListener("click", () => openCat(c.id));
+    const menu = el("button", "ct-menu-btn", "⋯"); menu.type = "button"; menu.setAttribute("aria-label", "Opções de " + c.nome);
+    menu.addEventListener("click", (e) => { e.stopPropagation(); ctAbrirMenu(menu, c); });
+    row.append(el("span", "ct-grip", "⠿"), nome, el("span", "ct-info", n ? `${n} lanç.` + (Number(c.meta) ? " · meta " + fmtBRL(Number(c.meta)) : "") : "sem lançamentos"),
+      el("span", "ct-val num", val ? fmtBRL(val) : "—"), menu);
+    row.firstChild.setAttribute("aria-hidden", "true");
+    row.firstChild.title = "Arraste para outro grupo";
+    return row;
+  }
+  function ctFeito(msg, foto) {
+    save();
+    renderAll();
+    ctDesfazer = foto;
+    $("#ct-undo-m").textContent = msg;
+    $("#ct-undo-b").hidden = !foto;
+    $("#ct-undo").hidden = false;
+    clearTimeout(ctFeito.t);
+    ctFeito.t = setTimeout(() => { $("#ct-undo").hidden = true; }, 9000);
+  }
+  $("#ct-undo-b").addEventListener("click", () => {
+    if (!ctDesfazer) return;
+    voltarFoto(ctDesfazer); ctDesfazer = null;
+    ctFeito("Desfeito.", null);
+  });
+  function ctMover(c, g) {
+    if (!c || !g || c.grupoId === g.id) { renderCats(); return; }
+    const foto = fotoCats(), tAntes = tipoDaCat(c);
+    moverCatPara(c, g);
+    const flow = c.tipo, tDepois = tipoDaCat(c);
+    ctFeito(`"${c.nome}" foi para ${nomeGrupoLongo(g)}` + (tAntes !== tDepois
+      ? (tDepois === "fora" ? ": agora não soma nas receitas." : `: agora conta como ${(BUDGET_LABELS[tDepois] || REC_CLASSE_LABELS[tDepois] || "").toLowerCase()}.`) : "."), foto);
+  }
+  function ctJuntar(c, d) {
+    if (!c || !d || c === d) return;
+    const foto = fotoCats(), n = catUses(c).length;
+    juntarCats(c, d);
+    ctFeito(`${n} lançamento(s) de "${c.nome}" foram para "${d.nome}". "${c.nome}" deixou de existir.`, foto);
+  }
+  // Diálogo genérico da árvore: escolher numa lista ou digitar um nome.
+  let ctOk = null;
+  function ctDialogo(titulo, texto, corpo, okLabel, ok) {
+    $("#ct-dlg-t").textContent = titulo;
+    $("#ct-dlg-p").textContent = texto;
+    $("#ct-dlg-body").replaceChildren(...corpo);
+    $("#ct-dlg-ok").textContent = okLabel;
+    $("#err-ct").textContent = "";
+    $("#dlg-ct").dataset.flow = ctFlow;
+    ctOk = ok;
+    $("#dlg-ct").showModal();
+    setTimeout(() => { const f = $("#ct-dlg-v"); if (f) f.focus(); }, 30);
+  }
+  $("#form-ct").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = $("#ct-dlg-v");
+    const val = f ? f.value.trim() : "";
+    if (!val) { $("#err-ct").textContent = f && f.tagName === "SELECT" ? "Escolha uma opção." : "Digite um nome."; return; }
+    const erro = ctOk ? ctOk(val) : "";
+    if (erro) { $("#err-ct").textContent = erro; return; }
+    $("#dlg-ct").close();
+  });
+  function ctSelect(grupos, preferido) {
+    const sel = el("select", "input"); sel.id = "ct-dlg-v"; sel.setAttribute("aria-label", "Escolha");
+    const o0 = el("option", "", "Escolha…"); o0.value = ""; sel.append(o0);
+    grupos.forEach(([rotulo, opts]) => {
+      if (!opts.length) return;
+      const og = el("optgroup"); og.label = rotulo;
+      opts.forEach(([v2, l]) => { const o = el("option", "", l); o.value = v2; og.append(o); });
+      sel.append(og);
+    });
+    if (preferido) sel.value = preferido;
+    return sel;
+  }
+  function ctInput(valor, ph) {
+    const i = el("input", "input"); i.id = "ct-dlg-v"; i.type = "text"; i.maxLength = 40; i.autocomplete = "off";
+    i.value = valor || ""; i.placeholder = ph || ""; i.setAttribute("aria-label", "Nome");
+    return i;
+  }
+  function ctEscolherGrupo(c) {
+    const flow = c.tipo;
+    const opts = TIPOS_CAT[flow].map(([k, nome]) => [nome, gruposDe(flow).filter(g => g.classif === k && g.id !== c.grupoId).map(g => [g.id, g.nome])]);
+    opts.push(["Sem classificação", gruposDe(flow).filter(g => !TIPOS_CAT[flow].some(t => t[0] === g.classif) && g.id !== c.grupoId).map(g => [g.id, g.nome])]);
+    ctDialogo(`Mover "${c.nome}"`, "Escolha o grupo. A classificação vem do tipo do grupo" + (catUses(c).length ? ", e vale também para os lançamentos que já existem." : "."),
+      [ctSelect(opts)], "Mover", (gid) => { $("#dlg-ct").close(); ctMover(c, db.grupos.find(g => g.id === gid)); return ""; });
+  }
+  function ctEscolherJuntar(c) {
+    const flow = c.tipo, n = catUses(c).length;
+    const outras = db.categorias.filter(x => x.tipo === flow && x.id !== c.id);
+    const opts = TIPOS_CAT[flow].map(t => t[0]).concat(["sem"]).map(k => [tipoLabel(flow, k),
+      outras.filter(x => tipoDaCat(x) === k).map(x => { const g = grupoOf(x); return [x.id, `${g ? g.nome : "Sem grupo"} › ${x.nome}`]; })]);
+    ctDialogo(`Juntar "${c.nome}" com…`, `${n ? `Os ${n} lançamento(s) de "${c.nome}"` : "Tudo de \"" + c.nome + "\""} passa(m) para a categoria escolhida, e "${c.nome}" deixa de existir. Dá para desfazer.`,
+      [ctSelect(opts)], "Juntar", (id) => { $("#dlg-ct").close(); ctJuntar(c, db.categorias.find(x => x.id === id)); return ""; });
+  }
+  function nomeGrupoLivre(flow, classif, nome, ignorar) {
+    return !gruposDe(flow).some(g => g !== ignorar && (g.classif || "sem") === (classif || "sem") && normName(g.nome) === normName(nome));
+  }
+  function ctNovoGrupo(flow, classif) {
+    ctDialogo("Novo grupo em " + tipoLabel(flow, classif), flow === "receita"
+      ? (classif === "fora" ? "O que ficar aqui entra na conta, mas não soma nas receitas." : "Tudo neste grupo conta como receita " + (BUDGET_LABELS[classif] || REC_CLASSE_LABELS[classif] || "").toLowerCase() + ".")
+      : "Tudo neste grupo conta como despesa " + (BUDGET_LABELS[classif] || REC_CLASSE_LABELS[classif] || "").toLowerCase() + ".",
+      [ctInput("", flow === "receita" ? "Ex.: Vendas" : "Ex.: Pets")], "Criar grupo", (nome) => {
+        if (!nomeGrupoLivre(flow, classif, nome)) return "Já existe um grupo com este nome neste tipo.";
+        const foto = fotoCats();
+        const g = { id: novoId(flow === "receita" ? "gr-" : "g-"), nome, classif };
+        if (flow === "receita") g.tipo = "receita";
+        db.grupos.push(g);
+        $("#dlg-ct").close();
+        ctFeito(`Grupo "${nome}" criado em ${tipoLabel(flow, classif)}.`, foto);
+        return "";
+      });
+  }
+  function ctRenomearGrupo(g) {
+    const flow = ehGrupoRec(g) ? "receita" : "despesa";
+    ctDialogo("Renomear grupo", nomeGrupoLongo(g), [ctInput(g.nome)], "Salvar", (nome) => {
+      if (nome === g.nome) return "";
+      if (!nomeGrupoLivre(flow, g.classif, nome, g)) return "Já existe um grupo com este nome neste tipo.";
+      const foto = fotoCats(), velho = g.nome;
+      g.nome = nome;
+      $("#dlg-ct").close();
+      ctFeito(`Grupo "${velho}" agora se chama "${nome}".`, foto);
+      return "";
+    });
+  }
+  function ctExcluirGrupo(g) {
+    if (db.categorias.some(c => c.grupoId === g.id)) return;
+    const foto = fotoCats();
+    db.grupos = db.grupos.filter(x => x !== g);
+    ctFeito(`Grupo "${g.nome}" excluído.`, foto);
+  }
+  function ctAbrirMenu(btn, c) {
+    const pop = $("#ct-pop");
+    const n = catUses(c).length;
+    const item = (txt, fn, dis, title) => { const b2 = el("button", "", txt); b2.type = "button"; b2.setAttribute("role", "menuitem"); if (dis) { b2.disabled = true; b2.title = title || ""; } else b2.addEventListener("click", () => { pop.hidden = true; fn(); }); return b2; };
+    pop.replaceChildren(
+      item("Renomear ou editar", () => openCat(c.id)),
+      item("Mover para…", () => ctEscolherGrupo(c)),
+      item("Juntar com…", () => ctEscolherJuntar(c)),
+      item(n ? "Excluir (tem lançamentos)" : "Excluir", () => confirmDeleteCat(c.id), n > 0, "Tem lançamentos: use Juntar com…"));
+    pop.hidden = false;
+    const r = btn.getBoundingClientRect();
+    pop.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - pop.offsetHeight - 8)) + "px";
+    pop.style.left = Math.max(8, r.right - pop.offsetWidth) + "px";
+    const primeiro = pop.querySelector("button:not([disabled])");
+    if (primeiro) primeiro.focus();
+  }
+  document.addEventListener("click", (e) => { const pop = $("#ct-pop"); if (!pop.hidden && !pop.contains(e.target)) pop.hidden = true; });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("#ct-pop").hidden = true; });
+  // Arrastar categoria para outro grupo
+  let ctArrasto = null;
+  const ctArv = $("#ct-panel");
+  ctArv.addEventListener("dragstart", (e) => { const r = e.target.closest && e.target.closest(".ct-cat"); if (!r) return; ctArrasto = r.dataset.c; r.classList.add("ct-dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", ctArrasto); });
+  ctArv.addEventListener("dragend", () => { ctArrasto = null; ctArv.querySelectorAll(".ct-dragging,.ct-drop").forEach(x => x.classList.remove("ct-dragging", "ct-drop")); });
+  ctArv.addEventListener("dragover", (e) => { const g = e.target.closest && e.target.closest(".ct-grupo[data-g]"); if (!g || !ctArrasto) return; e.preventDefault(); ctArv.querySelectorAll(".ct-drop").forEach(x => x.classList.remove("ct-drop")); g.classList.add("ct-drop"); });
+  ctArv.addEventListener("drop", (e) => {
+    const g = e.target.closest && e.target.closest(".ct-grupo[data-g]");
+    if (!g || !ctArrasto) return;
+    e.preventDefault();
+    ctMover(db.categorias.find(c => c.id === ctArrasto), db.grupos.find(x => x.id === g.dataset.g));
+  });
+  $("#ct-busca").addEventListener("input", () => renderCats());
+  $("#ct-abrir").addEventListener("click", () => { TIPOS_CAT[ctFlow].forEach(t => ctFechados.delete(ctFlow + ":" + t[0])); ctFechados.delete(ctFlow + ":sem"); renderCats(); });
+  $("#ct-fechar").addEventListener("click", () => { TIPOS_CAT[ctFlow].forEach(t => ctFechados.add(ctFlow + ":" + t[0])); ctFechados.add(ctFlow + ":sem"); renderCats(); });
+  // Aviso da reorganização automática (MVP 43), com Desfazer tudo.
+  function renderMigrBanner() {
+    const box = $("#ct-migr");
+    const m = db.config && db.config.estruturaAntes;
+    box.replaceChildren();
+    if (db.migracoes && db.migracoes.estrutura2 === "desfeito") {
+      const b2 = el("button", "btn", "Organizar no formato novo"); b2.type = "button"; b2.dataset.variant = "outline"; b2.dataset.size = "sm";
+      b2.addEventListener("click", () => { migrarEstrutura2(); renderAll(); toast("Categorias organizadas no formato novo."); });
+      box.append(el("div", "row between items-center gap-2", el("span", "", "Você desfez a organização nova das categorias."), b2));
+      box.hidden = false;
+      return;
+    }
+    if (!m) { box.hidden = true; return; }
+    const ul = el("ul", "");
+    (m.log || []).forEach(t => ul.append(el("li", "", t)));
+    const det = el("details", "", el("summary", "", `Ver o que mudou (${(m.log || []).length})`), ul);
+    const ok = el("button", "btn", "Está bom"); ok.type = "button"; ok.dataset.size = "sm";
+    ok.addEventListener("click", () => { delete db.config.estruturaAntes; save(); renderCats(); });
+    const desf = el("button", "btn", "Desfazer tudo"); desf.type = "button"; desf.dataset.variant = "outline"; desf.dataset.size = "sm";
+    desf.addEventListener("click", () => askConfirm("Voltar às categorias antigas?",
+      "As categorias, os grupos e os lançamentos voltam a ser como eram antes da organização nova. Categorias criadas depois e já usadas continuam.",
+      () => { voltarFoto(m.foto); delete db.config.estruturaAntes; db.migracoes.estrutura2 = "desfeito"; save(); renderAll(); toast("Categorias voltaram a ser como antes."); },
+      { okLabel: "Desfazer tudo", destructive: true }));
+    box.append(el("strong", "", "Organizei suas categorias no formato novo (tipo › grupo › categoria). "),
+      el("span", "", "Categorias repetidas foram juntadas, sem perder lançamentos. Confira e, se quiser, ajuste aqui mesmo."),
+      det, el("div", "row gap-2 mt-2", ok, desf));
+    box.hidden = false;
   }
 
   // ---------- Category dialog ----------
@@ -3952,6 +4433,7 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
     catEditLocked = false;
     $("#dlg-cat-title").textContent = "Editar categoria";
     $("#cat-nome").value = cat.nome;
+    fillGroupSelect($("#cat-grupo"), cat.grupoId, cat.tipo);
     setCatDialogTipo(cat.tipo);
     $("#cat-match").textContent = `Categoria existente selecionada: ${cat.nome} - ${cat.tipo}. Você está visualizando/editando ela.`;
   }
@@ -4017,22 +4499,30 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
   });
   $("#cat-nome").addEventListener("blur", () => setTimeout(closeSuggest, 120));
 
-  function fillGroupSelect(selectEl, selectedId) {
+  function fillGroupSelect(selectEl, selectedId, flow) {
+    flow = flow || $('input[name="cat-tipo"]').value || "despesa";
+    const gs = gruposDe(flow);
     selectEl.replaceChildren();
-    const first = el("option", "", db.grupos.length ? "Selecione um grupo…" : "Nenhum grupo cadastrado");
+    const first = el("option", "", flow === "receita" ? "Sem grupo" : (gs.length ? "Selecione um grupo…" : "Nenhum grupo cadastrado"));
     first.value = "";
     selectEl.append(first);
-    db.grupos.forEach(g => { const o = el("option", "", g.nome); o.value = g.id; selectEl.append(o); });
-    selectEl.value = selectedId && db.grupos.some(g => g.id === selectedId) ? selectedId : "";
+    gs.forEach(g => { const o = el("option", "", nomeGrupoLongo(g)); o.value = g.id; selectEl.append(o); });
+    selectEl.value = selectedId && gs.some(g => g.id === selectedId) ? selectedId : "";
   }
-  // Receita não tem grupo nem classificação: esconde esses campos.
+  // A classificação vem do tipo do grupo; só pede a classificação quando o grupo não tem tipo.
   function setCatDialogTipo(tipo) {
     $('input[name="cat-tipo"]').value = tipo;
-    const rec = tipo === "receita";
-    $("#cat-grupo").closest(".field").hidden = rec;
-    $("#cat-budget-wrap").hidden = rec;
-    $("#cat-classe-rec-wrap").hidden = !rec;
+    atualizarCampoClassif();
   }
+  function atualizarCampoClassif() {
+    const rec = $('input[name="cat-tipo"]').value === "receita";
+    const g = db.grupos.find(x => x.id === $("#cat-grupo").value);
+    $("#cat-grupo").closest(".field").hidden = false;
+    $("#cat-budget-wrap").hidden = rec || !!(g && g.classif);
+    const c = editingCatId ? db.categorias.find(x => x.id === editingCatId) : null;
+    $("#cat-classe-rec-wrap").hidden = !rec || !!(g && g.classif) || !!(c && c.movimentacaoCapital);
+  }
+  $("#cat-grupo").addEventListener("change", atualizarCampoClassif);
   function openCat(id, preset) {
     editingCatId = id || null;
     catEditLocked = !!id;
@@ -4040,17 +4530,18 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
     $("#cat-match").textContent = "";
     $("#cat-match").classList.remove("exact");
     const c = id ? db.categorias.find(x => x.id === id) : null;
-    setCatDialogTipo(c ? c.tipo : (preset && preset.tipo) || "despesa");
+    const flowCat = c ? c.tipo : (preset && preset.tipo) || "despesa";
+    $('input[name="cat-tipo"]').value = flowCat;
     $("#dlg-cat-title").textContent = c ? "Editar categoria" : "Criar nova categoria";
     $("#cat-nome").value = c ? c.nome : "";
-    fillGroupSelect($("#cat-grupo"), c ? c.grupoId : (preset ? preset.grupoId : ""));
-    $("#cat-grupo-help").textContent = db.grupos.length
-      ? "Escolha o grupo ao qual esta categoria pertence."
-      : "Você ainda não tem grupos. Crie um para associar esta categoria.";
-    $("#cat-grupo").disabled = !db.grupos.length;
+    fillGroupSelect($("#cat-grupo"), c ? c.grupoId : (preset ? preset.grupoId : ""), flowCat);
+    $("#cat-grupo-help").textContent = flowCat === "receita"
+      ? "O tipo do grupo (fixa, variável, extra ou não é receita) define a classificação."
+      : (gruposDe("despesa").length ? "O tipo do grupo (Fixas, Variáveis, Extras ou Adicionais) define a classificação." : "Você ainda não tem grupos. Crie um para associar esta categoria.");
+    $("#cat-grupo").disabled = flowCat === "despesa" && !gruposDe("despesa").length;
     $("#cat-budget").value = c && c.budgetDefault ? c.budgetDefault : "";
     $("#cat-classe-rec").value = c && c.classeRec ? c.classeRec : "";
-    $("#cat-classe-rec-wrap").hidden = !c ? $('input[name="cat-tipo"]').value !== "receita" : c.tipo !== "receita" || !!c.movimentacaoCapital;
+    setCatDialogTipo(flowCat);
     clearErrors(["err-cat-nome", "err-cat-tipo", "err-cat-grupo"]);
     $("#dlg-cat").showModal();
     setTimeout(() => $("#cat-nome").focus(), 30);
@@ -4060,14 +4551,15 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
     clearErrors(["err-cat-nome", "err-cat-tipo"]);
     const nome = $("#cat-nome").value.trim();
     const tipo = $('input[name="cat-tipo"]').value === "receita" ? "receita" : "despesa";
-    const grupoId = tipo === "receita" ? null : $("#cat-grupo").value;
-    const budgetDefault = $("#cat-budget").value || null;
+    const grupoId = $("#cat-grupo").value || null;
+    const grupoSel = db.grupos.find(g => g.id === grupoId) || null;
+    const budgetDefault = (tipo === "despesa" && grupoSel && grupoSel.classif) || $("#cat-budget").value || null;
     const classeRec = REC_CLASSE_LABELS[$("#cat-classe-rec").value] ? $("#cat-classe-rec").value : "";
     let ok = true;
     clearErrors(["err-cat-grupo"]);
     if (!nome) { $("#err-cat-nome").textContent = "Informe o nome da categoria."; ok = false; }
     if (tipo === "despesa" && !grupoId) {
-      $("#err-cat-grupo").textContent = db.grupos.length ? "Selecione um grupo para a categoria." : "Crie um grupo antes de salvar a categoria.";
+      $("#err-cat-grupo").textContent = gruposDe("despesa").length ? "Selecione um grupo para a categoria." : "Crie um grupo antes de salvar a categoria.";
       ok = false;
     }
     if (nome && db.categorias.some(c => normName(c.nome) === normName(nome) && c.id !== editingCatId && c.tipo === tipo)) {
@@ -4079,13 +4571,18 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
       if (c.tipo !== tipo && catUses(c).length) { $("#err-cat-nome").textContent = "Esta categoria já tem lançamentos; o tipo não pode ser alterado."; return; }
       // Receitas guardam o nome da categoria: renomear atualiza os lançamentos.
       if (c.tipo === "receita") catUses(c).forEach(l => { l.categoria = nome; l.catId = c.id; });
-      c.nome = nome; c.tipo = tipo; c.grupoId = grupoId;
+      c.nome = nome; c.tipo = tipo;
+      const mudouGrupo = c.grupoId !== grupoId;
+      c.grupoId = grupoId;
       c.budgetDefault = tipo === "despesa" ? budgetDefault : null;
-      if (tipo === "receita" && !c.movimentacaoCapital && classeRec) c.classeRec = classeRec; else delete c.classeRec;
+      if (tipo === "receita" && !c.movimentacaoCapital && classeRec && !(grupoSel && grupoSel.classif)) c.classeRec = classeRec;
+      else if (tipo === "receita" && !(grupoSel && grupoSel.classif) && !c.movimentacaoCapital) delete c.classeRec;
+      if (grupoSel && grupoSel.classif && mudouGrupo) moverCatPara(c, grupoSel);
       toast("Categoria atualizada.");
     } else {
       const nova = { id: "c" + Date.now(), nome, tipo, grupoId, budgetDefault: tipo === "despesa" ? budgetDefault : null };
       if (tipo === "receita" && classeRec) nova.classeRec = classeRec;
+      if (grupoSel && grupoSel.classif) moverCatPara(nova, grupoSel);
       db.categorias.push(nova);
       toast("Categoria criada. Agora você pode lançar movimentações nela.");
     }
@@ -4233,7 +4730,7 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
     const empty = $("#lanc-grupo-empty");
     empty.replaceChildren();
     fillLancGroupsByClass(selectedId);
-    if (!db.grupos.length) {
+    if (!gruposDe("despesa").length) {
       sel.disabled = true;
       empty.append(el("div", "empty-state",
         el("strong", "", "Nenhum grupo cadastrado"),
@@ -4705,7 +5202,7 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
     gSel.replaceChildren();
     gSel.append(el("option", "", "Todos os grupos"));
     gSel.firstChild.value = "todos";
-    db.grupos.forEach(g => { const o = el("option", "", g.nome); o.value = g.id; gSel.append(o); });
+    gruposDe("despesa").forEach(g => { const o = el("option", "", nomeGrupoLongo(g)); o.value = g.id; gSel.append(o); });
     gSel.value = prevG === "todos" || db.grupos.some(g => g.id === prevG) ? prevG : "todos";
     const cSel = $("#filtro-cat");
     const prevC = cSel.value || "todos";
@@ -5595,7 +6092,8 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
   // de preferência: vale o primeiro que existir no app (assim funciona antes e depois de reorganizar as categorias).
   const IMP_PALPITES_DESP = [
     [/lava ?jato|lavagem auto|estetica auto|polimento|insulfilm/, ["Estética Automotiva", "Carro"]],
-    [/moto ?pecas|motopecas|\bmotos?\b|auto ?pecas|autopecas|mecanica|oficina|\bpneus?\b|borracharia|retifica|escapamento|funilaria|auto center|autocenter/, ["Peças e manutenção", "Manutenção de veículos", "Moto", "Carro"]],
+    [/moto ?pecas|motopecas|\bmotos?\b/, ["Manutenção da moto", "Peças e manutenção", "Manutenção de veículos", "Moto", "Carro"]],
+    [/auto ?pecas|autopecas|mecanica|oficina|\bpneus?\b|borracharia|retifica|escapamento|funilaria|auto center|autocenter/, ["Manutenção do carro", "Peças e manutenção", "Manutenção de veículos", "Carro"]],
     [/vistoria|detran|despachante|licenciamento/, ["Vistoria e documentos", "Carro"]],
     [/seguros?\b|\bsegu\b|allianz|porto seguro|\bhdi\b|tokio marine|mapfre|liberty|bradesco seg|suhai|youse/, ["Seguro do carro", "Seguro de vida"]],
     [/laboratorio|diagnost|\bexames?\b|imagem|radiolog/, ["Exames"]],
@@ -5607,21 +6105,21 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
     [/farma|drog|pharma|manipula|botica|\braia/, ["Farmácia"]],
     [/clinica|\bmedic|\bdr\b|\bdra\b|consultorio/, ["Médico"]],
     [/hair|cabel|salao|barber|barbearia|beleza/, ["Cabeleireiro"]],
-    [/manicure|\bunhas?\b|nail/, ["Manicure"]],
-    [/estetica|depila|sobrancelha|spa\b/, ["Esteticista"]],
+    [/manicure|\bunhas?\b|nail/, ["Manicure e estética", "Manicure"]],
+    [/estetica|depila|sobrancelha|spa\b/, ["Manicure e estética", "Esteticista"]],
     [/academia|\bfit\b|fitness|crossfit|\bgym\b|pilates|yoga|natacao|totalpass|treino/, ["Academia"]],
     [/lanche|lanchonete|acai|pizza|espeto|churras|hamburg|burger|cozinha|restaura|bistro|sushi|temaki|pastel|\bcafe\b|cafeteria|doceria|cookies?|sorvet|gelato|boteco|chopp?|cervej|grill|steak|chicken|frango|marmit|gastronom|cantina|tratt|pizzer|padoca|esfiha|sabor|\bbar\b|bistr|food|tapioca|crepe|petisc|mcdonald|habib|subway|giraffas|spoleto|outback|madero/, ["Bares e Restaurantes"]],
     [/\bsup\b|supermerc|mercearia|hiper|atacad|emporio|acougue|hortifrut|quitanda|sacolao|mercadinho|minimercado|conveniencia|\bam pm\b|oxxo/, ["Supermercado"]],
     [/padaria|panif|\bpao\b|confeitaria/, ["Padaria"]],
-    [/hotel|pousada|hostel|airbnb|booking|motel|turismo|tourist|viage|latam|gol linhas|azul linhas|decolar|milhas|duty free|dufry|aeroporto|airport|concourse|\bivisa\b|localiza|movida|unidas|rent a car|\btransfer\b/, ["Hospedagem e transporte", "Viagens"]],
+    [/hotel|pousada|hostel|airbnb|booking|motel|turismo|tourist|viage|latam|gol linhas|azul linhas|decolar|milhas|duty free|dufry|aeroporto|airport|concourse|\bivisa\b|localiza|movida|unidas|rent a car|\btransfer\b/, ["Passagens e hospedagem", "Hospedagem e transporte", "Viagens"]],
     [/roupa|moda|confec|calcad|sapat|tenis|renner|riachuelo|\bc a\b|zara|uniqlo|hering|shein|centauro|netshoes|boutique|\bwear\b|jeans|camis/, ["Roupas e Calçados"]],
     [/joia|joalh|prata|\bouro\b|relogio|otica|bijou|acessorio/, ["Acessórios", "Roupas e Calçados"]],
     [/mercado ?livre|mercadoli|shopee|amazon|aliexpress|magalu|magazine|americanas|kabum|casas bahia|ponto frio|havan|temu|submarino/, ["Compras online", "Avulsas"]],
     [/steam|playstation|\bpsn\b|xbox|nintendo|\bgames?\b|riot|epic games/, ["Games", "Outros"]],
-    [/cinema|cinemark|kinoplex|ingresso|sympla|eventim|teatro|\bshow\b/, ["Cinema", "Shows"]],
+    [/cinema|cinemark|kinoplex|ingresso|sympla|eventim|teatro|\bshow\b/, ["Eventos", "Cinema", "Shows"]],
     [/apple\.com|apple com|google|icloud|patreon|club\b|clube|assinatura|premium|\bplus\b|melimais|meli \+|membership|subscription/, ["Apps e clubes", "TV e Streaming"]],
     [/escola|colegio|faculdade|universidade|udemy|alura|coursera|idioma|ingles|\bcurso/, ["Curso", "Faculdade"]],
-    [/construc|leroy|telhanorte|ferrag|ferrament|madeir|\btintas?\b|eletrica|hidraulic/, ["Casa"]],
+    [/construc|leroy|telhanorte|ferrag|ferrament|madeir|\btintas?\b|eletrica|hidraulic/, ["Manutenção da casa", "Casa"]],
     [/moveis|\bmovel\b|decorac|tok ?stok|camicado|etna|colchao/, ["Móveis"]],
     [/presente|floricultura|\bflores\b|cacau show|kopenhagen|chocolat/, ["Presentes"]],
     [/estacion|parking|\bpark\b|zona azul|pedagio/, ["Estacionamento"]],
@@ -5636,7 +6134,7 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
     [/rec juros|pagamento rec juros|eventos renda fixa|cupom|juros (de )?(lci|lca|cdb|debenture|ntn)/, "Rendimentos - Renda fixa"],
     [/salario|folha de pag|pagto sal|proventos|pag sal/, "Salário"],
     [/resgate|\bresg\b/, MOV_CAPITAL],
-    [/rendiment|remuneracao basica|juros sobre capital/, "Rendimentos"],
+    [/rendiment|remuneracao basica|juros sobre capital/, "Rendimento da aplicação automática"],
     [/estorno|reembols|devoluc/, "Reembolso"],
     [/13o|decimo terceiro/, "13º salário"], [/ferias/, "Férias"], [/\bplr\b/, "PLR"]
   ];
@@ -5901,7 +6399,8 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
   }
   function sugerir(desc, tipo, historico) {
     const n = impNorm(desc);
-    const catPorNome = (nome) => db.categorias.find(c => c.tipo === tipo && normName(c.nome) === normName(nome));
+    const catPorNome1 = (nome) => db.categorias.find(c => c.tipo === tipo && normName(c.nome) === normName(nome));
+    const catPorNome = (nome) => catPorNome1(nome) || (NOMES_NOVOS[tipo][normName(nome)] ? catPorNome1(NOMES_NOVOS[tipo][normName(nome)]) : null);
     const daEntrada = (h) => h ? db.categorias.find(c => c.id === h.catId && c.tipo === tipo) || (tipo === "receita" ? catPorNome(h.categoria || "") : null) : null;
     let origem = "";
     let h = historico.achar(tipo, desc, ["k3", "k2"]);
@@ -6343,7 +6842,7 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
       else if (importId && vistos.has(importId)) status = "duplicada";   // mesmo id repetido no arquivo
       if (importId) vistos.add(importId);
       const sug = sugerir(desc, tipo, historico);
-      if (status === "investimento" && tipo === "receita") { const mc = db.categorias.find(c => c.tipo === "receita" && c.movimentacaoCapital); if (mc) sug.catId = mc.id; }
+      if (status === "investimento" && tipo === "receita") { const mc = db.categorias.find(c => c.tipo === "receita" && c.movimentacaoCapital && normName(c.nome) === normName(MOV_CAPITAL)) || db.categorias.find(c => c.tipo === "receita" && c.movimentacaoCapital); if (mc) sug.catId = mc.id; }
       let fatura = false, especial = "", dica = "";
       if (contaInv) {
         const aj = tipoAjusteInv(x.desc, tipo);
@@ -6480,17 +6979,23 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
     sel.replaceChildren();
     const o0 = el("option", "", "Escolha a categoria…"); o0.value = ""; sel.append(o0);
     if (tipo === "despesa") {
-      db.grupos.forEach(g => {
+      gruposDe("despesa").forEach(g => {
         const cs = db.categorias.filter(c => c.tipo === "despesa" && c.grupoId === g.id);
         if (!cs.length) return;
-        const og = el("optgroup"); og.label = g.nome;
+        const og = el("optgroup"); og.label = nomeGrupoLongo(g);
         cs.forEach(c => { const o = el("option", "", c.nome); o.value = c.id; og.append(o); });
         sel.append(og);
       });
       db.categorias.filter(c => c.tipo === "despesa" && !db.grupos.some(g => g.id === c.grupoId))
         .forEach(c => { const o = el("option", "", c.nome); o.value = c.id; sel.append(o); });
     } else {
-      db.categorias.filter(c => c.tipo === "receita").forEach(c => { const o = el("option", "", c.nome); o.value = c.id; sel.append(o); });
+      TIPOS_CAT.receita.map(t => t[0]).concat(["sem"]).forEach(k => {
+        const cs = db.categorias.filter(c => c.tipo === "receita" && tipoDaCat(c) === k);
+        if (!cs.length) return;
+        const og = el("optgroup"); og.label = k === "fora" ? "Não é receita" : "Receitas " + tipoLabel("receita", k).toLowerCase();
+        cs.forEach(c => { const o = el("option", "", c.nome); o.value = c.id; og.append(o); });
+        sel.append(og);
+      });
     }
     if (contaId) {
       const og = el("optgroup"); og.label = "Investimento, bem ou transferência (não é " + (tipo === "despesa" ? "despesa" : "receita") + ")";
@@ -7971,7 +8476,7 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
     }
 
     box.replaceChildren();
-    const grupos = db.grupos.map(g => ({ nome: g.nome, cats: cats.filter(c => c.grupoId === g.id) }));
+    const grupos = gruposDe("despesa").map(g => ({ nome: nomeGrupoLongo(g), cats: cats.filter(c => c.grupoId === g.id) }));
     const semGrupo = cats.filter(c => !c.grupoId || !db.grupos.some(g => g.id === c.grupoId));
     if (semGrupo.length) grupos.push({ nome: "Sem grupo", cats: semGrupo });
     let algum = false;
@@ -8100,23 +8605,31 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
   $("#btn-new-rec").addEventListener("click", () => openRec());
   $("#btn-go-novo").addEventListener("click", () => openLanc());
   $("#btn-go-rec").addEventListener("click", () => openRec());
-  $("#btn-new-grp").addEventListener("click", () => promptCreateGroup());
   function setCatSeg(tipo) {
     const d = tipo === "despesa";
+    ctFlow = d ? "despesa" : "receita";
     $("#cat-list-expense").hidden = !d;
     $("#cat-list-income").hidden = d;
     $("#cat-seg-switch").dataset.flow = tipo;
+    $("#ct-panel").dataset.flow = tipo;
     $("#cat-seg-despesa").setAttribute("aria-selected", String(d));
     $("#cat-seg-receita").setAttribute("aria-selected", String(!d));
     $("#cat-seg-title").textContent = d ? "Categorias de despesa" : "Categorias de receita";
-    $("#cat-seg-help").textContent = d ? "Categorias com lançamentos não podem ser excluídas." : "Categorias de receita aparecem no formulário Adicionar receita. Categorias com lançamentos não podem ser excluídas.";
-    $("#btn-new-cat").hidden = false;
+    $("#cat-seg-help").textContent = d
+      ? "Tipo › grupo › categoria. A classificação vem do tipo: mover uma categoria para outro tipo muda a classificação dos lançamentos dela."
+      : "Tipo › grupo › categoria. Em \"Não é receita\" fica o que entra na conta mas não é ganho (resgate, reembolso): não soma no mês.";
+    $("#ct-busca").placeholder = d ? "Buscar categoria (ex.: delivery)" : "Buscar categoria (ex.: dividendos)";
+    $("#ct-undo").hidden = true; ctDesfazer = null;
+    renderCats();
   }
   $("#cat-seg-despesa").addEventListener("click", () => setCatSeg("despesa"));
   $("#cat-seg-receita").addEventListener("click", () => setCatSeg("receita"));
   $("#btn-new-cat").addEventListener("click", () => openCat(null, { tipo: $("#cat-seg-switch").dataset.flow === "receita" ? "receita" : "despesa" }));
 
-  $("#btn-cat-new-grp").addEventListener("click", () => promptCreateGroup(g => fillGroupSelect($("#cat-grupo"), g.id)));
+  $("#btn-cat-new-grp").addEventListener("click", () => {
+    const flow = $('input[name="cat-tipo"]').value === "receita" ? "receita" : "despesa";
+    promptCreateGroup(g => { if (flow === "receita") { g.tipo = "receita"; save(); } fillGroupSelect($("#cat-grupo"), g.id, flow); atualizarCampoClassif(); });
+  });
   // Dentro do painel do Claude (página num iframe), downloads e impressão do
   // navegador são bloqueados: usamos claude.use("downloads") quando existe.
   function inFrame() { try { return window.self !== window.top; } catch (e) { return true; } }
@@ -8381,12 +8894,6 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
     inp.click();
   });
   $("#input-import-backup").addEventListener("change", (ev) => importBackupFile(ev.target.files && ev.target.files[0]));
-  $("#btn-load-structure").addEventListener("click", () => {
-    askConfirm("Cadastrar categorias sugeridas?",
-      "Cadastrar a estrutura de despesas da planilha? Itens existentes não serão duplicados.",
-      () => { window.__loadBudgetStructure(); },
-      { okLabel: "Cadastrar", destructive: false, errorMsg: "Não foi possível cadastrar as categorias. Tente novamente." });
-  });
 
   function applyTheme(mode) {
     document.documentElement.setAttribute("data-mode", mode);
