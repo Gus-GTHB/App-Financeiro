@@ -2068,6 +2068,14 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         <span class="text-xs muted">Serve para reconhecer Pix entre as suas contas e tratar como transferência. Fica guardado só neste navegador.</span>
       </div>
       <p class="text-xs muted m-0">Extrato de conta: Banco do Brasil e Inter são reconhecidos automaticamente; exporte em OFX ou CSV. Fatura de cartão: escolha o cartão acima e use o CSV ou OFX da fatura (o Nubank manda o CSV da fatura). PDF e TXT não são lidos.</p>
+      <details id="imp-colar-box">
+        <summary class="text-sm font-medium">Sem arquivo? Cole o texto do extrato</summary>
+        <div class="stack gap-2 mt-2">
+          <p class="text-xs muted m-0">Serve para apps que só mostram o extrato na tela (como a Grão). No iPhone, abra o print, toque e segure no texto, escolha Selecionar tudo e Copiar, e cole aqui. Pode colar vários prints, um depois do outro. Cada movimento precisa de uma data (dd/mm/aaaa) e de um valor (R$ 1.234,56).</p>
+          <textarea class="input" id="imp-texto" rows="6" aria-label="Texto do extrato" placeholder="16/07/2024&#10;APORTE&#10;R$ 5.000,00"></textarea>
+          <div class="row gap-2"><button type="button" class="btn" data-variant="outline" data-size="sm" id="imp-ler">Ler texto</button></div>
+        </div>
+      </details>
       <div id="imp-map" class="stack gap-2" hidden></div>
       <div id="imp-info" class="text-sm" aria-live="polite"></div>
       <div id="imp-tools" class="row gap-2 items-center metas-head" hidden>
@@ -5423,6 +5431,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     fillImpDestino(contaId || (db.contas.length === 1 && !db.cartoes.length ? db.contas[0].id : ""));
     $("#imp-meunome").value = (db.config && db.config.meuNome) || "";
     $("#imp-file").value = "";
+    $("#imp-texto").value = ""; $("#imp-colar-box").open = false;
     ["#imp-map", "#imp-tools"].forEach(s => { $(s).hidden = true; });
     ["#imp-map", "#imp-info", "#imp-preview", "#imp-result"].forEach(s => $(s).replaceChildren());
     clearErrors(["err-imp-conta", "err-imp-file", "err-imp-geral"]);
@@ -5462,6 +5471,45 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       montarLinhas();
     };
     reader.readAsArrayBuffer(f);
+  });
+  // Texto colado (por exemplo, copiado de um print): cada movimento começa numa data e tem um valor em reais.
+  function parseTextoColado(text) {
+    const out = [];
+    let cur = null;
+    const fecha = () => { if (cur && cur.data && cur.cents) out.push(cur); cur = null; };
+    String(text || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(l => {
+      let resto = l;
+      const md = resto.match(/\b(\d{1,2}\/\d{1,2}\/\d{2,4})\b/);
+      if (md && parseDataBR(md[1])) { fecha(); cur = { data: parseDataBR(md[1]), desc: "", cents: null }; resto = resto.replace(md[0], " "); }
+      const mv = resto.match(/([-\u2212\u2013+]\s*)?(R\$\s*)?[-\u2212]?\s*\d{1,3}(\.\d{3})*,\d{2}\b/);
+      if (mv && cur && cur.cents == null) { cur.cents = parseValor(mv[0].replace(/^\+/, "")); resto = resto.replace(mv[0], " "); }
+      const txt = resto.replace(/[^\p{L}\p{N}#\s.\-]/gu, " ").replace(/\s+/g, " ").trim();
+      if (cur && /\p{L}/u.test(txt) && !(cur.cents != null && cur.desc)) cur.desc = (cur.desc ? cur.desc + " " : "") + txt;
+    });
+    fecha();
+    out.forEach(x => {
+      x.desc = limparDescricao(x.desc).replace(/(^|\s)#(?=\s|$)/g, " ").replace(/\s+/g, " ").trim() || "Movimento";
+      // Sem sinal no texto: saídas reconhecidas pela descrição.
+      if (x.cents > 0 && /resgate|saque|retirada|saida|taxa|tarifa|imposto|\bir\b|irrf|portabilidade de saida/.test(impNorm(x.desc))) x.cents = -x.cents;
+    });
+    const vistos = {};
+    out.forEach(x => {
+      const k = `txt:${x.data}:${x.cents}:${impKey(x.desc).replace(/\s/g, "-")}`;
+      vistos[k] = (vistos[k] || 0) + 1;
+      x.importId = (k + "#" + vistos[k]).slice(0, 80);
+      x.fitid = "";
+    });
+    return out;
+  }
+  $("#imp-ler").addEventListener("click", () => {
+    clearErrors(["err-imp-file", "err-imp-geral"]);
+    $("#imp-result").replaceChildren();
+    const linhas = parseTextoColado($("#imp-texto").value);
+    if (!linhas.length) { $("#err-imp-file").textContent = "Não achei movimentos no texto. Cada um precisa de uma data (dd/mm/aaaa) e de um valor (R$ 1.234,56)."; return; }
+    $("#imp-file").value = "";
+    imp = { tipoArq: "Texto colado", saldo: null, linhas, csv: null, map: null, banco: "" };
+    $("#imp-map").hidden = true;
+    montarLinhas();
   });
   function renderImpMap() {
     const box = $("#imp-map");
@@ -5557,9 +5605,10 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         if (aj) { especial = "aj"; sug.catId = "aj:" + aj; }
         else {
           // Aporte (entrada) ou resgate (saída): movimento com uma conta corrente sua.
-          especial = "trf"; sug.catId = "trf:" + (correntesMinhas.length === 1 ? correntesMinhas[0].id : "");
-          dica = tipo === "receita" ? "Aporte: de qual conta saiu o dinheiro?" : "Resgate: para qual conta foi?";
-          if (correntesMinhas.length === 1) dica = "";
+          especial = "trf";
+          const naData = correntesMinhas.filter(c => (c.dataSaldo || "") <= x.data);
+          sug.catId = "trf:" + (naData.length === 1 ? naData[0].id : "");
+          dica = !naData.length ? "" : naData.length > 1 ? (tipo === "receita" ? "Aporte: de qual conta saiu o dinheiro?" : "Resgate: para qual conta foi?") : "";
         }
         if (status === "duplicada" && especial === "trf") status = "nova";
       }
@@ -5709,6 +5758,21 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     if (cart) info.append(el("p", "text-sm muted m-0", "As compras entram como despesas no crédito deste cartão, na data da compra." + (nPagCart ? ` ${nPagCart} linha(s) de pagamento da fatura ou estorno ficaram desmarcadas: o pagamento já aparece no extrato da conta.` : "")));
     const nAj = rows.filter(r => String(r.catId).startsWith("aj:") && r.status === "nova").length;
     if (imp.contaInv) info.append(el("p", "text-sm m-0 invest", `Extrato de investimento: entradas são aportes e saídas são resgates (escolha a conta corrente de onde veio ou para onde foi). ${nAj ? nAj + " linha(s) de rendimento, taxa ou IR mudam só o valor do investimento, sem ser receita nem despesa." : "Rendimento, taxa e IR entram pela categoria \"Dentro do investimento\"."} Aportes que já vieram pelo extrato do banco aparecem como já registrados.`));
+    const cInv = imp.contaInv ? contaOf(impDestino().contaId) : null;
+    const antigas = cInv ? rows.filter(r => r.data < cInv.dataSaldo && r.status === "nova") : [];
+    if (antigas.length) {
+      const ini = [antigas.map(r => r.data).sort()[0], cInv.prev && cInv.prev.inicio].filter(Boolean).sort()[0];
+      const bt = btnPat(`Começar a conta em ${fmtDate(ini)}, com saldo 0`, "outline", () => {
+        const antesC = db.contas;
+        db.contas = antesC.map(c => (c.id === cInv.id ? Object.assign({}, c, { saldoInicial: 0, dataSaldo: ini }) : c));
+        if (!save()) { db.contas = antesC; toast("Não foi possível ajustar a conta.", "error"); return; }
+        renderAll(); toast("Conta ajustada: agora cada aporte conta com a própria data.");
+        montarLinhas();
+      });
+      info.append(el("div", "stack gap-1", el("p", "text-sm m-0", `${antigas.length} movimento(s) são de antes de ${fmtDate(cInv.dataSaldo)}, a data do saldo inicial desta conta, e não entrariam no saldo. ` +
+        `Se este é o extrato desde o começo, comece a conta na data do plano com saldo 0: assim cada aporte fica com a própria data, que é o que define o imposto na tabela regressiva. Depois use Atualizar saldo com a posição de hoje.` +
+        (Number(cInv.saldoInicial) ? ` O saldo inicial de ${fmtBRL(Number(cInv.saldoInicial))} passa a ser 0, porque os aportes substituem ele.` : "")), el("div", "", bt)));
+    }
     if (nEsp && !imp.contaInv) info.append(el("p", "text-sm m-0 invest", `${nEsp} linha(s) são aplicação, resgate ou transferência entre suas contas. Elas entram como movimento de investimento (↓ azul aplicado, ↑ roxo resgatado) ou transferência: mudam o saldo das contas, mas não contam como receita nem despesa. Se não for, troque a categoria.`));
     if (nFat) info.append(el("p", "text-sm muted m-0", `${nFat} linha(s) parecem pagamento de fatura de cartão. Elas entram como "Pagamento de fatura": saem do saldo da conta, mas não contam como despesa, porque as compras entram pela fatura do cartão. Se não for, troque a categoria.`));
     if (nInv) info.append(el("p", "text-sm muted m-0", `${nInv} linha(s) são aplicação ou resgate automático (como o BB Rende Fácil) e ficaram desmarcadas: é dinheiro indo e voltando do investimento, não gasto nem receita. Deixando de fora, o saldo da conta no app soma a conta corrente e o que está aplicado automaticamente.`));
@@ -6086,6 +6150,9 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   function rendPeriodo(c, de, ate) {
     if (de < (c.dataSaldo || "")) de = c.dataSaldo;
     if (de > ate) return null;
+    // Sem um saldo conhecido no começo do período, não dá para separar o rendimento do período do acumulado antes.
+    const conhecido = de <= (c.dataSaldo || "") || !(c.valores || []).length || !!ultimoValor(c.valores, vespera(de));
+    if (!conhecido) return { desconhecido: true };
     const ini = valorInvest(c, vespera(de)), fim = valorInvest(c, ate);
     const mov = contaTransfs(c).filter(t => t.data >= de && t.data <= ate).reduce((s, t) => s + efeitoTransf(t, c.id), 0);
     const rend = fim - ini - mov;
@@ -6101,6 +6168,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const ano = hoje.slice(0, 4);
     const linhaRend = (rot, r) => {
       if (!r) return "";
+      if (r.desconhecido) return el("div", "linha", el("span", "muted", rot), el("span", "text-xs muted", "atualize o saldo no fim de cada mês para ver"));
       const pct = r.pct == null ? "" : ` (${r.pct.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%)`;
       const partes = [r.det.taxa ? `taxas ${fmtSigned(r.det.taxa)}` : "", r.det.ir ? `IR ${fmtSigned(r.det.ir)}` : ""].filter(Boolean).join(" · ");
       return el("div", "", el("div", "linha", el("span", "muted", rot), el("span", r.rend < 0 ? "expense" : "income", fmtSigned(r.rend) + pct)),
