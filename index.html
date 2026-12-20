@@ -6092,6 +6092,15 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   // Fatura: "Loja - Parcela 2/10" vira compra parcelada (as próximas parcelas ficam previstas) e a parcela que já
   // está prevista no app não entra de novo. "IOF de volta" anula o IOF da mesma compra: os dois ficam de fora.
   const RE_PARC = /^(.*?)\s*[-–]?\s*parcela\s+(\d{1,2})\s*\/\s*(\d{1,2})\s*$/i;
+  // Parcela i/total de uma compra (pelo nome) que já está no app, na mesma fatura que `data` (ou a até 20 dias, sem fechamento).
+  // O banco às vezes muda alguns centavos de uma parcela para outra: até 5% conta como a mesma, se ainda não veio de um arquivo.
+  function acharParcela(cartaoId, base, i, total, cents, data, usados, comImportadas) {
+    const cartao = db.cartoes.find(c => c.id === cartaoId), mf = temCiclo(cartao) ? mesFatura(cartao, data) : null, kb = impKey(base);
+    const perto = (l) => mf ? mesFatura(cartao, l.data) === mf : Math.abs(new Date(l.data + "T12:00:00") - new Date(data + "T12:00:00")) <= 86400000 * 20;
+    const mesma = (l, tol) => !usados.has(l.id) && l.cartaoId === cartaoId && l.parcela && Number(l.parcela.n) === i && Number(l.parcela.total) === total && perto(l) &&
+      Math.abs(Number(l.cents) - cents) <= tol && impKey((l.desc || "").replace(RE_PARC, "$1")) === kb;
+    return db.lancamentos.find(l => mesma(l, 1)) || db.lancamentos.find(l => (comImportadas || !l.importId) && mesma(l, Math.max(5, Math.round(cents * 0.05))));
+  }
   function marcarParcelasEIof(rows, cartaoId) {
     const usados = new Set();
     rows.forEach(r => {
@@ -6102,12 +6111,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       if (!(n >= 2 && n <= 60 && k >= 1 && k <= n)) return;
       r.parc = { k, n, base: m[1].trim() || r.desc };
       if (r.status === "importada") return;
-      const kb = impKey(r.parc.base);
-      // Parcela já prevista: mesma compra (nome, parcela k de N). O banco às vezes muda alguns centavos de uma parcela
-      // para outra; até 5% de diferença conta como a mesma, e o valor previsto passa a ser o do banco.
-      const mesma = (l, tol) => !usados.has(l.id) && l.cartaoId === cartaoId && l.parcela && Number(l.parcela.n) === k && Number(l.parcela.total) === n &&
-        Math.abs(Number(l.cents) - r.cents) <= tol && impKey((l.desc || "").replace(RE_PARC, "$1")) === kb;
-      const prev = db.lancamentos.find(l => mesma(l, 1)) || db.lancamentos.find(l => !l.importId && mesma(l, Math.max(5, Math.round(r.cents * 0.05))));
+      const prev = acharParcela(cartaoId, r.parc.base, k, n, r.cents, r.data, usados);
       if (prev) {
         usados.add(prev.id); r.status = "parcprevista"; r.sel = false; r.parInfo = fmtDate(prev.data);
         if (Math.abs(Number(prev.cents) - r.cents) > 1) r.ajustePrev = prev.id;
@@ -6377,7 +6381,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       return y;
     }) : [];
     // Parcela de compra (fatura): vira o grupo da compra, com esta parcela e as próximas.
-    const parcNovos = [];
+    const parcNovos = [], usadosParc = new Set(imp.rows.filter(r => r.status === "parcprevista" && r.ajustePrev).map(r => r.ajustePrev));
     if (cart) sel.filter(r => r.parc && !pesDe(r.catId)).forEach((r, k0) => {
       const cat = db.categorias.find(c => c.id === r.catId);
       const { k, n, base } = r.parc;
@@ -6387,10 +6391,16 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
       // porque o dia do fechamento muda de mês para mês
       const mf0 = temCiclo(cart) ? mesFatura(cart, r.data) : null;
       const dataParc = (i) => i === k ? r.data : mf0 ? fechaDe(cart, ymMais(mf0, i - k - 1)) : addMonthsKeepDay(r.data, i - k);
-      for (let i = k; i <= n; i++) {
+      // Se as parcelas seguintes já estão no app (arquivo mais novo importado antes), esta entra na mesma compra e para ali.
+      let fim = n, par = { grupo, valorTotal: r.cents * n, dataCompra };
+      for (let i = k + 1; i <= n; i++) {
+        const ex = acharParcela(cart.id, base, i, n, r.cents, dataParc(i), usadosParc, true);
+        if (ex) { usadosParc.add(ex.id); fim = i - 1; par = { grupo: ex.parcela.grupo, valorTotal: ex.parcela.valorTotal, dataCompra: ex.parcela.dataCompra }; break; }
+      }
+      for (let i = k; i <= fim; i++) {
         const l = { id: "l" + Date.now() + "_" + k0 + "_" + i + Math.floor(Math.random() * 1000), tipo: "despesa", cents: r.cents, data: dataParc(i),
           catId: cat ? cat.id : "", desc: base, budget: cat ? cat.budgetDefault || null : null, pagamento: "credito", cartaoId: cart.id,
-          parcela: { grupo, n: i, total: n, valorTotal: r.cents * n, dataCompra } };
+          parcela: { grupo: par.grupo, n: i, total: n, valorTotal: par.valorTotal, dataCompra: par.dataCompra } };
         if (i === k && r.importId) l.importId = r.importId;
         parcNovos.push(l);
       }
