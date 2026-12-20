@@ -1420,6 +1420,7 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
 .imp-table tr.dup td { opacity: .6; }
 .imp-table .num { text-align: right; white-space: nowrap; }
 .imp-tag { font-size: 11px; font-weight: 600; white-space: nowrap; }
+.imp-tag.palpite { color: #92400e; background: #fef3c7; border-radius: 999px; padding: 0 .45rem; align-self: flex-start; }
 .imp-tag.dup { color: var(--ui-expense); }
 .imp-tag.nova { color: var(--ui-muted); }
 /* Contas */
@@ -5590,6 +5591,44 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
     [/unimed|amil|bradesco saude|sulamerica|hapvida|notredame|plano de saude/, "Plano de saúde"],
     [/cabeleir|barbearia/, "Cabeleireiro"], [/dentista|odonto/, "Dentista"], [/laboratorio|exame/, "Exames"]
   ];
+  // Palpites: palavras que costumam indicar a categoria, mas nem sempre. Cada uma lista nomes de categoria em ordem
+  // de preferência: vale o primeiro que existir no app (assim funciona antes e depois de reorganizar as categorias).
+  const IMP_PALPITES_DESP = [
+    [/lava ?jato|lavagem auto|estetica auto|polimento|insulfilm/, ["Estética Automotiva", "Carro"]],
+    [/moto ?pecas|motopecas|\bmotos?\b|auto ?pecas|autopecas|mecanica|oficina|\bpneus?\b|borracharia|retifica|escapamento|funilaria|auto center|autocenter/, ["Peças e manutenção", "Manutenção de veículos", "Moto", "Carro"]],
+    [/vistoria|detran|despachante|licenciamento/, ["Vistoria e documentos", "Carro"]],
+    [/seguros?\b|\bsegu\b|allianz|porto seguro|\bhdi\b|tokio marine|mapfre|liberty|bradesco seg|suhai|youse/, ["Seguro do carro", "Seguro de vida"]],
+    [/laboratorio|diagnost|\bexames?\b|imagem|radiolog/, ["Exames"]],
+    [/odonto|dentist|dental|ortodon/, ["Dentista"]],
+    [/psicolog|terapia|terapeut/, ["Psicólogo"]],
+    [/fisioter|\bfisio\b|quiropr|acupunt/, ["Tratamentos", "Médico"]],
+    [/nutri(cionista|cao)/, ["Nutricionista"]],
+    [/hospital|pronto socorro|\bups\b|santa casa/, ["Hospital"]],
+    [/farma|drog|pharma|manipula|botica|\braia/, ["Farmácia"]],
+    [/clinica|\bmedic|\bdr\b|\bdra\b|consultorio/, ["Médico"]],
+    [/hair|cabel|salao|barber|barbearia|beleza/, ["Cabeleireiro"]],
+    [/manicure|\bunhas?\b|nail/, ["Manicure"]],
+    [/estetica|depila|sobrancelha|spa\b/, ["Esteticista"]],
+    [/academia|\bfit\b|fitness|crossfit|\bgym\b|pilates|yoga|natacao|totalpass|treino/, ["Academia"]],
+    [/lanche|lanchonete|acai|pizza|espeto|churras|hamburg|burger|cozinha|restaura|bistro|sushi|temaki|pastel|\bcafe\b|cafeteria|doceria|cookies?|sorvet|gelato|boteco|chopp?|cervej|grill|steak|chicken|frango|marmit|gastronom|cantina|tratt|pizzer|padoca|esfiha|sabor|\bbar\b|bistr|food|tapioca|crepe|petisc|mcdonald|habib|subway|giraffas|spoleto|outback|madero/, ["Bares e Restaurantes"]],
+    [/\bsup\b|supermerc|mercearia|hiper|atacad|emporio|acougue|hortifrut|quitanda|sacolao|mercadinho|minimercado|conveniencia|\bam pm\b|oxxo/, ["Supermercado"]],
+    [/padaria|panif|\bpao\b|confeitaria/, ["Padaria"]],
+    [/hotel|pousada|hostel|airbnb|booking|motel|turismo|tourist|viage|latam|gol linhas|azul linhas|decolar|milhas|duty free|dufry|aeroporto|airport|concourse|\bivisa\b|localiza|movida|unidas|rent a car|\btransfer\b/, ["Hospedagem e transporte", "Viagens"]],
+    [/roupa|moda|confec|calcad|sapat|tenis|renner|riachuelo|\bc a\b|zara|uniqlo|hering|shein|centauro|netshoes|boutique|\bwear\b|jeans|camis/, ["Roupas e Calçados"]],
+    [/joia|joalh|prata|\bouro\b|relogio|otica|bijou|acessorio/, ["Acessórios", "Roupas e Calçados"]],
+    [/mercado ?livre|mercadoli|shopee|amazon|aliexpress|magalu|magazine|americanas|kabum|casas bahia|ponto frio|havan|temu|submarino/, ["Compras online", "Avulsas"]],
+    [/steam|playstation|\bpsn\b|xbox|nintendo|\bgames?\b|riot|epic games/, ["Games", "Outros"]],
+    [/cinema|cinemark|kinoplex|ingresso|sympla|eventim|teatro|\bshow\b/, ["Cinema", "Shows"]],
+    [/apple\.com|apple com|google|icloud|patreon|club\b|clube|assinatura|premium|\bplus\b|melimais|meli \+|membership|subscription/, ["Apps e clubes", "TV e Streaming"]],
+    [/escola|colegio|faculdade|universidade|udemy|alura|coursera|idioma|ingles|\bcurso/, ["Curso", "Faculdade"]],
+    [/construc|leroy|telhanorte|ferrag|ferrament|madeir|\btintas?\b|eletrica|hidraulic/, ["Casa"]],
+    [/moveis|\bmovel\b|decorac|tok ?stok|camicado|etna|colchao/, ["Móveis"]],
+    [/presente|floricultura|\bflores\b|cacau show|kopenhagen|chocolat/, ["Presentes"]],
+    [/estacion|parking|\bpark\b|zona azul|pedagio/, ["Estacionamento"]],
+    [/lavanderia|lave |lavagem|laundry/, ["Lavanderia", "Avulsas"]],
+    [/uber|\b99\b|cabify|indriver|taxi/, ["Uber e Táxi"]],
+    [/\bapp\b|fasting|\bcom$|\bapps\b/, ["Apps e clubes", "TV e Streaming"]]
+  ];
   const IMP_REGRAS_REC = [
     [/prov rendimento|rendimento fii|rend fii/, "Rendimentos - FII"],
     [/juros s capital|juros sobre capital|\bjcp\b/, "JCP"],
@@ -5877,6 +5916,11 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
       const h1 = historico.achar(tipo, desc, ["k1"]);
       const c1 = daEntrada(h1);
       if (c1) { cat = c1; h = h1; origem = "parecido"; }
+    }
+    if (!cat && tipo === "despesa") {
+      // Palpite pela palavra (mais ousado): marcado na prévia para você conferir.
+      const pp = IMP_PALPITES_DESP.find(([re, nomes]) => re.test(n) && nomes.some(catPorNome));
+      if (pp) { cat = catPorNome(pp[1].find(catPorNome)); origem = "palpite"; }
     }
     if (!cat && tipo === "receita") cat = catPorNome("Outras Receitas");
     let pag = "";
@@ -6476,6 +6520,35 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
     }
     sel.value = value || "";
   }
+  async function palpitesClaude(bt) {
+    if (!leitor || !imp || !imp.rows) return;
+    const alvo = imp.rows.filter(r => r.status === "nova" && !r.especial && !r.fatura && r.tipo === "despesa" && !r.catId);
+    const descs = [...new Set(alvo.map(r => r.desc))].slice(0, 150);
+    if (!descs.length) return;
+    const cats = db.categorias.filter(c => c.tipo === "despesa");
+    const lista = cats.map((c, i) => `${i + 1}. ${grupoOf(c) ? grupoOf(c).nome + " › " : ""}${c.nome}`).join("\n");
+    const prompt = ["Você ajuda a categorizar despesas de um cartão de crédito brasileiro.",
+      "Para cada descrição (nome da loja como aparece na fatura), escolha a categoria mais provável da lista, pelo número.",
+      "Pense no que a loja vende (ex.: \"JF Motopeças\" = peças de moto; \"Mana Lanches\" = lanchonete). Se não der para saber, use 0.",
+      "Responda só com JSON: {\"palpites\":[{\"d\":<número da descrição>,\"c\":<número da categoria ou 0>,\"confianca\":\"alta\"|\"media\"|\"baixa\"}]}",
+      "", "CATEGORIAS:", lista, "", "DESCRIÇÕES:", descs.map((d, i) => `${i + 1}. ${d}`).join("\n")].join("\n");
+    bt.disabled = true; const txt = bt.textContent; bt.textContent = "Pedindo ao Claude…";
+    try {
+      const r = await leitor.json(prompt, {});
+      const ps = r && Array.isArray(r.palpites) ? r.palpites : [];
+      let n = 0;
+      ps.forEach(pz => {
+        const d = descs[Number(pz.d) - 1], c = cats[Number(pz.c) - 1];
+        if (!d || !c || pz.confianca === "baixa") return;
+        alvo.filter(x => x.desc === d && !x.catId).forEach(x => { x.catId = c.id; x.catOrigem = "claude"; n++; });
+      });
+      toast(n ? `O Claude sugeriu categoria para ${n} linha(s). Elas estão marcadas como palpite.` : "O Claude não teve palpite seguro para essas lojas.");
+      renderImpPreview();
+    } catch (e) {
+      bt.disabled = false; bt.textContent = txt;
+      toast("Não consegui falar com o Claude agora. Tente de novo.", "error");
+    }
+  }
   function renderImpPreview() {
     const box = $("#imp-preview");
     box.replaceChildren();
@@ -6505,9 +6578,16 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
       const comuns = rows.filter(r => r.status === "nova" && !r.especial && !r.fatura && r.tipo === "despesa");
       const nH = comuns.filter(r => r.catId && r.catOrigem === "historico").length, nP = comuns.filter(r => r.catId && r.catOrigem === "parecido").length;
       const nR = comuns.filter(r => r.catId && r.catOrigem === "regra").length, nV = comuns.filter(r => !r.catId).length;
-      if (comuns.length) info.append(el("p", "text-sm m-0", `Categorias: sugeri ${nH + nP + nR} de ${comuns.length} despesa(s)` +
-        ((nH + nP + nR) ? ` (${[nH ? nH + " pelo que você já lançou" : "", nP ? nP + " por loja parecida" : "", nR ? nR + " por palavras comuns, como posto e farmácia" : ""].filter(Boolean).join(", ")})` : "") + "." +
-        (nV ? ` ${nV} ficaram sem categoria.` : "") + " Confira antes de importar. Quando você troca a categoria de uma linha, as da mesma loja mudam junto, e da próxima vez o app já sabe."));
+      const nPa = comuns.filter(r => r.catId && (r.catOrigem === "palpite" || r.catOrigem === "claude")).length;
+      const nS = nH + nP + nR + nPa;
+      if (comuns.length) info.append(el("p", "text-sm m-0", `Categorias: sugeri ${nS} de ${comuns.length} despesa(s)` +
+        (nS ? ` (${[nH ? nH + " pelo que você já lançou" : "", nP ? nP + " por loja parecida" : "", nR ? nR + " por palavras certeiras, como posto e iFood" : "", nPa ? nPa + " palpite(s), marcados em amarelo" : ""].filter(Boolean).join(", ")})` : "") + "." +
+        (nV ? ` ${nV} ficaram sem categoria.` : "") + " Confira antes de importar, principalmente os palpites. Quando você troca a categoria de uma linha, as da mesma loja mudam junto, e da próxima vez o app já sabe."));
+      const semCat = comuns.filter(r => !r.catId);
+      if (semCat.length && leitor) {
+        const bt = btnPat(`Pedir palpites ao Claude para as ${semCat.length} sem categoria`, "outline", () => palpitesClaude(bt));
+        info.append(el("div", "row gap-2 items-center", bt, el("span", "text-xs muted", "Manda só os nomes das lojas e a sua lista de categorias.")));
+      }
     }
     if (cart && imp.fatura && imp.fatura.fim) {
       const fimF = imp.fatura.fim, fechDia = Number(fimF.slice(8));
@@ -6556,8 +6636,12 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
       const ds = el("input", "input"); ds.type = "text"; ds.maxLength = 80; ds.value = r.desc;
       ds.addEventListener("change", () => { r.desc = limparDescricao(ds.value); ds.value = r.desc; });
       const cs = el("select", "input"); catOptions(cs, r.tipo, r.catId, r.tipo === "despesa" && !imp.cartaoId, imp.cartaoId ? "" : impDestino().contaId);
+      const palp = el("span", "imp-tag palpite", r.catOrigem === "claude" ? "palpite do Claude" : "palpite");
+      palp.hidden = !(r.catId && !r.catManual && (r.catOrigem === "palpite" || r.catOrigem === "claude"));
+      palp.title = "Sugestão pela palavra no nome da loja. Confira.";
+      r.palp = palp;
       cs.addEventListener("change", () => {
-        r.catId = cs.value; r.catManual = true;
+        r.catId = cs.value; r.catManual = true; if (r.palp) r.palp.hidden = true;
         // Aprende na hora: outras linhas da mesma loja (que você ainda não mexeu) vão junto.
         const ch = impChaves(r.desc), chave = ch.k1 || ch.k3;
         let n = 0;
@@ -6565,7 +6649,7 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
           if (o === r || o.catManual || o.tipo !== r.tipo || o.especial || o.fatura || ehEspecial(o.catId) || !o.cs) return;
           const co = impChaves(o.desc);
           if ((ch.k1 ? co.k1 : co.k3) !== chave || o.catId === cs.value) return;
-          o.catId = cs.value; o.cs.value = cs.value; n++;
+          o.catId = cs.value; o.cs.value = cs.value; o.catOrigem = "historico"; if (o.palp) o.palp.hidden = true; n++;
         });
         if (n) toast(`Mesma categoria aplicada em mais ${n} linha(s) da mesma loja.`);
         atualizarBotaoImp();
@@ -6598,7 +6682,7 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
       const tr = el("tr", r.status !== "nova" ? "dup" : "",
         el("td", "", ck), el("td", "", fmtDate(r.data)), el("td", "", ds),
         el("td", "num " + (r.tipo === "receita" ? "income" : "expense"), (r.tipo === "receita" ? "+ " : "− ") + fmtBRL(r.cents)),
-        el("td", "", cs), el("td", "", pg), el("td", "", tag));
+        el("td", "", el("div", "stack gap-1", cs, palp)), el("td", "", pg), el("td", "", tag));
       r.tr = tr; r.cs = cs; r.ck = ck;
       tb.append(tr);
     });
