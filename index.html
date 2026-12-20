@@ -2068,6 +2068,12 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
         <span class="text-xs muted">Serve para reconhecer Pix entre as suas contas e tratar como transferência. Fica guardado só neste navegador.</span>
       </div>
       <p class="text-xs muted m-0">Extrato de conta: Banco do Brasil e Inter são reconhecidos automaticamente; exporte em OFX ou CSV. Fatura de cartão: escolha o cartão acima e use o CSV ou OFX da fatura (o Nubank manda o CSV da fatura). PDF e TXT não são lidos.</p>
+      <div class="field" id="imp-foto-box">
+        <label for="imp-foto" class="text-sm font-medium" id="imp-foto-label">Foto ou PDF do extrato</label>
+        <input class="input" id="imp-foto" type="file" accept="application/pdf,.pdf" multiple>
+        <span class="text-xs muted" id="imp-foto-dica">Tire um print ou foto do extrato (pode ser mais de um) ou escolha o PDF do banco. O app lê as linhas e mostra tudo para você conferir antes de importar.</span>
+        <div class="row gap-2 items-center"><span class="text-sm" id="imp-foto-status" role="status"></span><button type="button" class="btn" data-variant="ghost" data-size="sm" id="imp-foto-parar" hidden>Parar</button></div>
+      </div>
       <details id="imp-colar-box">
         <summary class="text-sm font-medium">Sem arquivo? Cole o texto do extrato</summary>
         <div class="stack gap-2 mt-2">
@@ -5432,6 +5438,8 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     $("#imp-meunome").value = (db.config && db.config.meuNome) || "";
     $("#imp-file").value = "";
     $("#imp-texto").value = ""; $("#imp-colar-box").open = false;
+    if (leitorCtl) leitorCtl.abort();
+    $("#imp-foto").value = ""; $("#imp-foto").disabled = false; $("#imp-foto-status").textContent = ""; $("#imp-foto-parar").hidden = true;
     ["#imp-map", "#imp-tools"].forEach(s => { $(s).hidden = true; });
     ["#imp-map", "#imp-info", "#imp-preview", "#imp-result"].forEach(s => $(s).replaceChildren());
     clearErrors(["err-imp-conta", "err-imp-file", "err-imp-geral"]);
@@ -5476,7 +5484,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
   function parseTextoColado(text) {
     const out = [];
     let cur = null;
-    const fecha = () => { if (cur && cur.data && cur.cents) out.push(cur); cur = null; };
+    const fecha = () => { if (cur && cur.data && cur.cents && !ehLinhaDeSaldo(cur.desc)) out.push(cur); cur = null; };
     String(text || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(l => {
       let resto = l;
       const md = resto.match(/\b(\d{1,2}\/\d{1,2}\/\d{2,4})\b/);
@@ -5510,6 +5518,209 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     imp = { tipoArq: "Texto colado", saldo: null, linhas, csv: null, map: null, banco: "" };
     $("#imp-map").hidden = true;
     montarLinhas();
+  });
+  // ---------- Foto ou PDF do extrato ----------
+  // Foto: o Claude lê a imagem (capacidade sample, só dentro do Claude). PDF: o texto sai pelo pdf.js (vendor/) e o Claude organiza as linhas;
+  // sem o Claude, o texto do PDF passa pela mesma leitura do "colar texto".
+  let leitor = null, leitorImgs = null, leitorCtl = null;
+  (async () => {
+    try {
+      if (window.claude && typeof window.claude.use === "function") {
+        const s = await window.claude.use("sample");
+        if (s) { leitor = s; const lim = await s.limits().catch(() => null); leitorImgs = lim && lim.images ? lim.images : null; }
+      }
+    } catch (e) { leitor = null; }
+    atualizarFotoUI();
+  })();
+  function atualizarFotoUI() {
+    const img = !!leitorImgs;
+    $("#imp-foto-label").textContent = img ? "Foto ou PDF do extrato" : "PDF do extrato";
+    $("#imp-foto").accept = img ? leitorImgs.mediaTypes.concat(["application/pdf", ".pdf"]).join(",") : "application/pdf,.pdf";
+    $("#imp-foto-dica").textContent = img
+      ? "Tire um print ou foto do extrato (pode ser mais de um) ou escolha o PDF do banco. O app lê as linhas e mostra tudo para você conferir antes de importar."
+      : "Escolha o PDF do extrato. Ler fotos só funciona com o app aberto dentro do Claude.";
+  }
+  atualizarFotoUI();
+  let pdfjsP = null;
+  function carregarPdfjs() {
+    if (!pdfjsP) pdfjsP = import(new URL("vendor/pdf.min.mjs", document.baseURI).href).then(m => {
+      m.GlobalWorkerOptions.workerSrc = new URL("vendor/pdf.worker.min.mjs", document.baseURI).href;
+      return m;
+    }).catch(e => { pdfjsP = null; throw e; });
+    return pdfjsP;
+  }
+  async function abrirPdf(file) {
+    const pdfjs = await carregarPdfjs();
+    const data = new Uint8Array(await file.arrayBuffer());
+    let senha;
+    for (;;) {
+      try { return await pdfjs.getDocument({ data: data.slice(), password: senha, isEvalSupported: false }).promise; }
+      catch (e) {
+        if (!e || e.name !== "PasswordException") throw e;
+        senha = await pedirSenha({ titulo: "PDF com senha", msg: senha === undefined ? "Este PDF é protegido. Digite a senha (alguns bancos usam parte do CPF). Ela não fica salva." : "Senha incorreta. Tente de novo.", confirmar: false });
+        if (senha === null) throw { code: "cancelled" };
+      }
+    }
+  }
+  // Texto do PDF linha a linha (junta os pedaços que estão na mesma altura).
+  async function textoDoPdf(doc) {
+    const out = [];
+    for (let n = 1; n <= Math.min(doc.numPages, 40); n++) {
+      const page = await doc.getPage(n);
+      const tc = await page.getTextContent();
+      const linhas = [];
+      tc.items.filter(it => it.str && it.str.trim()).forEach(it => {
+        const y = it.transform[5], x = it.transform[4];
+        let l = linhas.find(l => Math.abs(l.y - y) <= 2);
+        if (!l) { l = { y, itens: [] }; linhas.push(l); }
+        l.itens.push({ x, t: it.str });
+      });
+      linhas.sort((a, b) => b.y - a.y).forEach(l => out.push(l.itens.sort((a, b) => a.x - b.x).map(i => i.t).join(" ").replace(/\s+/g, " ").trim()));
+      out.push("");
+    }
+    return out.join("\n").trim();
+  }
+  // PDF escaneado (sem texto): as páginas viram imagens para o Claude ler.
+  async function paginasComoImagens(doc, max) {
+    const blobs = [];
+    for (let n = 1; n <= Math.min(doc.numPages, max); n++) {
+      const page = await doc.getPage(n);
+      const vp = page.getViewport({ scale: 1.6 });
+      const cv = document.createElement("canvas"); cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
+      await page.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+      blobs.push(await new Promise(r => cv.toBlob(r, "image/jpeg", 0.85)));
+    }
+    return blobs.filter(Boolean);
+  }
+  function promptLeitura(dest, texto) {
+    const conta = dest.contaId ? contaOf(dest.contaId) : null, cart = dest.cartaoId ? cartaoOf(dest.cartaoId) : null;
+    const sinal = cart ? "É a FATURA de um cartão de crédito: compras, juros e encargos são POSITIVOS; pagamento da fatura, estornos e créditos são NEGATIVOS."
+      : conta && conta.tipo === "investimento" ? "É o extrato de um INVESTIMENTO ou PREVIDÊNCIA: aporte/aplicação/contribuição é POSITIVO; resgate, taxa e imposto (IR) são NEGATIVOS; rendimento é POSITIVO (negativo se houve perda)."
+      : "É o extrato de uma CONTA: dinheiro que entrou (crédito) é POSITIVO; dinheiro que saiu (débito, pagamento, saque, Pix enviado) é NEGATIVO.";
+    return [
+      "Leia o extrato bancário brasileiro " + (texto ? "abaixo (texto tirado de um PDF)" : "nas imagens (prints ou fotos; podem ser partes da mesma lista, talvez com linhas repetidas entre um print e outro)") + " e liste cada movimento.",
+      sinal,
+      "Regras:",
+      "- Uma entrada por movimento. Se a mesma linha aparece em dois prints, inclua uma vez só.",
+      "- Ignore linhas que são só saldo (\"Saldo anterior\", \"Saldo do dia\", \"S A L D O\"), totais, cabeçalhos, propaganda e limites.",
+      "- data no formato AAAA-MM-DD. Se o ano não aparece na linha, deduza pelo período ou cabeçalho do extrato (hoje é " + todayISO() + ").",
+      "- descricao como aparece (até 60 caracteres), sem números de documento, conta, agência, CPF, CNPJ ou cartão.",
+      "- valor em reais como número com ponto decimal e o sinal da regra acima (ex.: -1234.56).",
+      "- saldo: o saldo final mostrado no extrato e a data dele, se aparecer; senão null.",
+      "- banco: o nome do banco ou instituição, se aparecer; senão \"\".",
+      "- Não invente movimentos. Se não der para ler um valor, deixe a linha de fora.",
+      "Responda só com JSON neste formato:",
+      '{"banco":"Banco do Brasil","saldo":{"data":"2026-12-31","valor":1234.56},"movimentos":[{"data":"2026-12-02","descricao":"Pix enviado Mercado","valor":-45.9}]}',
+      texto ? "\nTEXTO DO EXTRATO:\n" + texto.slice(0, 180000) : ""
+    ].join("\n");
+  }
+  function linhasDaLeitura(r) {
+    const okData = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d + "T12:00:00"));
+    const movs = r && Array.isArray(r.movimentos) ? r.movimentos : [];
+    const out = [];
+    movs.forEach(m => {
+      if (!m || !okData(m.data)) return;
+      const v = typeof m.valor === "number" ? m.valor : parseValor(String(m.valor || ""));
+      const cents = typeof m.valor === "number" ? Math.round(v * 100) : v;
+      if (!Number.isFinite(cents) || !cents || Math.abs(cents) > 1e12) return;
+      out.push({ data: m.data, cents, desc: limparDescricao(String(m.descricao || "")).slice(0, 80) || "Movimento", fitid: "" });
+    });
+    const vistos = {};
+    out.forEach(x => {
+      const k = `txt:${x.data}:${x.cents}:${impKey(x.desc).replace(/\s/g, "-")}`;
+      vistos[k] = (vistos[k] || 0) + 1;
+      x.importId = (k + "#" + vistos[k]).slice(0, 80);
+    });
+    const sd = r && r.saldo && okData(r.saldo.data) && typeof r.saldo.valor === "number" ? { data: r.saldo.data, cents: Math.round(r.saldo.valor * 100) } : null;
+    return { linhas: out, saldo: sd && sd.cents ? sd : null, banco: r && typeof r.banco === "string" ? r.banco.slice(0, 40) : "" };
+  }
+  const MSG_LEITURA = {
+    not_granted: "Você não permitiu que o Claude lesse o arquivo. Para permitir, recarregue a página e tente de novo.",
+    sampling_disabled: "A leitura pelo Claude não está disponível nesta conta.",
+    rate_limited: "Limite de uso do Claude atingido agora. Tente de novo mais tarde.",
+    image_rejected: "Uma das imagens não foi aceita (formato ou tamanho). Tente um print em PNG ou JPG.",
+    images_unavailable: "Ler fotos não está disponível aqui. Use o PDF ou cole o texto.",
+    invalid_json: "Não consegui entender a leitura. Tente uma imagem mais nítida ou menos linhas por vez.",
+    empty_completion: "Não consegui ler nada. Tente uma imagem mais nítida.",
+    refused: "O Claude não conseguiu ler este arquivo.",
+    session_expired: "Entre de novo no Claude e tente outra vez.",
+    prompt_too_large: "O extrato é grande demais para ler de uma vez. Separe por mês.",
+  };
+  $("#imp-foto").addEventListener("change", async (ev) => {
+    const files = [...(ev.target.files || [])];
+    if (!files.length) return;
+    clearErrors(["err-imp-file", "err-imp-geral", "err-imp-conta"]);
+    $("#imp-result").replaceChildren();
+    const status = $("#imp-foto-status"), parar = $("#imp-foto-parar");
+    const fim = (msg, erro) => { status.textContent = msg || ""; status.className = "text-sm" + (erro ? " field-error" : ""); parar.hidden = true; $("#imp-foto").disabled = false; $("#imp-foto").value = ""; };
+    const dest = impDestino();
+    if (!dest.contaId && !dest.cartaoId) { $("#err-imp-conta").textContent = "Escolha primeiro para onde vai o extrato (conta ou cartão)."; $("#imp-foto").value = ""; return; }
+    const pdfs = files.filter(f => f.type === "application/pdf" || /\.pdf$/i.test(f.name)), imgs = files.filter(f => !pdfs.includes(f));
+    if (pdfs.length && imgs.length) { fim("Escolha só PDFs ou só imagens de cada vez.", true); return; }
+    if (pdfs.length > 1) { fim("Escolha um PDF por vez.", true); return; }
+    if (imgs.length && !leitorImgs) { fim(MSG_LEITURA.images_unavailable, true); return; }
+    if (imgs.some(f => f.size > (leitorImgs ? leitorImgs.maxInputBytes : 2e7))) { fim(MSG_LEITURA.image_rejected, true); return; }
+    $("#imp-foto").disabled = true;
+    leitorCtl = new AbortController();
+    const ctl = leitorCtl;
+    parar.hidden = false;
+    parar.onclick = () => ctl.abort();
+    try {
+      let lido = null, tipoArq = "Foto";
+      const viaClaude = async (texto, imagens) => {
+        status.textContent = "Lendo com o Claude… pode levar até um minuto.";
+        const max = leitorImgs ? leitorImgs.maxCount : 1;
+        if (!imagens || imagens.length <= max) return leitor.json(promptLeitura(dest, texto), { signal: ctl.signal, images: imagens && imagens.length ? imagens : undefined });
+        // Muitas imagens: lê em partes e junta.
+        const tudo = { banco: "", saldo: null, movimentos: [] };
+        const chave = (m) => [m && m.data, m && m.valor, impKey(String((m && m.descricao) || ""))].join("|");
+        for (let i = 0; i < imagens.length; i += max) {
+          status.textContent = `Lendo com o Claude… parte ${i / max + 1} de ${Math.ceil(imagens.length / max)}.`;
+          const r = await leitor.json(promptLeitura(dest, ""), { signal: ctl.signal, images: imagens.slice(i, i + max) });
+          // Prints vizinhos costumam repetir linhas na emenda: a mesma linha já lida em outra parte entra uma vez só.
+          if (r && Array.isArray(r.movimentos)) {
+            const antes = {};
+            tudo.movimentos.forEach(m => { const k = chave(m); antes[k] = (antes[k] || 0) + 1; });
+            r.movimentos.forEach(m => { const k = chave(m); if (antes[k]) antes[k]--; else tudo.movimentos.push(m); });
+          }
+          if (r && r.banco) tudo.banco = r.banco;
+          if (r && r.saldo && (!tudo.saldo || String(r.saldo.data) > String(tudo.saldo.data))) tudo.saldo = r.saldo;
+        }
+        return tudo;
+      };
+      if (pdfs.length) {
+        tipoArq = "PDF";
+        status.textContent = "Abrindo o PDF…";
+        try { await carregarPdfjs(); }
+        catch (e) { throw { code: "pdf", message: leitorImgs ? "O leitor de PDF não carregou aqui. Tire prints das páginas e escolha as imagens." : "O leitor de PDF não carregou. Abra o app pelo link do Claude, ou deixe a pasta vendor ao lado deste arquivo." }; }
+        let doc;
+        try { doc = await abrirPdf(pdfs[0]); }
+        catch (e) {
+          if (e && e.code === "cancelled") throw e;
+          throw { code: "pdf", message: leitorImgs ? "Não consegui abrir este PDF aqui. Tire prints das páginas e escolha as imagens." : "Não consegui abrir este PDF. Confira se o arquivo é mesmo um PDF." };
+        }
+        const texto = await textoDoPdf(doc);
+        if (texto.replace(/\s/g, "").length > 40) {
+          if (leitor) lido = linhasDaLeitura(await viaClaude(texto, null));
+          else lido = { linhas: parseTextoColado(texto), saldo: null, banco: "" };
+        } else if (leitorImgs) {
+          status.textContent = "O PDF é uma imagem escaneada. Preparando as páginas…";
+          lido = linhasDaLeitura(await viaClaude("", await paginasComoImagens(doc, leitorImgs.maxCount * 3)));
+        } else throw { code: "pdf", message: "Este PDF não tem texto (é uma imagem escaneada). Abra o app dentro do Claude para ler como foto." };
+      } else {
+        lido = linhasDaLeitura(await viaClaude("", imgs));
+      }
+      if (ctl.signal.aborted) throw { code: "cancelled" };
+      if (!lido.linhas.length) { fim("Não achei movimentos neste arquivo. Confira se é o extrato e se dá para ler os valores.", true); return; }
+      $("#imp-file").value = "";
+      imp = { tipoArq, saldo: lido.saldo, linhas: lido.linhas, csv: null, map: null, banco: lido.banco, lidoClaude: !!leitor && tipoArq !== "" };
+      $("#imp-map").hidden = true;
+      fim(`${lido.linhas.length} movimento(s) lido(s). Confira abaixo.`);
+      montarLinhas();
+    } catch (e) {
+      const code = e && e.code;
+      fim(code === "cancelled" ? "Leitura cancelada." : (e && e.message && code === "pdf") ? e.message : (MSG_LEITURA[code] || "Não consegui ler o arquivo. Tente de novo."), code !== "cancelled");
+    }
   });
   function renderImpMap() {
     const box = $("#imp-map");
@@ -5753,6 +5964,7 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
     const nPagCart = rows.filter(r => r.status === "pagfatura" || r.status === "estorno").length;
     const cart = cartaoOf(imp.cartaoId);
     const datas = rows.map(r => r.data).sort();
+    if (imp.lidoClaude) info.append(el("p", "text-sm m-0 font-medium", "Lido pelo Claude a partir da imagem ou do PDF: confira datas e valores antes de importar."));
     info.append(el("p", "m-0", `${imp.tipoArq}${imp.banco ? " do " + imp.banco : ""}${cart ? " (fatura " + cart.nome + ")" : ""}: ${rows.length} transação(ões) de ${fmtDate(datas[0])} a ${fmtDate(datas[datas.length - 1])}.` +
       (nDup ? ` ${nDup} parece(m) já estar no app e ficou(aram) desmarcada(s).` : "") + " Confira a categoria de cada linha antes de importar."));
     if (cart) info.append(el("p", "text-sm muted m-0", "As compras entram como despesas no crédito deste cartão, na data da compra." + (nPagCart ? ` ${nPagCart} linha(s) de pagamento da fatura ou estorno ficaram desmarcadas: o pagamento já aparece no extrato da conta.` : "")));
