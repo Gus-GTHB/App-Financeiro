@@ -5143,6 +5143,12 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const day = Math.min(d, last);
     return `${ty}-${String(tm + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   }
+  // Data da parcela i (0 = a da compra). Cartão com fechamento: as seguintes entram no 1º dia do ciclo da fatura certa, como o banco faz.
+  function dataParcelaLanc(data, i, cartao) {
+    if (i === 0) return data;
+    const mf0 = temCiclo(cartao) ? mesFatura(cartao, data) : null;
+    return mf0 ? fechaDe(cartao, ymMais(mf0, i - 1)) : addMonthsKeepDay(data, i);
+  }
   function fillInstallmentOptions() {
     const sel = $("#lanc-parc-n");
     sel.replaceChildren();
@@ -5292,7 +5298,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const parts = splitInstallments(v, n);
       const dif = parts[0] !== parts[parts.length - 1];
       linha = `${n}x de ${fmtBRL(parts[0])}` + (dif ? ` (última de ${fmtBRL(parts[parts.length - 1])})` : "") + ` · total ${fmtBRL(v)}, ` +
-        `${fat(data) ? "da fatura de " : "de "}${monthLabel(mesDe(data))} até ${monthLabel(mesDe(addMonthsKeepDay(data, n - 1)))}.`;
+        `${fat(data) ? "da fatura de " : "de "}${monthLabel(mesDe(data))} até ${monthLabel(mesDe(dataParcelaLanc(data, n - 1, cart)))}.`;
     } else if ($("#lanc-dif").checked) {
       const n = Number($("#lanc-dif-n").value) || 12, ini = $("#lanc-dif-ini").value || normDateMonth(data);
       linha = `Sai ${fmtBRL(v)} de uma vez; no Resumo conta cerca de ${fmtBRL(Math.round(v / n))} por mês, de ${monthLabel(ini)} a ${monthLabel(somaMeses(ini, n - 1))} (${n} meses).`;
@@ -5692,7 +5698,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const contaSel = $("#lanc-conta").value;
       const novas = parts.map((cents, i) => comPessoa(applyConta(applyPag({
         id: antigas[i] ? antigas[i].id : "l" + Date.now() + "_" + i + Math.floor(Math.random() * 1000),
-        tipo: "despesa", cents, data: addMonthsKeepDay(data, i), catId, desc, budget,
+        tipo: "despesa", cents, data: dataParcelaLanc(data, i, pag.pagamento === "credito" ? cartaoOf(pag.cartaoId) : null), catId, desc, budget,
         parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: dividir ? total - elaTotal : total, dataCompra: data }
       }, pag), contaSel)));
       if (dividir) novas.forEach(x => { x.divisao = divId; });
@@ -8192,8 +8198,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         ir2: ehInv ? ["Importar extrato", () => irPara("contas", () => openImport(c.id))] : ["Ver extrato de dezembro", () => irFatura("conta:" + c.id, dez)] });
     });
     db.cartoes.forEach(k => {
-      const n = db.lancamentos.filter(l => l.pagamento === "credito" && l.cartaoId === k.id && normDateMonth(l.data) === dez).length;
-      itens.push({ k: "fatura:" + k.id, t: `Fatura ${k.nome} de dezembro importada e revisada`, d: `${n} compra(s) no crédito em dezembro.`,
+      const n = db.lancamentos.filter(l => l.pagamento === "credito" && l.cartaoId === k.id && l.tipo === "despesa" && mesCaixa(l) === dez).length;
+      itens.push({ k: "fatura:" + k.id, t: `Fatura ${k.nome} de dezembro importada e revisada`, d: temCiclo(k) ? `${n} compra(s) na fatura que vence em dezembro (${fmtDate(periodoFatura(k, dez).ini)} a ${fmtDate(periodoFatura(k, dez).fim)}).` : `${n} compra(s) no crédito em dezembro.`,
         ir: ["Revisar fatura", () => irFatura("cartao:" + k.id, dez)] });
     });
     const pul = (db.pulados || []).length;
