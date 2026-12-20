@@ -1500,6 +1500,8 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
 .ct-pop button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: .55rem .65rem; border-radius: 7px; cursor: pointer; color: var(--ui-text); font-size: .9rem; }
 .ct-pop button:hover { background: var(--ui-surface-2); }
 .ct-pop button[disabled] { opacity: .5; cursor: default; }
+.aviso-est { display: flex; gap: .75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; border: 1px solid var(--ui-border, #d7dce5); background: #f4f6fa; border-radius: 12px; padding: .7rem .9rem; margin-bottom: 1rem; font-size: .92rem; }
+.aviso-est-bt { display: flex; gap: .5rem; }
 .ct-undo { position: fixed; left: 50%; bottom: 1.1rem; transform: translateX(-50%); background: #141821; color: #fff; border-radius: 12px; padding: .6rem .75rem .6rem 1rem; display: flex; gap: .75rem; align-items: center; box-shadow: 0 10px 30px rgba(0,0,0,.25); z-index: 70; max-width: calc(100vw - 1.5rem); font-size: .9rem; }
 .ct-undo button { background: none; border: 0; color: #fda4af; font-weight: 700; cursor: pointer; min-height: 2.2rem; }
 .ct-migr { border: 1px solid #fcd34d; background: #fffbeb; color: #78350f; border-radius: 12px; padding: .75rem .9rem; margin-bottom: .75rem; font-size: .88rem; }
@@ -1575,6 +1577,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
 </header>
 
 <main class="shell-container shell-section">
+  <div id="aviso-estrutura" class="aviso-est" role="status" hidden>
+    <span id="aviso-estrutura-t"></span>
+    <span class="aviso-est-bt"><button type="button" id="aviso-estrutura-ok" class="btn btn-primary">Entendi</button><button type="button" id="aviso-estrutura-undo" class="btn">Desfazer tudo</button></span>
+  </div>
   <!-- RESUMO -->
   <section class="view active" id="view-resumo" aria-label="Resumo do período">
     <div class="row between items-center mb-4 period-controls">
@@ -2764,32 +2770,34 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   };
   const BUDGET_STRUCTURE = [
     { classif: "fixa", label: "Fixas", grupos: [
-      { nome: "Habitação", cats: ["Aluguel", "Condomínio", "Prestação da casa", "Seguro da casa", "Diarista", "Mensalista"] },
-      { nome: "Transporte", cats: ["Prestação do carro", "Seguro do carro", "Estacionamento"] },
-      { nome: "Saúde", cats: ["Seguro saúde", "Plano de saúde"] },
+      { nome: "Moradia", cats: ["Aluguel", "Condomínio", "Prestação da casa", "Seguro da casa", "IPTU", "Diarista", "Mensalista"] },
+      { nome: "Veículos", cats: ["Prestação do carro", "Seguro do carro", "Seguro da moto", "IPVA"] },
+      { nome: "Assinaturas", cats: ["Streaming", "Apps e clubes"] },
+      { nome: "Saúde", cats: ["Plano de saúde"] },
       { nome: "Educação", cats: ["Colégio", "Faculdade", "Curso"] },
-      { nome: "Impostos", cats: ["IPTU", "IPVA", "DARF", "IOF"] },
-      { nome: "Outros", cats: ["Empréstimos", "Seguro de vida"] }
+      { nome: "Impostos e dívidas", cats: ["DARF", "Empréstimos", "Seguro de vida"] }
     ]},
     { classif: "variavel", label: "Variáveis", grupos: [
-      { nome: "Habitação", cats: ["Luz", "Água", "Telefone", "Celular", "Gás", "TV e Streaming", "Internet"] },
-      { nome: "Transporte", cats: ["Metrô", "Ônibus", "Uber e Táxi", "Combustível", "Estacionamento"] },
+      { nome: "Moradia", cats: ["Luz", "Água", "Gás", "Internet", "Celular"] },
       { nome: "Alimentação", cats: ["Supermercado", "Feira", "Padaria", "Delivery"] },
+      { nome: "Transporte", cats: ["Combustível", "Uber e Táxi", "Estacionamento", "Metrô", "Ônibus"] },
       { nome: "Saúde", cats: ["Farmácia"] },
-      { nome: "Cuidados pessoais", cats: ["Cabeleireiro", "Manicure", "Esteticista", "Academia", "Nutricionista", "Clube"] },
-      { nome: "Aleatórias", cats: ["Esqueci"] }
+      { nome: "Cuidados pessoais", cats: ["Cabeleireiro", "Manicure", "Esteticista", "Academia", "Nutricionista", "Clube", "Lavanderia"] },
+      { nome: "Outros", cats: ["Esqueci"] }
     ]},
     { classif: "extra", label: "Extras", grupos: [
       { nome: "Saúde", cats: ["Médico", "Psicólogo", "Dentista", "Exames", "Hospital"] },
-      { nome: "Manutenção/prevenção", cats: ["Carro", "Casa", "Móveis"] },
+      { nome: "Veículos", cats: ["Manutenção do carro", "Manutenção da moto", "Vistoria e documentos"] },
+      { nome: "Casa", cats: ["Manutenção da casa", "Móveis"] },
       { nome: "Educação", cats: ["Material escolar", "Uniforme"] }
     ]},
     { classif: "adicional", label: "Adicionais", grupos: [
-      { nome: "Carro", cats: ["Estética Automotiva"] },
+      { nome: "Veículos", cats: ["Estética automotiva"] },
       { nome: "Saúde", cats: ["Tratamentos"] },
-      { nome: "Lazer", cats: ["Viagens", "Cinema", "Bares e Restaurantes", "Rolê dos Brodi", "iFood", "Shows", "Outros"] },
-      { nome: "Vestuário", cats: ["Roupas e Calçados", "Calçados", "Acessórios"] },
-      { nome: "Outros", cats: ["Avulsas", "Presentes", "Juros e Multas", "Reembolsável"] }
+      { nome: "Lazer", cats: ["Bares e Restaurantes", "Cinema", "Rolê dos Brodi", "Shows", "Games", "Outros (lazer)"] },
+      { nome: "Viagens", cats: ["Hospedagem e transporte", "Compras na viagem", "Visto e documentos", "IOF exterior"] },
+      { nome: "Compras", cats: ["Compras online", "Lojas físicas", "Roupas e Calçados", "Acessórios"] },
+      { nome: "Outros", cats: ["Avulsas", "Presentes", "Juros e Multas"] }
     ]}
   ];
   const currentMonth = todayISO().slice(0, 7);
@@ -2899,7 +2907,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         migrar();
   }
   function novoDb() {
-    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], pulados: [], transfs: [], bens: [], dividas: [], pessoas: [], rendimentos: [], config: {}, migracoes: { avulsas: true, classeRec: true } };
+    db = { grupos: SEED_GRUPOS.slice(), categorias: SEED_CATS.slice(), lancamentos: SEED_LANC.slice(), cartoes: [], contas: [], faturas: [], importacoes: [], pulados: [], transfs: [], bens: [], dividas: [], pessoas: [], rendimentos: [], config: {}, migracoes: { avulsas: true, classeRec: true, estrutura3: "novo" } };
     loadBudgetStructure();
     loadReceitaCats();
     aplicarClasseRecPadrao();
@@ -2923,7 +2931,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       db.migracoes.estrutura2 = "desfeito";
       save();
     }
-    if (db.migracoes.avulsas) return;
+    if (!db.migracoes.avulsas) migrarAvulsas();
+    if (!db.migracoes.estrutura3) { estruturaNova(); }
+  }
+  function migrarAvulsas() {
     // "Avulsas": gastos pequenos e esporádicos (vaquinha, salgadinho, gorjeta), em Adicionais > Outros.
     const usaEstrutura = db.categorias.some(c => c.tipo === "despesa" && c.budgetDefault);
     if (usaEstrutura && !db.categorias.some(c => c.tipo === "despesa" && normName(c.nome) === "avulsas")) {
@@ -2933,6 +2944,137 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     }
     db.migracoes.avulsas = true;
     save();
+  }
+
+  // ---------- MVP 48: estrutura de despesas da planilha validada pelo Gustavo ----------
+  // Fixas/Variáveis/Extras/Adicionais continuam no 1º nível. Tudo é feito com uma foto para Desfazer.
+  const EST3_REGRAS = [
+    [/^adaptaorg|myprofit|^ifd\*ifood club|apple\.com|amazon br digital|patreon|betterme|manclub|melimais|gshield/, "Apps e clubes"],
+    [/villacalui/, "Bares e Restaurantes"],
+    [/^allma nobre/, "Manutenção do carro"],
+    [/^iof de/, "IOF exterior"],
+    [/ivisa/, "Visto e documentos"],
+    [/qdf |fabindia|uniqlo india|biotique|sancha tea|motel gangaur|dufry/, "Compras na viagem"],
+    [/localiza|turim express/, "Hospedagem e transporte"],
+    [/^ifd/, "Delivery"],
+    [/amazon prime|amazon ad free/, "Streaming"],
+    [/steam/, "Games"],
+    [/jfmotopecas|master motos/, "Manutenção da moto"],
+    [/vistoria/, "Vistoria e documentos"],
+    [/lave solucoes/, "Lavanderia"],
+    [/mana lanches|via veneto|albertoni|napoli|lotus cozinha|mcdonalds|casa do espeto|espeto du|acai mais|chickenbeat|insano cookies|lanchorrao/, "Bares e Restaurantes"],
+    [/mercadoli|shopee|amazonmktplc|^amazon$|kabum/, "Compras online"],
+    [/barbours|reluzprata|havan/, "Lojas físicas"]
+  ];
+  function estruturaNova() {
+    const nn = normName;
+    const foto = fotoCats();
+    const grp = (cl, nome) => db.grupos.find(g => !ehGrupoRec(g) && g.classif === cl && nn(g.nome) === nn(nome));
+    const gar = (cl, nome) => {
+      let g = grp(cl, nome);
+      if (!g) { g = { id: "g" + cl + "-" + nn(nome).replace(/[^a-z0-9]/g, ""), nome, classif: cl }; db.grupos.push(g); }
+      return g;
+    };
+    const cat = (cl, nome) => db.categorias.find(c => c.tipo === "despesa" && tipoDaCat(c) === cl && nn(c.nome) === nn(nome));
+    const car = (cl, grupo, nome) => {
+      let c = cat(cl, nome);
+      if (!c) {
+        c = { id: "c" + cl + "-" + nn(nome).replace(/[^a-z0-9]/g, "") + "-" + gar(cl, grupo).id, nome, tipo: "despesa", grupoId: gar(cl, grupo).id, budgetDefault: cl };
+        db.categorias.push(c);
+      }
+      return c;
+    };
+    const renG = (cl, de, para) => { const g = grp(cl, de); if (g && !grp(cl, para)) g.nome = para; };
+    const ir = (c, cl, grupo, nome) => { if (!c) return null; if (nome && c.nome !== nome) renomearCat(c, nome); moverCatPara(c, gar(cl, grupo)); return c; };
+    const unir = (c, d) => { if (c && d && c !== d) juntarCats(c, d); };
+    // lançamentos que podem mudar de categoria pela loja (antes de mexer em nomes)
+    const origem = new Set();
+    [["adicional", "Viagens"], ["adicional", "Avulsas"], ["extra", "Carro"], ["adicional", "Outros"], ["adicional", "iFood"],
+      ["adicional", "Roupas e Calçados"], ["variavel", "TV e Streaming"]].forEach(([cl, n]) => { const c = cat(cl, n); if (c) origem.add(c.id); });
+    // Fixas
+    renG("fixa", "Habitação", "Moradia"); renG("fixa", "Transporte", "Veículos"); renG("fixa", "Impostos", "Impostos e dívidas");
+    ir(cat("fixa", "IPTU"), "fixa", "Moradia");
+    ir(cat("fixa", "IPVA"), "fixa", "Veículos");
+    ir(cat("fixa", "IOF"), "adicional", "Viagens", "IOF exterior");
+    ir(cat("fixa", "Empréstimos"), "fixa", "Impostos e dívidas");
+    ir(cat("fixa", "Seguro de vida"), "fixa", "Impostos e dívidas");
+    const estV = cat("variavel", "Estacionamento"), estF = cat("fixa", "Estacionamento");
+    if (estF) { if (estV) unir(estF, estV); else ir(estF, "variavel", "Transporte"); }
+    const plano = cat("fixa", "Plano de saúde"), segS = cat("fixa", "Seguro saúde");
+    if (segS) { if (plano) unir(segS, plano); else renomearCat(segS, "Plano de saúde"); }
+    car("fixa", "Veículos", "Seguro da moto");
+    car("fixa", "Assinaturas", "Apps e clubes");
+    ir(cat("variavel", "TV e Streaming"), "fixa", "Assinaturas", "Streaming");
+    car("fixa", "Assinaturas", "Streaming");
+    // Variáveis
+    renG("variavel", "Habitação", "Moradia"); renG("variavel", "Aleatórias", "Outros");
+    const cel = cat("variavel", "Celular"), tel = cat("variavel", "Telefone");
+    if (tel) { if (cel) unir(tel, cel); else renomearCat(tel, "Celular"); }
+    car("variavel", "Alimentação", "Delivery");
+    car("variavel", "Cuidados pessoais", "Lavanderia");
+    // Extras
+    ir(cat("extra", "Carro"), "extra", "Veículos", "Manutenção do carro");
+    ir(cat("extra", "Casa"), "extra", "Casa", "Manutenção da casa");
+    ir(cat("extra", "Móveis"), "extra", "Casa");
+    car("extra", "Veículos", "Manutenção do carro"); car("extra", "Veículos", "Manutenção da moto"); car("extra", "Veículos", "Vistoria e documentos");
+    car("extra", "Casa", "Manutenção da casa"); car("extra", "Casa", "Móveis");
+    // Adicionais
+    renG("adicional", "Carro", "Veículos");
+    const est = cat("adicional", "Estética Automotiva"); if (est && est.nome !== "Estética automotiva") renomearCat(est, "Estética automotiva");
+    ir(cat("adicional", "Viagens"), "adicional", "Viagens", "Hospedagem e transporte");
+    car("adicional", "Viagens", "Hospedagem e transporte"); car("adicional", "Viagens", "Compras na viagem");
+    car("adicional", "Viagens", "Visto e documentos"); car("adicional", "Viagens", "IOF exterior");
+    const lazerOutros = db.categorias.find(c => c.tipo === "despesa" && tipoDaCat(c) === "adicional" && nn(c.nome) === "outros" && grupoOf(c) && nn(grupoOf(c).nome) === "lazer");
+    if (lazerOutros) renomearCat(lazerOutros, "Outros (lazer)");
+    car("adicional", "Lazer", "Games");
+    car("adicional", "Compras", "Compras online"); car("adicional", "Compras", "Lojas físicas");
+    ir(cat("adicional", "Roupas e Calçados"), "adicional", "Compras");
+    ir(cat("adicional", "Acessórios"), "adicional", "Compras");
+    unir(cat("adicional", "Calçados"), cat("adicional", "Roupas e Calçados"));
+    car("adicional", "Compras", "Roupas e Calçados"); car("adicional", "Compras", "Acessórios");
+    const reemb = cat("adicional", "Reembolsável"); if (reemb && !catUses(reemb).length) db.categorias = db.categorias.filter(c => c !== reemb);
+    // Lançamentos: a loja manda, só dentro das categorias que foram divididas
+    let movidos = 0;
+    db.lancamentos.forEach(l => {
+      if (l.tipo !== "despesa" || !origem.has(l.catId)) return;
+      const d = nn(l.desc || "");
+      const r = EST3_REGRAS.find(x => x[0].test(d));
+      const alvo = r && db.categorias.find(c => c.tipo === "despesa" && nn(c.nome) === nn(r[1]));
+      if (!alvo || alvo.id === l.catId) return;
+      l.catId = alvo.id; if (alvo.budgetDefault) l.budget = alvo.budgetDefault; movidos++;
+    });
+    // iFood vira Delivery
+    unir(cat("adicional", "iFood"), cat("variavel", "Delivery"));
+    // grupos que ficaram vazios saem
+    db.grupos = db.grupos.filter(g => ehGrupoRec(g) || db.categorias.some(c => c.grupoId === g.id));
+    // grupos na ordem da estrutura nova (os que ele criou ficam no fim do tipo)
+    const ordem = (g) => { const bs = BUDGET_STRUCTURE.find(x => x.classif === g.classif); const i = bs ? bs.grupos.findIndex(x => nn(x.nome) === nn(g.nome)) : -1; return i < 0 ? 99 : i; };
+    db.grupos = db.grupos.map((g, i) => [g, i]).sort((a, b) => (ehGrupoRec(a[0]) - ehGrupoRec(b[0])) || (ordem(a[0]) - ordem(b[0])) || (a[1] - b[1])).map(x => x[0]);
+    // ids únicos
+    const vistos = new Set();
+    db.grupos.forEach(g => { if (vistos.has(g.id)) g.id = novoId("g"); vistos.add(g.id); });
+    db.config.estruturaAntes3 = { foto, quando: new Date().toISOString(), movidos };
+    db.config.avisoEstrutura3 = true;
+    db.migracoes.estrutura3 = true;
+    save();
+  }
+  function desfazerEstrutura3() {
+    const e = db.config.estruturaAntes3;
+    if (!e || !e.foto) return false;
+    voltarFoto(e.foto);
+    delete db.config.estruturaAntes3; delete db.config.avisoEstrutura3;
+    db.migracoes.estrutura3 = "desfeito";
+    save();
+    return true;
+  }
+  function renderAvisoEstrutura() {
+    const box = $("#aviso-estrutura"); if (!box) return;
+    const e = db && db.config && db.config.avisoEstrutura3 && db.config.estruturaAntes3;
+    box.hidden = !e;
+    if (!e) return;
+    $("#aviso-estrutura-t").textContent = "Arrumei as categorias de despesa pela planilha que você aprovou" +
+      (e.movidos ? ` e passei ${e.movidos} lançamento${e.movidos > 1 ? "s" : ""} para a categoria certa` : "") +
+      ". Fixas, Variáveis, Extras e Adicionais continuam iguais. Se não gostar, volta tudo como estava.";
   }
   const grupoOf = (cat) => (cat && cat.grupoId ? db.grupos.find(g => g.id === cat.grupoId) : null);
   const classifOfCat = (cat) => (cat && cat.budgetDefault ? cat.budgetDefault : null);
@@ -4141,6 +4283,12 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     clearTimeout(ctFeito.t);
     ctFeito.t = setTimeout(() => { $("#ct-undo").hidden = true; }, 9000);
   }
+  $("#aviso-estrutura-ok").addEventListener("click", () => { delete db.config.avisoEstrutura3; save(); renderAvisoEstrutura(); });
+  $("#aviso-estrutura-undo").addEventListener("click", () => {
+    askConfirm("Desfazer a arrumação das categorias?", "Categorias e lançamentos voltam como estavam antes. Lançamentos novos que você fez depois continuam.", () => {
+      if (desfazerEstrutura3()) { renderAll(); toast("Categorias como estavam antes."); }
+    });
+  });
   $("#ct-undo-b").addEventListener("click", () => {
     if (!ctDesfazer) return;
     voltarFoto(ctDesfazer); ctDesfazer = null;
@@ -8378,6 +8526,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (!Array.isArray(db.rendimentos)) db.rendimentos = [];
     if (!db.config || typeof db.config !== "object") db.config = {};
     aplicarCores();
+    renderAvisoEstrutura();
     renderContas();
     renderPessoas();
     refreshPagFilter();
