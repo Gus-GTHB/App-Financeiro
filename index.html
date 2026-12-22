@@ -1587,6 +1587,28 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
 .rec-pend { display: grid; gap: .25rem; margin-top: .5rem; font-size: .85rem; }
 .rec-pend label { display: flex; gap: .5rem; align-items: baseline; }
 .pes-card { border-top: 1px solid var(--ui-border); padding-top: .7rem; }
+.pes-grid { display: grid; grid-template-columns: minmax(15rem, 20rem) 1fr; gap: 1rem; align-items: start; }
+@media (max-width: 820px) { .pes-grid { grid-template-columns: 1fr; } }
+#pes-filtro { display: flex; width: 100%; }
+#pes-filtro button { min-width: 0; flex: 1 1 auto; padding: 0 .5rem; }
+.pes-item { display: flex; justify-content: space-between; align-items: center; gap: .5rem; width: 100%; text-align: left; padding: .65rem .75rem; border: 1px solid var(--ui-border); border-radius: .6rem; background: var(--surface, transparent); color: inherit; font: inherit; cursor: pointer; }
+.pes-item:hover { background: var(--ui-hover); }
+.pes-item[aria-current="true"] { border-color: #1e293b; box-shadow: 0 0 0 1px #1e293b; }
+:root[data-mode="dark"] .pes-item[aria-current="true"] { border-color: #e2e8f0; box-shadow: 0 0 0 1px #e2e8f0; }
+.pes-badge { display: inline-block; min-width: 1.1rem; padding: 0 .35rem; margin-left: .35rem; border-radius: 999px; background: #f59e0b; color: #111; font-size: .7rem; font-weight: 700; text-align: center; line-height: 1.1rem; }
+.pes-alerta { border: 1px solid #f59e0b; background: #fef3c7; color: #1f2937; border-radius: .6rem; padding: .6rem .8rem; font-size: .9rem; }
+:root[data-mode="dark"] .pes-alerta { background: #422006; color: #f1f5f9; }
+.pes-alerta b { color: #92400e; }
+:root[data-mode="dark"] .pes-alerta b { color: #fcd34d; }
+.pes-tag { display: inline-block; font-size: .7rem; padding: 0 .45rem; border-radius: 999px; border: 1px solid var(--ui-border); color: var(--ui-muted); white-space: nowrap; }
+.pes-tag.pes-info { white-space: normal; border-radius: .5rem; }
+.pes-kdx { width: 100%; border-collapse: collapse; font-size: .875rem; margin-top: .6rem; }
+.pes-kdx th, .pes-kdx td { padding: .4rem .35rem; border-bottom: 1px solid var(--ui-border); text-align: left; vertical-align: top; }
+.pes-kdx th { font-size: .75rem; color: var(--ui-muted); font-weight: 600; }
+.pes-kdx .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pes-kdx tr.lin { cursor: pointer; }
+.pes-kdx tr.lin:hover td { background: var(--ui-hover); }
+.pes-kdx tr.fut td { color: var(--ui-muted); font-style: italic; }
 .pes-pend { border-top: 1px solid var(--ui-border); padding: .5rem 0; font-size: .88rem; }
 .pes-pend-h { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
 .pes-pend-h .num { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; }
@@ -1631,6 +1653,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       <button class="nav-tab" data-view="resumo" aria-current="page">Resumo</button>
       <button class="nav-tab" data-view="lancamentos">Lançamentos</button>
       <button class="nav-tab" data-view="contas">Contas</button>
+      <button class="nav-tab" data-view="pessoas">Pessoas<span class="pes-badge" id="nav-pes-badge" hidden></span></button>
       <button class="nav-tab" data-view="patrimonio">Patrimônio</button>
       <button class="nav-tab" data-view="categorias">Categorias</button>
       <button class="nav-tab" data-view="metas">Metas</button>
@@ -1836,16 +1859,6 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     <div class="panel p-4 mb-4" id="contas-total"></div>
     <p class="panel p-3 mb-4 text-sm m-0" id="contas-terceiros" role="note" hidden></p>
     <div id="contas-list" class="shell-grid cols-3 gap-4"></div>
-    <div class="panel p-4 mt-4 stack gap-3" id="pessoas-panel">
-      <div class="row between items-center metas-head">
-        <div>
-          <div class="font-semibold">Acerto com pessoas</div>
-          <p class="text-xs muted m-0 mt-1">Dinheiro que você recebeu de alguém para pagar algo por essa pessoa, ou que pagou por alguém e vai receber. Não entra nas suas receitas e despesas. Nos lançamentos, escolha "Recebido de" ou "Por conta de" no lugar da categoria.</p>
-        </div>
-        <button class="btn" data-variant="outline" data-size="sm" id="btn-new-pessoa">Cadastrar pessoa</button>
-      </div>
-      <div id="pessoas-list" class="stack gap-3"></div>
-    </div>
     <div id="fatura-edit" class="panel p-4 mt-4 stack gap-3" hidden>
       <div class="row between items-center metas-head">
         <div>
@@ -1875,6 +1888,31 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     <div id="faturas-list" class="panel p-4 mt-4" hidden></div>
     <div id="imp-hist" class="panel p-4 mt-4" hidden></div>
     <p class="muted text-xs mt-4" id="contas-nota">Saldo hoje = saldo inicial + receitas − despesas da conta, da data do saldo inicial até hoje. Despesas no crédito não mexem no saldo da conta. Previsto inclui lançamentos com data futura, como parcelas.</p>
+  </section>
+
+  <!-- PESSOAS (MVP 57) -->
+  <section class="view" id="view-pessoas" aria-label="Pessoas">
+    <div class="row between items-center mb-4 metas-head">
+      <div>
+        <h2 class="text-2xl font-bold m-0">Pessoas</h2>
+        <p class="muted text-sm mt-1 mb-0">Tudo o que você pagou por alguém, recebeu de alguém ou alguém pagou por você. Nada aqui conta como receita ou despesa, só a sua parte.</p>
+      </div>
+      <div class="row gap-2 no-print"><button class="btn" id="btn-new-pessoa">Cadastrar pessoa</button></div>
+    </div>
+    <div class="shell-grid cols-3 gap-4 mb-4" id="pes-tot"></div>
+    <div class="pes-alerta mb-4" id="pes-geral" role="status" hidden></div>
+    <div class="pes-grid">
+      <div>
+        <div class="mode-switch mb-2" id="pes-filtro" role="group" aria-label="Filtrar pessoas">
+          <button type="button" data-pf="todos" aria-pressed="true">Todos</button>
+          <button type="button" data-pf="rec" aria-pressed="false">Te devem</button>
+          <button type="button" data-pf="dev" aria-pressed="false">Você deve</button>
+          <button type="button" data-pf="trab" aria-pressed="false">Trabalho</button>
+        </div>
+        <div id="pessoas-list" class="stack gap-2"></div>
+      </div>
+      <div class="panel p-4" id="pes-ficha"></div>
+    </div>
   </section>
 
   <!-- VIRADA DO ANO -->
@@ -2710,6 +2748,42 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
 </dialog>
 
 <!-- Dialog: pessoa -->
+<dialog class="dialog" id="dlg-pormim">
+  <div>
+    <header>
+      <h2 id="dlg-pormim-title">Pagou algo por mim</h2>
+      <p class="muted text-sm" id="pormim-sub">A sua parte vira despesa sua, sem sair dinheiro das suas contas, e você passa a dever esse valor.</p>
+    </header>
+    <form id="form-pormim" novalidate>
+      <section class="stack gap-3 mt-3">
+        <div class="shell-grid cols-2 gap-3 pag-grid">
+          <div class="field">
+            <label for="pormim-data" class="text-sm font-medium">Data</label>
+            <input class="input" id="pormim-data" type="date">
+          </div>
+          <div class="field">
+            <label for="pormim-valor" class="text-sm font-medium">Valor (R$)</label>
+            <input class="input" id="pormim-valor" type="text" inputmode="decimal" placeholder="0,00">
+            <span class="field-error" id="err-pormim-valor"></span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="pormim-desc" class="text-sm font-medium">O que foi</label>
+          <input class="input" id="pormim-desc" type="text" maxlength="80" placeholder="Ex.: Cinema" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="pormim-cat" class="text-sm font-medium">Categoria da sua despesa</label>
+          <select class="input" id="pormim-cat"></select>
+          <span class="field-error" id="err-pormim-cat"></span>
+        </div>
+      </section>
+      <footer class="row justify-end gap-2 mt-4">
+        <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
+        <button type="submit" class="btn">Lançar</button>
+      </footer>
+    </form>
+  </div>
+</dialog>
 <dialog class="dialog" id="dlg-pessoa">
   <div>
     <header>
@@ -3066,6 +3140,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     }
     if (!db.migracoes.avulsas) migrarAvulsas();
     if (!db.migracoes.estrutura3) { estruturaNova(); }
+    if (!db.migracoes.acerto57) {
+      db.lancamentos.forEach(l => { if (l.pessoaId && !l.acerto && ehMovPessoa(l)) l.acerto = "anterior"; });
+      db.migracoes.acerto57 = true; save();
+    }
     if (!db.migracoes.semcat) {
       const orf = db.lancamentos.filter(l => l.tipo === "despesa" && !l.pessoaId && !(l.catId && db.categorias.some(c => c.id === l.catId)));
       if (orf.length) { const sc = semCategoria(); orf.forEach(l => { l.catId = sc.id; delete l.budget; }); }
@@ -5237,6 +5315,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   // Parcelas de uma mesma compra, da 1ª à última.
   // MVP 56: a outra parte de uma despesa dividida (mesmo l.divisao; na compra parcelada, a mesma parcela).
   function ligadosDe(l) {
+    if (l && (l.porMim || l.porMimPar)) { const o = db.lancamentos.find(x => x.id === (l.porMim || l.porMimPar)); return o ? [o] : []; }
     if (!l || !l.divisao) return [];
     return db.lancamentos.filter(x => x.id !== l.id && x.divisao === l.divisao && !x.pessoaId !== !l.pessoaId &&
       (!l.parcela || (x.parcela && Number(x.parcela.n) === Number(l.parcela.n))));
@@ -5509,6 +5588,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
 
   let editingRecId = null;
   function openRec(id, preset) {
+    const pm = id ? db.lancamentos.find(x => x.id === id && x.porMim) : null;
+    if (pm && db.lancamentos.some(x => x.id === pm.porMim)) { openLanc(pm.porMim); return; }
     const l = id ? db.lancamentos.find(x => x.id === id && x.tipo === "receita") : null;
     editingRecId = l ? l.id : null;
     $("#dlg-rec-title").textContent = l ? "Editar receita" : "Adicionar receita";
@@ -5690,7 +5771,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (pessoaRec) {
       nova.pessoaId = pessoaRec;
       const ab = [...document.querySelectorAll("#rec-pend input:checked")].map(i => i.value);
-      if (ab.length) nova.abate = ab;
+      if (ab.length) { nova.abate = ab; nova.acerto = "anterior"; }
+      else if (editingRecId) { const o0 = db.lancamentos.find(x => x.id === editingRecId); if (o0 && o0.acerto && o0.pessoaId === pessoaRec) { nova.acerto = o0.acerto; if (o0.acertoObs) nova.acertoObs = o0.acertoObs; } }
     }
     comDif(nova, difR);
     if (editingRecId) { const old = db.lancamentos.find(x => x.id === editingRecId); if (old && old.importId) nova.importId = old.importId; }
@@ -5816,6 +5898,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const rm = new Set(delaAnt.map(x => x.id));
       if (dividir) nova.divisao = (delaAnt.length && l.divisao) || divId; else delete nova.divisao;
       db.lancamentos = prevLancs.filter(x => !rm.has(x.id)).map(x => (x.id === editingLancId ? nova : x));
+      if (l.porMimPar) db.lancamentos = db.lancamentos.map(x => (x.id === l.porMimPar ? Object.assign({}, x, { cents: centsMeu, data, desc: (pessoaOf(x.pessoaId) || { nome: "" }).nome + " pagou: " + (desc || "despesa") }) : x));
       if (dividir) {
         const o = parteDela(nova);
         o.divisao = nova.divisao; delete o.importId;
@@ -5964,7 +6047,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const lig = ligadosDe(l), rmIds = new Set([id].concat(lig.map(x => x.id)));
     askConfirm("Excluir lançamento?",
       `O lançamento "${l.desc || "sem descrição"}" de ${fmtBRL(l.cents)} em ${fmtDate(l.data)} será removido deste navegador.` +
-      (lig.length ? ` Ele está dividido: a parte ligada (${textoLigado(l, lig)}) também será excluída.` : ""),
+      (lig.length ? ((l.porMim || l.porMimPar) ? ` Foi pago por outra pessoa: a despesa e a dívida ligadas (${textoLigado(l, lig)}) saem juntas.` : ` Ele está dividido: a parte ligada (${textoLigado(l, lig)}) também será excluída.`) : ""),
       () => {
         const prev = db.lancamentos;
         db.lancamentos = prev.filter(x => !rmIds.has(x.id));
@@ -6979,6 +7062,12 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const n = impNorm(desc), ws = nome.split(" ");
     return n.includes(nome) || (n.includes(ws[0]) && n.includes(ws[ws.length - 1]));
   }
+  function pessoaDoPix(desc) {
+    const n = impNorm(desc);
+    if (!/\bpix\b|\bted\b|\bdoc\b|transf/.test(n)) return null;
+    const ws = " " + n + " ";
+    return (db.pessoas || []).filter(p => !ehTrabalho(p)).find(p => { const k = impNorm(p.nome); return k.length >= 3 && ws.includes(" " + k + " "); }) || null;
+  }
   function ehInvestimento(desc) { return IMP_INVEST.test(impNorm(desc)); }
   // Pagamento de fatura de cartão visto no extrato da conta.
   const IMP_FATURA = /nu pagamentos|nubank|pagamento (de |da )?fatura|pagto fatura|pag fatura|fatura (do )?cartao|cartao de credito|ourocard|pagto cartao|pagamento (de )?cartao/;
@@ -7696,6 +7785,11 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         if (especial) { /* previdência já reconhecida */ }
         else if (tipo === "despesa" && IMP_APLIC.test(nd)) { especial = "apl"; sug.catId = "apl:" + invId; }
         else if (tipo === "receita" && IMP_RESG.test(nd)) { especial = "res"; sug.catId = "res:" + invId; }
+        else if (pessoaDoPix(x.desc)) {
+          const pp = pessoaDoPix(x.desc);
+          sug.catId = "pes:" + pp.id;
+          dica = `Pix com o nome de ${pp.nome}: vai para a ficha dela em Pessoas, e lá você confirma se quita algo ou é novo.`;
+        }
         else if (ehMeuNome(x.desc)) {
           especial = "trf";
           const temFora = outras.some(c => c.foraTotais);
@@ -7802,7 +7896,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const resTxt = () => {
         const e = pcParte(r, getTotal()), t = getTotal(), nm = pessoaOf(r.pc.pes);
         if (!nm) return "";
-        const trab = ehTrabalho(nm), fim = trab ? ` Fica em "Gastos do trabalho pagos por mim", sem cobrança.` : "";
+        const trab = ehTrabalho(nm), fim = trab ? ` Fica na ficha do trabalho em Pessoas, sem cobrança.` : "";
         if (r.pc.modo === "tudo") return trab ? `Tudo é do trabalho: ${fmtBRL(t)} saem das suas despesas.${fim}` : `Tudo é de ${nm.nome}: ${fmtBRL(t)} saem das suas despesas e entram nas pendências dela.`;
         if (!(e > 0 && e < t)) return "";
         return `Sua parte ${fmtBRL(t - e)} · ${nm.nome} ${fmtBRL(e)}.` + fim + (r.parc ? ` Vale para as parcelas que faltam.` : "");
@@ -8364,7 +8458,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const nGrupos = new Set(parcNovos.map(l => l.parcela.grupo)).size;
     res.append(el("p", "m-0 font-semibold", `${novos.length - nExtras - parcNovos.length + nGrupos} lançamento(s) importado(s) para ${conta ? conta.nome : "a fatura " + cart.nome}.`));
     const nPcImp = sel.filter(r => r.pc && pessoaOf(r.pc.pes)).length;
-    if (nPcImp) res.append(el("p", "text-sm m-0", `${nPcImp} linha(s) ficaram "por conta de" outra pessoa ou do trabalho: as de pessoas entraram nas pendências, em Contas, e as do trabalho em "Gastos do trabalho pagos por mim". O total da fatura continua o mesmo.`));
+    if (nPcImp) res.append(el("p", "text-sm m-0", `${nPcImp} linha(s) ficaram "por conta de" outra pessoa ou do trabalho: elas estão na aba Pessoas (as do trabalho só como histórico). O total da fatura continua o mesmo.`));
     if (imp.nSemCat) res.append(el("p", "text-sm m-0", `${imp.nSemCat} foram para "Sem categoria". Classifique quando puder: no Resumo aparece o aviso com o atalho.`));
     if (nGrupos) res.append(el("p", "text-sm m-0", `${nGrupos} compra(s) parcelada(s) criada(s), com ${parcNovos.length - nGrupos} parcela(s) prevista(s) nas próximas faturas.`));
     if (cart && imp.fatura && imp.fatura.total != null && imp.fatura.fim) {
@@ -9281,7 +9375,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     pessoaLancs(p.id).forEach(l => {
       const v = Number(l.cents) || 0;
       if (l.tipo === "despesa") pend.push({ id: l.id, d: l.data, o: l.desc || "Despesa", v, abts: [], futura: l.data > hoje, l });
-      else pags.push({ id: l.id, d: l.data, v, o: l.desc || "Recebido", alvo: Array.isArray(l.abate) ? l.abate : [], sobra: 0, l, futura: l.data > hoje });
+      else pags.push({ id: l.id, d: l.data, v, o: l.desc || "Recebido", alvo: Array.isArray(l.abate) ? l.abate : [], sobra: 0, l, futura: l.data > hoje, novo: l.acerto !== "anterior" && !(Array.isArray(l.abate) && l.abate.length) });
     });
     const ev = pend.filter(x => !x.futura).map(x => ({ t: 0, d: x.d, x })).concat(pags.filter(x => !x.futura).map(x => ({ t: 1, d: x.d, x })));
     ev.sort((a, b) => a.d.localeCompare(b.d) || a.t - b.t);
@@ -9295,7 +9389,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         let rest = x.v;
         const alvos = vistas.filter(y => x.alvo && x.alvo.includes(y.id) && aberto(y) > 0);
         const outras = vistas.filter(y => aberto(y) > 0 && !alvos.includes(y));
-        const ordem = (x.alvo && x.alvo.length) ? alvos.concat(outras) : outras;
+        const ordem = x.novo ? [] : (x.alvo && x.alvo.length) ? alvos.concat(outras) : outras;
         ordem.forEach(y => { const q = Math.min(rest, aberto(y)); if (q > 0) { y.abts.push([x.d, q, x.id]); rest -= q; } });
         if (rest > 0) pool.push({ pg: x, rest });
         x.sobra = rest;
@@ -9342,7 +9436,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const trab = $("#pessoa-tipo").value === "trabalho";
     $("#pessoa-situacao-wrap").hidden = trab;
     $("#pessoa-valor-wrap").hidden = trab || $("#pessoa-situacao").value === "zero";
-    $("#pessoa-tipo-dica").textContent = trab ? "O que você paga pelo trabalho sai das suas despesas e fica em \"Gastos do trabalho pagos por mim\", sem cobrança e sem pendência."
+    $("#pessoa-tipo-dica").textContent = trab ? "O que você paga pelo trabalho sai das suas despesas e fica na aba Pessoas só como histórico, sem cobrança e sem pendência."
       : "O que você paga por ela vira pendência, para ir abatendo quando ela pagar.";
   }
   $("#pessoa-situacao").addEventListener("change", syncPessoaSit);
@@ -9400,10 +9494,37 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
 
   // ---------- Painel em Contas ----------
   const pessoasVerTodas = {};
+  // ---------- MVP 57: aba Pessoas (ficha tipo kardex) ----------
+  let pesSel = "", pesFiltro = "todos", pesAberta = "";
+  // Dinheiro que vai ou vem da pessoa (Pix, TED, transferência): o app nunca abate sozinho, pergunta.
+  function ehMovPessoa(l) {
+    if (!l || !l.pessoaId || l.porMim || l.porMimPar) return false;
+    if (l.tipo === "receita") return true;
+    return !!l.contaId && !l.divisao && !l.parcela && (l.pagamento === "pix" || /\bpix\b|\bted\b|\bdoc\b|transf/.test(impNorm(l.desc || "")));
+  }
+  const pesConfirmar = (p) => ehTrabalho(p) ? [] : pessoaLancs(p.id).filter(l => !l.acerto && ehMovPessoa(l) && l.data <= todayISO()).sort((a, b) => a.data.localeCompare(b.data));
+  function origemPes(l) {
+    if (l.porMim) return "Pagou por você";
+    if (l.pagamento === "credito" && l.cartaoId) { const k = cartaoOf(l.cartaoId); return "Fatura" + (k ? " " + k.nome : ""); }
+    if (l.contaId) { const c = contaOf(l.contaId); return (l.importId ? "Extrato " : "") + (c ? c.nome : "conta"); }
+    return "Lançado à mão";
+  }
+  const pesEle = (p) => ({ ela: "ela", dela: "dela" });
+  function abrirOrigem(l) { if (l.tipo === "receita") openRec(l.id); else openLanc(l.id); }
+  function naoEhComPessoa(l) {
+    if (l.tipo === "receita") { openRec(l.id); $("#rec-pes-on").checked = false; $("#rec-pes-on").dispatchEvent(new Event("change")); }
+    else { openLanc(l.id); $("#lanc-pes-on").checked = false; $("#lanc-pes-on").dispatchEvent(new Event("change")); }
+  }
+  function confirmarAcerto(l, tipo, obs) {
+    const antes = db.lancamentos;
+    db.lancamentos = antes.map(x => { if (x.id !== l.id) return x; const n = Object.assign({}, x, { acerto: tipo }); if (obs) n.acertoObs = obs; else delete n.acertoObs; return n; });
+    if (!save()) { db.lancamentos = antes; toast("Não foi possível salvar. Tente novamente.", "error"); return; }
+    toast(tipo === "anterior" ? "Registrado como pagamento de débito anterior." : "Registrado como algo novo.");
+    renderAll();
+  }
   function renderPessoas() {
     const box = $("#pessoas-list");
     if (!box) return;
-    box.replaceChildren();
     const hoje = todayISO();
     const aviso = $("#contas-terceiros");
     const t = pessoasTotais(hoje, "data");
@@ -9413,48 +9534,173 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const quem = db.pessoas.filter(p => !ehTrabalho(p)).map(p => [p, pessoaSaldo(p, hoje, "data")]).filter(([, s]) => s < 0).map(([p, s]) => `${p.nome} ${fmtBRL(-s)}`).join(", ");
       aviso.append(el("strong", "", `${fmtBRL(t.devo)} do seu saldo é de terceiros`), ` (${quem}). Esse dinheiro está nas suas contas, mas ainda vai ser usado para pagar o que é deles.`);
     }
-    const trabs = db.pessoas.filter(ehTrabalho);
-    if (!db.pessoas.length) {
-      box.append(el("p", "text-sm muted m-0", "Ninguém cadastrado. Use quando receber dinheiro de alguém para pagar algo por essa pessoa (ou o contrário). Esses valores não entram nas suas receitas e despesas."));
+    const pes = db.pessoas || [];
+    const conf = pes.map(p => [p, pesConfirmar(p)]).filter(([, c]) => c.length);
+    const nConf = conf.reduce((n, [, c]) => n + c.length, 0);
+    const badge = $("#nav-pes-badge"); badge.hidden = !nConf; badge.textContent = String(nConf); badge.title = `${nConf} movimento(s) para confirmar`;
+    // totais
+    const quemR = [], quemD = [];
+    pes.filter(p => !ehTrabalho(p)).forEach(p => { const s0 = pessoaSaldo(p, hoje, "data"); if (s0 > 0) quemR.push(p.nome); if (s0 < 0) quemD.push(p.nome); });
+    const saldoT = t.receber - t.devo;
+    const card = (rot, v, cls, sub) => el("div", "panel p-4", el("div", "text-xs muted", rot), el("div", "text-2xl font-bold mt-1 " + cls, fmtBRL(v)), el("div", "text-xs muted mt-1", sub));
+    $("#pes-tot").replaceChildren(card("TE DEVEM", t.receber, t.receber ? "income" : "", quemR.join(", ") || "Ninguém"), card("VOCÊ DEVE", t.devo, t.devo ? "expense" : "", quemD.join(", ") || "Ninguém"),
+      card("SALDO COM TODO MUNDO", Math.abs(saldoT), saldoT > 0 ? "income" : saldoT < 0 ? "expense" : "", (saldoT < 0 ? "Você deve mais do que tem a receber. " : "") + "Parcelas futuras ainda não contam."));
+    const geral = $("#pes-geral");
+    geral.hidden = !nConf;
+    geral.replaceChildren();
+    if (nConf) geral.append(el("b", "", `${nConf} movimento(s) para confirmar`), ` com ${conf.map(([p]) => p.nome).join(", ")}. O app nunca abate sozinho: ele avisa e você decide.`);
+    document.querySelectorAll("#pes-filtro [data-pf]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pf === pesFiltro)));
+    box.replaceChildren();
+    if (!pes.length) {
+      box.append(el("p", "text-sm muted m-0", "Ninguém cadastrado. Use quando pagar algo por alguém, receber dinheiro de alguém ou alguém pagar algo por você."));
+      $("#pes-ficha").replaceChildren(el("p", "text-sm muted m-0", "Cadastre uma pessoa para ver a ficha dela aqui."));
       return;
     }
-    db.pessoas.filter(p => !ehTrabalho(p)).forEach(p => {
-      const sHoje = pessoaSaldo(p, hoje, "data"), sFim = pessoaSaldo(p, null);
-      const R = pendenciasPessoa(p, hoje);
-      const todas = !!pessoasVerTodas[p.id];
-      const quitadas = R.pend.filter(x => !x.futura && x.aberto <= 0).length;
-      const lista = R.pend.filter(x => todas || x.futura || x.aberto > 0).slice().sort((a, b) => b.d.localeCompare(a.d));
-      const wrap = el("div", "stack gap-1 mt-2");
-      lista.forEach(x => {
-        const st = x.futura ? ["fu", "Parcela futura"] : !x.pago ? ["ab", "Em aberto"] : x.aberto ? ["pa", "Abatida em parte"] : ["ok", "Quitada"];
-        const pct = x.v ? Math.min(100, Math.round(x.pago / x.v * 100)) : 0;
-        const bloco = el("div", "pes-pend", el("div", "pes-pend-h", el("span", "", fmtDate(x.d)),
-          el("span", "", x.o + (x.l && typeof parcLabel === "function" ? parcLabel(x.l) : "")), el("span", "pes-st " + st[0], st[1]), el("span", "num", fmtBRL(x.v))));
-        if (!x.futura) {
-          const bar = el("div", "pes-bar"); const f = el("span"); f.style.width = pct + "%"; bar.append(f);
-          bloco.append(bar, el("div", "text-xs muted", `Recebido ${fmtBRL(x.pago)} · falta ${fmtBRL(x.aberto)}`));
-        }
-        if (x.abts.length) { const ul = el("ul", "pes-abts"); x.abts.forEach(([d, v]) => ul.append(el("li", "", `${fmtDate(d)}: abateu ${fmtBRL(v)}`))); bloco.append(ul); }
-        wrap.append(bloco);
-      });
-      if (!lista.length) wrap.append(el("p", "text-xs muted m-0", R.pend.length ? "Nada em aberto." : "Nenhuma pendência ainda."));
-      const det = el("details", "mt-1");
-      det.append(el("summary", "text-xs", "Extrato com " + p.nome));
-      const mov = R.pend.filter(x => !x.futura).map(x => [x.d, x.o, x.v]).concat(R.pags.filter(g => !g.futura).map(g => [g.d, g.o + (g.sobra ? ` (sobrou ${fmtBRL(g.sobra)} de crédito)` : ""), -g.v])).sort((a, b) => a[0].localeCompare(b[0]));
-      const tb = el("table", "pes-ext"); const th = el("tr"); ["Data", "O quê", "Valor", "Saldo"].forEach((t, i) => th.append(el("th", i > 1 ? "n" : "", t))); tb.append(th);
-      let corre = 0;
-      mov.forEach(([d, o, v]) => { corre += v; tb.append(el("tr", "", el("td", "", fmtDate(d)), el("td", "", o), el("td", "n " + (v < 0 ? "income" : ""), (v < 0 ? "− " : "+ ") + fmtBRL(Math.abs(v))), el("td", "n", fmtBRL(corre)))); });
-      det.append(tb);
-      const acoes = [btnPat("Registrar recebimento", "", () => openRec(null, { pessoaId: p.id })), btnPat("Editar", "ghost", () => openPessoa(p.id)), btnPat("Excluir", "ghost", () => confirmDeletePessoa(p.id))];
-      if (quitadas) acoes.splice(1, 0, btnPat(todas ? "Só em aberto" : `Mostrar quitadas (${quitadas})`, "ghost", () => { pessoasVerTodas[p.id] = !todas; renderPessoas(); }));
-      box.append(el("div", "pes-card stack gap-1", 
-        el("div", "linha", el("span", "font-semibold", p.nome), el("span", "font-semibold " + (sHoje < 0 ? "expense" : sHoje > 0 ? "income" : ""), fmtBRL(Math.abs(sHoje)))),
-        el("div", "text-xs muted", textoSaldoPessoa(p, sHoje) + " hoje" + (sFim !== sHoje ? ` · depois dos lançamentos futuros: ${sFim ? textoSaldoPessoa(p, sFim) + " " + fmtBRL(Math.abs(sFim)) : "tudo acertado"}` : "") + (R.credito ? ` · crédito dela: ${fmtBRL(R.credito)} (pagou a mais ou adiantou)` : "")),
-        wrap, R.pend.length || R.pags.length ? det : "",
-        el("div", "row gap-1 mt-1", ...acoes)));
+    const passa = (p) => { if (pesFiltro === "todos") return true; if (pesFiltro === "trab") return ehTrabalho(p); if (ehTrabalho(p)) return false; const s0 = pessoaSaldo(p, hoje, "data"); return pesFiltro === "rec" ? s0 > 0 : s0 < 0; };
+    const vis = pes.filter(passa).slice().sort((a, b) => (ehTrabalho(a) - ehTrabalho(b)) || a.nome.localeCompare(b.nome));
+    if (!vis.some(p => p.id === pesSel)) pesSel = (vis[0] || pes[0]).id;
+    vis.forEach(p => {
+      const s0 = pessoaSaldo(p, hoje, "data"), nc = pesConfirmar(p).length, tr = ehTrabalho(p);
+      const gastoMes = tr ? pessoaLancs(p.id).filter(l => l.tipo === "despesa" && normDateMonth(l.data) === currentMonth).reduce((a, l) => a + Number(l.cents), 0) : 0;
+      const b = el("button", "pes-item", el("div", "", el("div", "", el("b", "", p.nome), nc ? el("span", "pes-badge", String(nc)) : "", tr ? el("span", "pes-tag", "Trabalho") : ""),
+          el("div", "text-xs muted", tr ? "Só histórico, não cobra" : textoSaldoPessoa(p, s0))),
+        el("div", "text-right font-semibold " + (tr ? "muted" : s0 > 0 ? "income" : s0 < 0 ? "expense" : "muted"), tr ? fmtBRL(gastoMes) : fmtBRL(Math.abs(s0)), tr ? el("div", "text-xs muted font-normal", "gasto no mês") : ""));
+      b.type = "button"; b.setAttribute("aria-current", String(p.id === pesSel));
+      b.addEventListener("click", () => { pesSel = p.id; pesAberta = ""; renderPessoas(); });
+      box.append(b);
     });
-    trabs.forEach(p => box.append(cardTrabalho(p)));
+    if (!vis.length) box.append(el("p", "text-sm muted m-0", "Ninguém neste filtro."));
+    const sel = pessoaOf(pesSel);
+    $("#pes-ficha").replaceChildren(...(ehTrabalho(sel) ? fichaTrabalho(sel) : fichaPessoa(sel)));
   }
+  document.querySelectorAll("#pes-filtro [data-pf]").forEach(b => b.addEventListener("click", () => { pesFiltro = b.dataset.pf; pesAberta = ""; renderPessoas(); }));
+  function fichaPessoa(p) {
+    const hoje = todayISO(), s0 = pessoaSaldo(p, hoje, "data"), sf = pessoaSaldo(p, null);
+    const out = [el("div", "row between items-center gap-2", el("h3", "text-lg font-semibold m-0", p.nome),
+      el("div", "font-bold " + (s0 > 0 ? "income" : s0 < 0 ? "expense" : ""), textoSaldoPessoa(p, s0) + (s0 ? " " + fmtBRL(Math.abs(s0)) : "")))];
+    if (sf !== s0) out.push(el("div", "text-xs muted", `Depois dos lançamentos futuros: ${sf ? textoSaldoPessoa(p, sf) + " " + fmtBRL(Math.abs(sf)) : "tudo acertado"}`));
+    pesConfirmar(p).forEach(l => {
+      const v = Number(l.cents), ent = l.tipo === "receita", sAntes = pessoaSaldo(p, hoje, "data") - efeitoPessoa(l);
+      const obs = el("input", "input"); obs.placeholder = "Observação (opcional), ex.: para o boleto"; obs.maxLength = 80; obs.style.flex = "1"; obs.style.minWidth = "14rem";
+      const bt = (t, v2, fn) => { const b = el("button", "btn", t); b.type = "button"; b.dataset.size = "sm"; if (v2) b.dataset.variant = v2; b.addEventListener("click", fn); return b; };
+      const deb = sAntes > 0 ? `${p.nome} já tem débito com você de ${fmtBRL(sAntes)}.` : sAntes < 0 ? `Você já tem débito com ${p.nome} de ${fmtBRL(-sAntes)}.` : "";
+      const novoTxt = ent ? `É algo novo (fico devendo a ${p.nome})` : `É algo novo (${p.nome} passa a me dever)`;
+      const al = el("div", "pes-alerta mt-2", el("b", "", "Para confirmar: "),
+        `${ent ? "entrou" : "saiu"} ${fmtBRL(v)} ${ent ? "de" : "para"} ${p.nome} em ${fmtDate(l.data)} (${origemPes(l)}: "${l.desc || "sem descrição"}"). Nada foi abatido. `,
+        deb ? el("span", "", deb + " ", el("b", "", "Essa movimentação quita o débito anterior ou é algo novo?")) : "Vocês estavam quites, então isso cria um débito novo.",
+        el("div", "row gap-2 mt-2", obs),
+        el("div", "row gap-2 mt-2 flex-wrap",
+          deb ? bt("Quita o débito anterior", "", () => confirmarAcerto(l, "anterior", obs.value.trim())) : "",
+          bt(novoTxt, deb ? "outline" : "", () => confirmarAcerto(l, "novo", obs.value.trim())),
+          bt(`Não é com ${p.nome}`, "ghost", () => naoEhComPessoa(l))));
+      out.push(al);
+    });
+    const rows = [];
+    const ini = Number(p.saldoInicial) || 0;
+    if (ini) rows.push({ d: p.dataSaldo || "0000-00-00", o: "Saldo inicial", org: "Cadastro", v: ini, l: null });
+    pessoaLancs(p.id).forEach(l => rows.push({ d: l.data, o: (l.desc || (l.tipo === "despesa" ? "Despesa" : "Recebido")) + (l.parcela ? ` (parcela ${l.parcela.n}/${l.parcela.total})` : ""), org: origemPes(l), v: efeitoPessoa(l), l }));
+    rows.sort((a, b) => a.d.localeCompare(b.d) || (a.l ? 1 : 0) - (b.l ? 1 : 0));
+    const tb = el("table", "pes-kdx"); const th = el("tr");
+    ["Data", "Movimento", "Origem", "A seu favor", `A favor de ${p.nome}`, "Saldo"].forEach((t2, i) => th.append(el("th", i > 2 ? "n" : "", t2)));
+    tb.append(th);
+    let c = 0;
+    rows.forEach(r => {
+      const fut = r.d > hoje, antes = c;
+      if (!fut) c += r.v;
+      const info = [];
+      if (r.l && r.l.divisao) { const lig = ligadosDe(r.l); const meu = lig.reduce((a, x) => a + Number(x.cents), 0); if (meu) info.push(`Compra de ${fmtBRL(meu + Number(r.l.cents))} dividida: sua parte ${fmtBRL(meu)}`); }
+      if (r.l && r.l.porMim) { const d = db.lancamentos.find(x => x.id === r.l.porMim); const cat = d && db.categorias.find(x => x.id === d.catId); info.push(`Pagou por você · sua parte${cat ? " em " + cat.nome : ""}`); }
+      if (r.l && r.l.acerto && ehMovPessoa(r.l)) {
+        if (r.l.acerto === "novo") info.push("Algo novo · não paga débito anterior");
+        else {
+          const devia = r.v < 0 ? antes : -antes, resto = devia - Math.abs(r.v);
+          info.push(devia <= 0 ? "Pagamento de débito anterior" : resto > 0 ? `Pagamento de débito anterior · parcial, faltam ${fmtBRL(resto)}` : resto === 0 ? "Pagamento de débito anterior · quitou tudo" : `Pagamento de débito anterior · quitou e sobrou ${fmtBRL(-resto)}`);
+        }
+        if (r.l.acertoObs) info.push(r.l.acertoObs);
+      } else if (r.l && ehMovPessoa(r.l) && !fut) info.push("Para confirmar");
+      const mov = el("td", "", r.o, info.length ? el("div", "mt-1", el("span", "pes-tag pes-info", info.join(" · "))) : "");
+      const tr = el("tr", (r.l ? "lin" : "") + (fut ? " fut" : ""), el("td", "", fmtDate(r.d)), mov, el("td", "", el("span", "pes-tag", r.org)),
+        el("td", "n income", r.v > 0 ? fmtBRL(r.v) : ""), el("td", "n expense", r.v < 0 ? fmtBRL(-r.v) : ""), el("td", "n", fut ? "futura" : (c < 0 ? "− " : "") + fmtBRL(Math.abs(c))));
+      if (r.l) { tr.title = "Abrir o lançamento"; tr.addEventListener("click", () => abrirOrigem(r.l)); }
+      tb.append(tr);
+    });
+    if (!rows.length) out.push(el("p", "text-sm muted mt-3", "Nenhum movimento ainda. Use os botões abaixo, o ↔ \"por conta de\" na fatura ou \"Recebido de\" numa receita."));
+    else out.push(el("div", "table-scroll", tb));
+    const b = (t2, v2, fn) => btnPat(t2, v2, fn);
+    out.push(el("div", "row gap-2 mt-3 flex-wrap",
+      b(`Recebi de ${p.nome}`, "", () => openRec(null, { pessoaId: p.id })),
+      b(`Paguei a ${p.nome}`, "outline", () => pagueiA(p)),
+      b(`${p.nome} pagou algo por mim`, "outline", () => openPorMim(p)),
+      b("Editar pessoa", "ghost", () => openPessoa(p.id)),
+      b("Excluir", "ghost", () => confirmDeletePessoa(p.id))));
+    return out;
+  }
+  function fichaTrabalho(p) {
+    const gastos = pessoaLancs(p.id).filter(l => l.tipo === "despesa");
+    const foras = new Set(db.contas.filter(c => c.foraTotais).map(c => c.id));
+    const reps = db.transfs.filter(t => (foras.has(t.origem) && !foras.has(t.destino) && contaOf(t.destino)) || (foras.has(t.destino) && !foras.has(t.origem) && contaOf(t.origem)));
+    const rows = gastos.map(l => ({ d: l.data, o: (l.desc || "Gasto") + (l.parcela ? ` (parcela ${l.parcela.n}/${l.parcela.total})` : ""), org: origemPes(l), g: Number(l.cents), r: 0, l }))
+      .concat(reps.map(t => { const ent = foras.has(t.origem); const fc = contaOf(ent ? t.origem : t.destino); return { d: t.data, o: ent ? `Entrada da conta ${fc ? fc.nome : "do trabalho"}` : `Devolvido para a conta ${fc ? fc.nome : "do trabalho"}`, org: "Extrato " + ((contaOf(ent ? t.destino : t.origem) || {}).nome || ""), g: 0, r: ent ? Number(t.cents) : -Number(t.cents) }; }))
+      .sort((a, b) => a.d.localeCompare(b.d));
+    const tot = gastos.reduce((a, l) => a + Number(l.cents), 0), mes = gastos.filter(l => normDateMonth(l.data) === currentMonth).reduce((a, l) => a + Number(l.cents), 0);
+    const out = [el("div", "row between items-center gap-2", el("h3", "text-lg font-semibold m-0", p.nome, " ", el("span", "pes-tag", "Trabalho · não cobra"))),
+      el("div", "text-xs muted", `Fora dos totais. Os gastos saem das suas despesas e os repasses não são receita. Gasto em ${monthLabel(currentMonth)}: ${fmtBRL(mes)} · total: ${fmtBRL(tot)}.`)];
+    if (!rows.length) { out.push(el("p", "text-sm muted mt-3", "Nenhum movimento ainda. Na fatura, use o ↔ da linha e escolha este nome.")); }
+    else {
+      const tb = el("table", "pes-kdx"); const th = el("tr");
+      ["Data", "Movimento", "Origem", "Pago por você", "Passou e voltou"].forEach((t2, i) => th.append(el("th", i > 2 ? "n" : "", t2))); tb.append(th);
+      rows.forEach(r => {
+        const tr = el("tr", r.l ? "lin" : "", el("td", "", fmtDate(r.d)), el("td", "", r.o), el("td", "", el("span", "pes-tag", r.org)),
+          el("td", "n", r.g ? fmtBRL(r.g) : ""), el("td", "n", r.r ? (r.r > 0 ? "+ " : "− ") + fmtBRL(Math.abs(r.r)) : ""));
+        if (r.l) tr.addEventListener("click", () => abrirOrigem(r.l));
+        tb.append(tr);
+      });
+      const rt = rows.reduce((a, r) => a + r.r, 0);
+      tb.append(el("tr", "", el("td", "", ""), el("td", "font-semibold", "Total"), el("td", "", ""), el("td", "n font-semibold", fmtBRL(tot)), el("td", "n", (rt < 0 ? "− " : "") + fmtBRL(Math.abs(rt)))));
+      out.push(el("div", "table-scroll", tb));
+    }
+    out.push(el("div", "row gap-2 mt-3", btnPat("Editar", "ghost", () => openPessoa(p.id)), btnPat("Excluir", "ghost", () => confirmDeletePessoa(p.id))));
+    return out;
+  }
+  function pagueiA(p) {
+    openLanc();
+    $("#lanc-desc").value = "Pix para " + p.nome;
+    $("#lanc-pes-on").checked = true; lancPesFill(p.id); lancPesParte = "tudo"; lancPesUI();
+    const pg = $("#lanc-pag"); if (pg && [...pg.options].some(o => o.value === "pix")) { pg.value = "pix"; pg.dispatchEvent(new Event("change")); }
+  }
+  let porMimPessoa = null;
+  function openPorMim(p) {
+    porMimPessoa = p.id;
+    $("#dlg-pormim-title").textContent = `${p.nome} pagou algo por mim`;
+    $("#pormim-sub").textContent = `A sua parte vira despesa sua, sem sair dinheiro das suas contas, e você passa a dever esse valor a ${p.nome}.`;
+    $("#pormim-data").value = todayISO(); $("#pormim-valor").value = ""; $("#pormim-desc").value = "";
+    const sel = $("#pormim-cat"); sel.replaceChildren();
+    const o0 = el("option", "", "Selecione uma categoria…"); o0.value = ""; sel.append(o0);
+    db.categorias.filter(c => c.tipo === "despesa").sort((a, b) => a.nome.localeCompare(b.nome)).forEach(c => { const o = el("option", "", c.nome); o.value = c.id; sel.append(o); });
+    clearErrors(["err-pormim-valor", "err-pormim-cat"]);
+    $("#dlg-pormim").showModal();
+    setTimeout(() => $("#pormim-valor").focus(), 30);
+  }
+  $("#form-pormim").addEventListener("submit", (e) => {
+    e.preventDefault();
+    clearErrors(["err-pormim-valor", "err-pormim-cat"]);
+    const p = pessoaOf(porMimPessoa); if (!p) { $("#dlg-pormim").close(); return; }
+    const cents = parseCents($("#pormim-valor").value), catId = $("#pormim-cat").value, data = $("#pormim-data").value || todayISO(), desc = $("#pormim-desc").value.trim();
+    let ok = true;
+    if (cents === null) { $("#err-pormim-valor").textContent = "Informe um valor positivo, por exemplo 60,00."; ok = false; }
+    const cat = db.categorias.find(c => c.id === catId && c.tipo === "despesa");
+    if (!cat) { $("#err-pormim-cat").textContent = "Escolha a categoria da sua despesa."; ok = false; }
+    if (!ok) return;
+    const base = "l" + Date.now() + Math.floor(Math.random() * 1000);
+    const desp = { id: base, tipo: "despesa", cents, data, catId: cat.id, desc: desc || "Pago por " + p.nome, budget: cat.budgetDefault || null, porMimPar: base + "p" };
+    const rec = { id: base + "p", tipo: "receita", cents, data, categoria: "", catId: null, budget: null, desc: p.nome + " pagou: " + (desc || cat.nome), pessoaId: p.id, porMim: base, acerto: "novo" };
+    const antes = db.lancamentos;
+    db.lancamentos = antes.concat(desp, rec);
+    if (!save()) { db.lancamentos = antes; $("#err-pormim-valor").textContent = "Não foi possível salvar. Tente novamente."; return; }
+    $("#dlg-pormim").close();
+    toast(`Lançado: despesa sua de ${fmtBRL(cents)} e você deve a ${p.nome}.`);
+    renderAll();
+  });
   // "Gastos do trabalho pagos por mim": despesas por conta do trabalho, sem cobrança e sem pendência.
   function cardTrabalho(p) {
     const ls = pessoaLancs(p.id).filter(l => l.tipo === "despesa").slice().sort((a, b) => b.data.localeCompare(a.data));
