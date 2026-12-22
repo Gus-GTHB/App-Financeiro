@@ -2302,6 +2302,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
         <div class="field">
           <label for="rec-desc" class="text-sm font-medium">Descrição (opcional)</label>
           <input class="input" id="rec-desc" type="text" maxlength="80" placeholder="Ex.: Pagamento salário, Rend FII MXRF11" autocomplete="off">
+          <span class="text-xs muted" id="rec-desc-banco"></span>
           <span class="text-xs muted">Até 80 caracteres. Pela descrição, o app sugere a categoria.</span>
         </div>
         <div class="field">
@@ -3207,6 +3208,11 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       db.lancamentos.forEach(l => { if (l.pessoaId && !l.acerto && ehMovPessoa(l)) l.acerto = "anterior"; });
       db.migracoes.acerto57 = true; save();
     }
+    // Eventos da B3 já importados com o texto comprido (vale também para backup antigo restaurado).
+    ["lancamentos", "pulados", "transfs", "rendimentos"].forEach(k => {
+      const novo = db[k].map(comB3);
+      if (novo.some((x, i) => x !== db[k][i])) { db[k] = novo; save(); }
+    });
     if (!db.migracoes.semcat) {
       const orf = db.lancamentos.filter(l => l.tipo === "despesa" && !l.pessoaId && !(l.catId && db.categorias.some(c => c.id === l.catId)));
       if (orf.length) { const sc = semCategoria(); orf.forEach(l => { l.catId = sc.id; delete l.budget; }); }
@@ -4046,6 +4052,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
         const desc = el("span", "", (l.desc || "—") + (l.parcela ? ` (parcela ${l.parcela.n}/${l.parcela.total})` : "") + (l.diferidoParte ? " (parte diluída)" : "")
           + (drill.rec && l.competencia ? ` (referente a ${monthLabel(l.competencia)})` : "")
           + (drill.grupo ? " · " + ((db.categorias.find(c => c.id === l.catId) || {}).nome || l.categoria || "") : ""));
+        if (l.descBanco) desc.title = "No extrato: " + l.descBanco;
         if (orig.revisar) desc.append(el("span", "tag-rev", "revisar"));
         const ed = el("button", "btn", "Editar"); ed.type = "button"; ed.dataset.variant = "ghost"; ed.dataset.size = "sm";
         ed.addEventListener("click", () => drill.rec ? openRec(l.id) : openLanc(l.id));
@@ -5706,6 +5713,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     setDifUI("rec", l && l.diferir, l ? (l.competencia ? l.competencia + "-01" : l.data) : todayISO());
     // Receitas antigas tinham descrição e observação separadas: junta as duas.
     $("#rec-desc").value = l ? [l.desc, l.obs].filter(Boolean).join(" — ") : "";
+    $("#rec-desc-banco").textContent = l && l.descBanco ? "No extrato: " + l.descBanco : "";
     fillRecCatSelect(l ? (l.pessoaId ? "" : (recCatOf(l) || {}).nome || l.categoria) : "");
     const ultC = db.config && db.config.ultimaContaRec;
     fillContaSelect($("#rec-conta"), l ? l.contaId : (db.contas.length === 1 ? db.contas[0].id : (ultC && contaOf(ultC) ? ultC : "")));
@@ -5882,7 +5890,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       else if (editingRecId) { const o0 = db.lancamentos.find(x => x.id === editingRecId); if (o0 && o0.acerto && o0.pessoaId === pessoaRec) { nova.acerto = o0.acerto; if (o0.acertoObs) nova.acertoObs = o0.acertoObs; } }
     }
     comDif(nova, difR);
-    if (editingRecId) { const old = db.lancamentos.find(x => x.id === editingRecId); if (old && old.importId) nova.importId = old.importId; if (old && old.importLote) nova.importLote = old.importLote; }
+    if (editingRecId) { const old = db.lancamentos.find(x => x.id === editingRecId); if (old && old.importId) nova.importId = old.importId; if (old && old.importLote) nova.importLote = old.importLote; levaBanco(nova, old); }
     applyConta(nova, $("#rec-conta").value);
     if (!editingRecId && $("#rec-conta").value) db.config.ultimaContaRec = $("#rec-conta").value;
     if (editingRecId) db.lancamentos = prev.map(x => (x.id === editingRecId ? nova : x));
@@ -6936,6 +6944,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       const t = Object.assign({ id: "t" + Date.now() + "_e" + k + Math.floor(Math.random() * 1000), cents: parseCents(r.valor), data: r.data, desc: limparDescricao(r.desc) },
         transfDe(r.catId, r.tipo, dest.contaId, "Investimentos " + (contaEd ? contaEd.nome : ""), r.data));
       const src = orig || pu;
+      levaBanco(t, src);
       if (src && src.importId) t.importId = src.importId;
       if (src && src.importLote) t.importLote = src.importLote;
       return t;
@@ -6978,6 +6987,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       if (dest.cartaoId) Object.assign(l, { pagamento: "credito", cartaoId: dest.cartaoId });
       else l.contaId = dest.contaId;
       const pu = r.puladoId ? db.pulados.find(x => x.id === r.puladoId) : null;
+      levaBanco(l, pu);
       if (pu) { l.importLote = pu.importLote; if (pu.importId) l.importId = pu.importId; }
       return dividirF(r, l);
     });
@@ -7174,7 +7184,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
   ];
   const IMP_REGRAS_REC = [
     [/prov rendimento|rendimento fii|rend fii/, "Rendimentos - FII"],
-    [/juros s capital|juros sobre capital|\bjcp\b/, "JCP"],
+    [/juros s cap(ital)?\b|juros sobre capital|\bjcp\b/, "JCP"],
     [/prov dividend|dividendo|prov fraco|prov restitui/, "Dividendos"],
     [/rec juros|pagamento rec juros|eventos renda fixa|cupom|juros (de )?(lci|lca|cdb|debenture|ntn)/, "Rendimentos - Renda fixa"],
     [/salario|folha de pag|pagto sal|proventos|pag sal/, "Salário"],
@@ -7235,6 +7245,28 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     }
     sel.value = [...sel.options].some(o => o.value === selected) ? selected : "";
   }
+  // MVP 61: eventos da B3 vêm com um texto enorme ('Credito Evento B3: "* PROV * JUROS S/CAPITAL 50 ABCD4"').
+  // Na descrição fica só o que importa ("JCP ABCD4"); o texto do banco continua guardado em descBanco.
+  const B3_TIPOS = [
+    [/^(juros (s|sobre) (o )?cap(ital)?( proprio)?|jcp)$/, "JCP"],
+    [/^dividendos?$/, "Dividendos"],
+    [/^(rend|rendimentos?)$/, "Rendimento"],
+    [/^amortizac(ao|oes)$/, "Amortização"],
+    [/^(leilao (de )?)?frac(ao|oes)?( de ac(ao|oes))?$/, "Frações"],
+    [/^rest(ituicao)? (de )?cap(ital)?$/, "Restituição de capital"],
+    [/^juros$/, "Juros"]
+  ];
+  // Devolve "" quando não é evento da B3 ou quando há palavras a mais (a pessoa pode ter escrito algo ali).
+  function resumoB3(desc) {
+    const m = impNorm(desc).match(/^(credito |debito )?(de )?evento b3 (.+)$/) || impNorm(desc).match(/^()()(prov .+)$/);
+    if (!m) return "";
+    const t = m[3].replace(/^prov /, "").match(/^(.+?)((?: \d+)*) ([a-z]{4}\d{1,2}[a-z]?)$/);
+    const tipo = t && B3_TIPOS.find(([re]) => re.test(t[1]));
+    if (!tipo) return "";
+    return (m[1] === "debito " ? "Débito: " : "") + tipo[1] + " " + t[3].toUpperCase();
+  }
+  const comB3 = (o) => { const c = !o.descBanco && resumoB3(o.desc || ""); return c ? Object.assign({}, o, { desc: c, descBanco: o.desc }) : o; };
+  const levaBanco = (o, de) => { if (de && de.descBanco) o.descBanco = de.descBanco; return o; };
   function impNorm(t) { return normName(t).replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim(); }
   // Chave para aprender com lançamentos antigos: palavras sem números.
   function impKey(t) { return impNorm(t).replace(/\d+/g, " ").split(" ").filter(w => w.length > 1).slice(0, 3).join(" "); }
@@ -7448,8 +7480,8 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     };
     return { achar: (tipo, desc, niveis) => { const ch = impChaves(desc); for (const nv of niveis) { const e = ch[nv] && melhor(nv + "|" + tipo + "|" + ch[nv]); if (e) return e; } return null; } };
   }
-  function sugerir(desc, tipo, historico) {
-    const n = impNorm(desc);
+  function sugerir(desc, tipo, historico, descBanco) {
+    const n = impNorm(descBanco || desc);   // as regras leem o texto do banco; o histórico, a descrição curta
     const catPorNome = (nome) => db.categorias.find(c => c.tipo === tipo && normName(c.nome) === normName(nome));
     const daEntrada = (h) => h ? db.categorias.find(c => c.id === h.catId && c.tipo === tipo) || (tipo === "receita" ? catPorNome(h.categoria || "") : null) : null;
     let origem = "";
@@ -7871,7 +7903,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       const compra = cartaoId ? x.cents * sinalCompra > 0 : x.cents < 0;
       const tipo = compra ? "despesa" : "receita";
       const cents = Math.abs(x.cents);
-      const desc = limparDescricao(x.desc);
+      const { desc, descBanco } = comB3({ desc: limparDescricao(x.desc) });
       const importId = x.importId || (x.fitid ? "ofx:" + String(x.fitid).replace(/\s/g, "").slice(0, 64) : "");
       let status = "nova";
       if (cartaoId) {
@@ -7891,7 +7923,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       else if (db.lancamentos.some(l => l.tipo === tipo && l.data === x.data && Number(l.cents) === cents && (!contaId || !l.contaId || l.contaId === contaId))) status = "duplicada";
       else if (importId && vistos.has(importId)) status = "duplicada";   // mesmo id repetido no arquivo
       if (importId) vistos.add(importId);
-      const sug = sugerir(desc, tipo, historico);
+      const sug = sugerir(desc, tipo, historico, descBanco);
       if (status === "investimento" && tipo === "receita") { const mc = db.categorias.find(c => c.tipo === "receita" && c.movimentacaoCapital && normName(c.nome) === normName(MOV_CAPITAL)) || db.categorias.find(c => c.tipo === "receita" && c.movimentacaoCapital); if (mc) sug.catId = mc.id; }
       let fatura = false, especial = "", dica = "";
       if (contaInv) {
@@ -7948,7 +7980,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
         if (l) { especial = "trf"; status = "nova"; parLanc = l.id; usadosL.add(l.id); sug.catId = "trf:" + l.contaId; parInfo = contaOf(l.contaId).nome; }
       }
       if (cartaoId) sug.pagamento = "credito";
-      return { i, data: x.data, desc, cents, tipo, importId, status, fatura, especial, sel: status === "nova", catId: sug.catId, catOrigem: sug.origem, pagamento: sug.pagamento, parTransf, parLanc, parInfo, dica };
+      return { i, data: x.data, desc, descBanco, cents, tipo, importId, status, fatura, especial, sel: status === "nova", catId: sug.catId, catOrigem: sug.origem, pagamento: sug.pagamento, parTransf, parLanc, parInfo, dica };
     });
     if (contaId && !contaInv) marcarRepasses(imp.rows, contaId);
     if (cartaoId) marcarParcelasEIof(imp.rows, cartaoId);
@@ -8312,7 +8344,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     rows.forEach(r => {
       const ck = el("input"); ck.type = "checkbox"; ck.checked = r.sel; ck.setAttribute("aria-label", "Importar esta linha");
       ck.addEventListener("change", () => { r.sel = ck.checked; atualizarBotaoImp(); });
-      const ds = el("input", "input"); ds.type = "text"; ds.maxLength = 80; ds.value = r.desc;
+      const ds = el("input", "input"); ds.type = "text"; ds.maxLength = 80; ds.value = r.desc; if (r.descBanco) ds.title = "No extrato: " + r.descBanco;
       ds.addEventListener("change", () => { r.desc = limparDescricao(ds.value); ds.value = r.desc; });
       const cs = el("select", "input"); catOptions(cs, r.tipo, r.catId, r.tipo === "despesa" && !imp.cartaoId, imp.cartaoId ? "" : impDestino().contaId);
       r.cs = cs;
@@ -8457,6 +8489,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     const trs = contaId ? sel.filter(ehTr).map((r, k) => {
       const t = Object.assign({ id: "t" + Date.now() + "_" + k + Math.floor(Math.random() * 1000), cents: r.cents, data: r.data, desc: r.desc },
         transfDe(r.catId, r.tipo, contaId, nomeInv, datasTr[0] || r.data));
+      levaBanco(t, r);
       if (r.importId) t.importId = r.importId;
       const par = r.parLanc ? db.lancamentos.find(l => l.id === r.parLanc) : null;
       if (par && (t.origem === par.contaId || t.destino === par.contaId)) {
@@ -8473,6 +8506,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       const tp = r.catId.slice(3);
       const y = { id: "y" + Date.now() + "_" + k + Math.floor(Math.random() * 1000), contaId, data: r.data, desc: r.desc, tipo: tp,
         cents: tp === "rendimento" && r.tipo === "receita" ? r.cents : -r.cents };
+      levaBanco(y, r);
       if (r.importId) y.importId = r.importId;
       return y;
     }) : [];
@@ -8515,6 +8549,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       const cat = pes ? { id: "", nome: "", budgetDefault: null } : db.categorias.find(c => c.id === r.catId);
       const base = { id: (r.tipo === "receita" ? "r" : "l") + Date.now() + "_" + k + Math.floor(Math.random() * 1000),
         tipo: r.tipo, cents: r.cents, data: r.data, desc: r.desc };
+      levaBanco(base, r);
       if (contaId) base.contaId = contaId;
       if (r.importId) base.importId = r.importId;
       if (pes) base.pessoaId = pes;
@@ -8558,6 +8593,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     const pul = impPulaveis().filter(r => !completar.includes(r)).map((r, k) => {
       const x = { id: "p" + Date.now() + "_" + k + Math.floor(Math.random() * 1000), importLote: lote, tipo: r.tipo, data: r.data,
         desc: r.desc, cents: r.cents, motivo: r.status, catId: ehEspecial(r.catId) ? "" : (r.catId || "") };
+      levaBanco(x, r);
       if (contaId) x.contaId = contaId; else x.cartaoId = cartaoId;
       if (r.importId) x.importId = r.importId;
       return x;
