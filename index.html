@@ -1470,7 +1470,7 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
 .imp-table td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--ui-border); vertical-align: middle; }
 .imp-table .input { height: 2.1rem; font-size: 13px; padding-top: 0; padding-bottom: 0; }
 .imp-table tr.dup td { opacity: .6; }
-.imp-table .num { text-align: right; white-space: nowrap; }
+.imp-table .num { text-align: right; white-space: nowrap; padding-right: 1.25rem; }
 .imp-tag { font-size: 11px; font-weight: 600; white-space: nowrap; }
 /* Depósito dividido em partes */
 .split-linha { display: grid; grid-template-columns: minmax(0,1fr) 6.5rem minmax(0,8.5rem) auto; gap: .4rem; align-items: center; }
@@ -7086,7 +7086,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         el("td", "", el("span", "imp-tag dup", MOTIVO_PULADO[x.motivo] || "Fora da importação")), el("td", "", add)));
     });
     const table = el("table", "imp-table");
-    table.append(el("thead", "", el("tr", "", ...["Data", "Descrição", "Valor", "Motivo", ""].map(t => el("th", "", t)))), tb);
+    table.append(el("thead", "", el("tr", "", ...["Data", "Descrição", "Valor", "Motivo", ""].map(t => el("th", t === "Valor" ? "num" : "", t)))), tb);
     return el("div", "stack gap-1 mt-3",
       el("div", "text-sm font-semibold", `Não importados (${ps.length})`),
       el("p", "text-xs muted m-0", "Linhas do arquivo que ficaram de fora e não contam nos saldos. Clique em Adicionar, escolha a categoria e salve."),
@@ -7292,7 +7292,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         el("td", "", el("div", "row gap-1", ver, desf))));
     });
     const table = el("table", "imp-table");
-    table.append(el("thead", "", el("tr", "", ...["Importado em", "Para", "Arquivo", "Período", "Lançamentos", "Valores", ""].map(t => el("th", "", t)))), tb);
+    table.append(el("thead", "", el("tr", "", ...["Importado em", "Para", "Arquivo", "Período", "Lançamentos", "Valores", ""].map(t => el("th", t === "Lançamentos" || t === "Valores" ? "num" : "", t)))), tb);
     box.append(el("div", "font-semibold", "Extratos e faturas importados"),
       el("p", "text-xs muted m-0 mt-1 mb-2", "Para controle: o que foi importado, de quando a quando e quantos lançamentos ainda estão no app. O arquivo em si não fica guardado."),
       el("div", "table-scroll", table));
@@ -7319,7 +7319,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         el("td", "", cart ? cart.nome : "Cartão não informado"), el("td", "num", fmtBRL(f.cents)), el("td", "", del)));
     });
     const table = el("table", "imp-table");
-    table.append(el("thead", "", el("tr", "", ...["Data", "Conta", "Cartão", "Valor", ""].map(t => el("th", "", t)))), tb);
+    table.append(el("thead", "", el("tr", "", ...["Data", "Conta", "Cartão", "Valor", ""].map(t => el("th", t === "Valor" ? "num" : "", t)))), tb);
     box.append(el("div", "font-semibold", "Pagamentos de fatura"),
       el("p", "text-xs muted m-0 mt-1 mb-2", "Saem do saldo da conta, mas não contam como despesa: as compras entram pela fatura do cartão."),
       el("div", "table-scroll", table));
@@ -8585,7 +8585,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     catOptions($("#imp-fill-cat"), "despesa", "");
     $("#imp-fill-cat").firstChild.textContent = "Escolher…";
     const table = el("table", "imp-table");
-    table.append(el("thead", "", el("tr", "", ...["", "Data", "Descrição", "Valor", "Categoria", "Pagamento", "Situação"].map(t => el("th", "", t)))));
+    table.append(el("thead", "", el("tr", "", ...["", "Data", "Descrição", "Valor", "Categoria", "Pagamento", "Situação"].map(t => el("th", t === "Valor" ? "num" : "", t)))));
     const tb = el("tbody");
     rows.forEach(r => {
       const ck = el("input"); ck.type = "checkbox"; ck.checked = r.sel; ck.setAttribute("aria-label", "Importar esta linha");
