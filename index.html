@@ -5235,6 +5235,14 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   $("#lanc-parc-n").addEventListener("change", updateInstallmentPreview);
 
   // Parcelas de uma mesma compra, da 1ª à última.
+  // MVP 56: a outra parte de uma despesa dividida (mesmo l.divisao; na compra parcelada, a mesma parcela).
+  function ligadosDe(l) {
+    if (!l || !l.divisao) return [];
+    return db.lancamentos.filter(x => x.id !== l.id && x.divisao === l.divisao && !x.pessoaId !== !l.pessoaId &&
+      (!l.parcela || (x.parcela && Number(x.parcela.n) === Number(l.parcela.n))));
+  }
+  const inputCents = (c) => (Number(c) / 100).toFixed(2).replace(".", ",");
+  let lancDelaIds = [];
   function groupMembers(grupo) {
     return db.lancamentos.filter(x => x.parcela && x.parcela.grupo === grupo)
       .sort((a, b) => Number(a.parcela.n) - Number(b.parcela.n));
@@ -5401,9 +5409,14 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     lancChips(); lancPrev();
   }
   function openLanc(id) {
+    const l0 = id ? db.lancamentos.find(x => x.id === id) : null;
+    if (l0 && l0.divisao && l0.pessoaId) { const meu = ligadosDe(l0).find(x => !x.pessoaId); if (meu) id = meu.id; }
     editingLancId = id || null;
     const l = id ? db.lancamentos.find(x => x.id === id) : null;
+    const delaL = l && l.divisao && !l.pessoaId && !(l.parcela && l.parcela.grupo) ? ligadosDe(l) : [];
+    lancDelaIds = delaL.map(x => x.id);
     editingGroupId = l && l.parcela && l.parcela.grupo ? l.parcela.grupo : null;
+    if (editingGroupId && l.pessoaId && l.divisao && editingGroupId.endsWith("e") && groupMembers(editingGroupId.slice(0, -1)).length) editingGroupId = editingGroupId.slice(0, -1);
     $("#lanc-group-note").hidden = true;
     $("#lanc-data-label").textContent = "Data";
     if (editingGroupId) { openGroupEdit(l); return; }
@@ -5415,7 +5428,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     $("#lanc-parc-wrap").hidden = true;
     $("#lanc-valor-wrap").hidden = false;
     $("#lanc-parcelado").disabled = !!l;
-    $("#lanc-valor").value = l ? (l.cents / 100).toFixed(2).replace(".", ",") : "";
+    const elaL = delaL.reduce((t, x) => t + Number(x.cents), 0);
+    $("#lanc-valor").value = l ? inputCents(Number(l.cents) + elaL) : "";
     $("#lanc-data").value = l ? l.data : todayISO();
     $("#lanc-desc").value = l ? (l.desc || "") : "";
     setDifUI("lanc", l && l.diferir, l ? l.data : todayISO());
@@ -5430,8 +5444,13 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     buildCatOptionsSimple(l ? (l.pessoaId ? "" : l.catId) : "");
     $("#lanc-pes-fs").hidden = false;
     lancPesParte = "tudo"; $("#lanc-pes-v").value = "";
-    $("#lanc-pes-on").checked = !!(l && l.pessoaId);
-    lancPesFill(l && l.pessoaId);
+    $("#lanc-pes-on").checked = !!(l && (l.pessoaId || delaL.length));
+    lancPesFill(l && (l.pessoaId || (delaL[0] && delaL[0].pessoaId)));
+    if (delaL.length) {
+      const tot = Number(l.cents) + elaL;
+      lancPesParte = elaL === Math.round(tot / 2) ? "metade" : "valor";
+      $("#lanc-pes-v").value = inputCents(elaL);
+    }
     lancPesUI();
     updateAutoFields();
     clearErrors(["err-lanc-valor", "err-lanc-data", "err-lanc-cat"]);
@@ -5446,7 +5465,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const members = groupMembers(editingGroupId);
     const first = members[0] || l;
     const p = first.parcela || {};
-    const total = Number(p.valorTotal) > 0 ? Number(p.valorTotal) : members.reduce((s, x) => s + Number(x.cents), 0);
+    const delaG = groupMembers(editingGroupId + "e").filter(x => x.pessoaId && x.divisao);
+    const pd = delaG[0] ? delaG[0].parcela : {};
+    const elaG = delaG.length ? (Number(pd.valorTotal) > 0 ? Number(pd.valorTotal) : delaG.reduce((s, x) => s + Number(x.cents), 0)) : 0;
+    const total = (Number(p.valorTotal) > 0 ? Number(p.valorTotal) : members.reduce((s, x) => s + Number(x.cents), 0)) + elaG;
     const n = Number(p.total) >= 2 ? Number(p.total) : Math.max(2, members.length);
     $("#dlg-lanc-title").textContent = "Editar compra parcelada";
     fillInstallmentOptions();
@@ -5462,7 +5484,12 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     $("#lanc-dif-box").hidden = true;
     $("#lanc-dif-fs").hidden = true;
     $("#btn-save-lanc-outra").hidden = true;
-    $("#lanc-pes-fs").hidden = true; $("#lanc-pes-on").checked = false;
+    $("#lanc-pes-fs").hidden = false;
+    lancPesParte = "tudo"; $("#lanc-pes-v").value = "";
+    $("#lanc-pes-on").checked = !!delaG.length;
+    lancPesFill(delaG[0] && delaG[0].pessoaId);
+    if (delaG.length) { lancPesParte = elaG === Math.round(total / 2) ? "metade" : "valor"; $("#lanc-pes-v").value = inputCents(elaG); }
+    lancPesUI();
     $("#lanc-pag-lembra").hidden = true;
     lancHist = null; lancCatManual = true;
     $("#lanc-cat-sug").replaceChildren();
@@ -5735,15 +5762,17 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         tipo: "despesa", cents, data: dataParcelaLanc(data, i, pag.pagamento === "credito" ? cartaoOf(pag.cartaoId) : null), catId, desc, budget,
         parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: dividir ? total - elaTotal : total, dataCompra: data }
       }, pag), contaSel)));
-      if (dividir) novas.forEach(x => { x.divisao = divId; });
+      const antigasDela = grupoEditado ? groupMembers(grupoEditado + "e").filter(x => x.pessoaId && x.divisao) : [];
+      const divG = (antigasDela[0] && antigasDela[0].divisao) || divId;
+      if (dividir) novas.forEach(x => { x.divisao = divG; });
       const dela = dividir ? splitInstallments(elaTotal, n).map((cents, i) => Object.assign({}, novas[i], {
-        id: "l" + Date.now() + "e" + i + Math.floor(Math.random() * 1000), cents, catId: "", budget: null, pessoaId: px.id, divisao: divId,
+        id: antigasDela[i] ? antigasDela[i].id : "l" + Date.now() + "e" + i + Math.floor(Math.random() * 1000), cents, catId: "", budget: null, pessoaId: px.id, divisao: divG,
         parcela: Object.assign({}, novas[i].parcela, { grupo: groupId + "e", valorTotal: elaTotal })
       })) : [];
       const prevLancs = db.lancamentos.slice();
       if (!editingLancId) db.config.ultimoPag = { pagamento: pag.pagamento || "", cartaoId: pag.cartaoId || "", contaId: $("#lanc-conta").value };
       db.lancamentos = (grupoEditado
-        ? prevLancs.filter(x => !(x.parcela && x.parcela.grupo === grupoEditado))
+        ? prevLancs.filter(x => !(x.parcela && (x.parcela.grupo === grupoEditado || (x.parcela.grupo === grupoEditado + "e" && x.pessoaId && x.divisao))))
         : prevLancs).concat(novas, dela);
       if (!save()) {
         db.lancamentos = prevLancs;
@@ -5783,9 +5812,17 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const l = db.lancamentos.find(x => x.id === editingLancId);
       if (!l) { toast("Este lançamento não existe mais.", "error"); return; }
       const nova = comDif(comPessoa(applyConta(applyPag(Object.assign({}, l, { tipo: "despesa", cents: centsMeu, data, catId, desc, budget }), pag), $("#lanc-conta").value)), dif);
-      if (dividir) nova.divisao = divId;
-      db.lancamentos = prevLancs.map(x => (x.id === editingLancId ? nova : x));
-      if (dividir) db.lancamentos.push(parteDela(nova));
+      const delaAnt = lancDelaIds.map(i => prevLancs.find(x => x.id === i)).filter(Boolean);
+      const rm = new Set(delaAnt.map(x => x.id));
+      if (dividir) nova.divisao = (delaAnt.length && l.divisao) || divId; else delete nova.divisao;
+      db.lancamentos = prevLancs.filter(x => !rm.has(x.id)).map(x => (x.id === editingLancId ? nova : x));
+      if (dividir) {
+        const o = parteDela(nova);
+        o.divisao = nova.divisao; delete o.importId;
+        const v = delaAnt[0];
+        if (v) { o.id = v.id; if (v.importId) o.importId = v.importId; if (v.importLote) o.importLote = v.importLote; else delete o.importLote; }
+        db.lancamentos.push(o);
+      }
     } else {
       const novaL = (comDif(comPessoa(applyConta(applyPag({ id: "l" + Date.now() + Math.floor(Math.random() * 1000), tipo: "despesa", cents: centsMeu, data, catId, desc, budget }, pag), $("#lanc-conta").value)), dif));
       if (dividir) novaL.divisao = divId;
@@ -5889,21 +5926,24 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   function confirmDeleteParcela(l) {
     const p = l.parcela;
     const total = db.lancamentos.filter(x => x.parcela && x.parcela.grupo === p.grupo).length;
+    const lig = ligadosDe(l);
     const dlg = $("#dlg-parc-del");
     $("#parc-del-title").textContent = "Excluir parcela de compra parcelada";
     $("#parc-del-msg").textContent =
-      `Esta despesa "${l.desc || "sem descrição"}" (parcela ${p.n} de ${p.total}, ${fmtBRL(l.cents)}) faz parte de uma compra parcelada com ${total} lançamento(s) vinculado(s). Escolha o que deseja excluir. Cancelar não exclui nada.`;
+      `Esta despesa "${l.desc || "sem descrição"}" (parcela ${p.n} de ${p.total}, ${fmtBRL(l.cents)}) faz parte de uma compra parcelada com ${total} lançamento(s) vinculado(s). Escolha o que deseja excluir. Cancelar não exclui nada.` +
+      (lig.length ? ` A compra está dividida: a parte ligada (${textoLigado(l, lig)}) sai junto.` : "");
     $("#parc-del-error").textContent = "";
     $("#parc-del-one").disabled = false;
     $("#parc-del-all").disabled = false;
     $("#parc-del-one").onclick = () => {
-      const ok = deleteLancIds([l.id]);
+      const ok = deleteLancIds([l.id].concat(lig.map(x => x.id)));
       if (!ok) { $("#parc-del-error").textContent = "Não foi possível excluir a parcela. Nada foi removido. Tente novamente."; return; }
       dlg.close();
       toast("Parcela excluída. As demais parcelas foram mantidas.");
     };
     $("#parc-del-all").onclick = () => {
-      const ids = db.lancamentos.filter(x => x.parcela && x.parcela.grupo === p.grupo).map(x => x.id);
+      const doGrupo = db.lancamentos.filter(x => x.parcela && x.parcela.grupo === p.grupo);
+      const ids = [...new Set(doGrupo.map(x => x.id).concat(...doGrupo.map(x => ligadosDe(x).map(y => y.id))))];
       const ok = deleteLancIds(ids);
       if (!ok) { $("#parc-del-error").textContent = "Não foi possível excluir o lançamento parcelado. Nada foi removido. Tente novamente."; return; }
       dlg.close();
@@ -5912,15 +5952,22 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     dlg.showModal();
     setTimeout(() => $("#parc-del-one").focus(), 30);
   }
+  function textoLigado(l, lig) {
+    const c = lig.reduce((t, x) => t + Number(x.cents), 0);
+    const pes = pessoaOf((lig.find(x => x.pessoaId) || l).pessoaId);
+    return l.pessoaId ? `sua parte, ${fmtBRL(c)}` : `${pes ? pes.nome : "outra pessoa"}, ${fmtBRL(c)}`;
+  }
   function confirmDeleteLanc(id) {
     const l = db.lancamentos.find(x => x.id === id);
     if (!l) return;
     if (l.parcela && l.parcela.grupo) { confirmDeleteParcela(l); return; }
+    const lig = ligadosDe(l), rmIds = new Set([id].concat(lig.map(x => x.id)));
     askConfirm("Excluir lançamento?",
-      `O lançamento "${l.desc || "sem descrição"}" de ${fmtBRL(l.cents)} em ${fmtDate(l.data)} será removido deste navegador.`,
+      `O lançamento "${l.desc || "sem descrição"}" de ${fmtBRL(l.cents)} em ${fmtDate(l.data)} será removido deste navegador.` +
+      (lig.length ? ` Ele está dividido: a parte ligada (${textoLigado(l, lig)}) também será excluída.` : ""),
       () => {
         const prev = db.lancamentos;
-        db.lancamentos = prev.filter(x => x.id !== id);
+        db.lancamentos = prev.filter(x => !rmIds.has(x.id));
         if (!save()) {
           db.lancamentos = prev;
           return false;
@@ -6563,7 +6610,11 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         }
         const del = el("button", "btn", r.removida ? "Desfazer" : "Excluir"); del.type = "button"; del.dataset.variant = "ghost"; del.dataset.size = "sm";
         del.addEventListener("click", () => {
-          if (!r.id) fatDraft.rows = fatDraft.rows.filter(x => x !== r); else r.removida = !r.removida;
+          if (!r.id) fatDraft.rows = fatDraft.rows.filter(x => x !== r); else {
+            r.removida = !r.removida;
+            const lig = new Set(ligadosDe(db.lancamentos.find(x => x.id === r.id)).map(x => x.id));
+            fatDraft.rows.forEach(x => { if (x.id && lig.has(x.id)) x.removida = r.removida; });
+          }
           fatDraft.dirty = true; drawFatura();
         });
         [dt, ds, vl, r.cs || cs].forEach(i => { if (i && "disabled" in i) i.disabled = r.removida; });
@@ -6659,6 +6710,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const paraTransf = ativos.filter(r => r.kind === "lanc" && /^(apl|res|trf|bem):/.test(String(r.catId)));
     const convertidos = paraFatura.concat(paraTransf);
     const remover = new Set(fatDraft.rows.filter(r => r.removida && r.id).map(r => r.id).concat(convertidos.filter(r => r.id).map(r => r.id)));
+    fatDraft.rows.filter(r => r.removida && r.id).forEach(r => ligadosDe(db.lancamentos.find(x => x.id === r.id)).forEach(x => remover.add(x.id)));
     const porId = new Map(ativos.filter(r => r.id && !convertidos.includes(r)).map(r => [r.id, r]));
     const antes = db.lancamentos, antesF = db.faturas, antesT = db.transfs, antesC = db.contas;
     const contaEd = contaOf(dest.contaId);
