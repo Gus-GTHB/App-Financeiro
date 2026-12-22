@@ -1472,6 +1472,14 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
 .imp-table tr.dup td { opacity: .6; }
 .imp-table .num { text-align: right; white-space: nowrap; }
 .imp-tag { font-size: 11px; font-weight: 600; white-space: nowrap; }
+/* Depósito dividido em partes */
+.split-linha { display: grid; grid-template-columns: minmax(0,1fr) 6.5rem minmax(0,8.5rem) auto; gap: .4rem; align-items: center; }
+.split-linha .input { min-width: 0; width: 100%; padding-left: .5rem; padding-right: .25rem; }
+.split-imp { min-width: 24rem; }
+@media (max-width: 520px) { .split-linha { grid-template-columns: minmax(0,1fr) 6.5rem; } .split-imp { min-width: 14rem; } }
+#form-rec:has(#rec-split-on:checked) .field:has(> #rec-cat), #form-rec:has(#rec-split-on:checked) #rec-prev { display: none !important; }
+#form-rec:has(#rec-split-on:checked) #rec-ref-fs { opacity: .45; pointer-events: none; }
+#form-rec:has(#rec-pes-on:checked) #rec-split-fs { display: none; }
 .imp-tag.palpite { color: #92400e; background: #fef3c7; border-radius: 999px; padding: 0 .45rem; align-self: flex-start; }
 .imp-tag.dup { color: var(--ui-expense); }
 .imp-tag.nova { color: var(--ui-muted); }
@@ -2380,6 +2388,17 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
           </div>
           <span class="text-xs muted" style="display:block;margin-top:.4rem">Usado no modo Competência. Ex.: o salário que cai dia 5 e é do mês anterior. No Caixa vale o mês da data.</span>
         </fieldset>
+        <fieldset class="lanc-box" id="rec-split-fs">
+          <legend>Depósito com mais de uma coisa</legend>
+          <label class="row gap-2 text-sm font-medium" for="rec-split-on"><input type="checkbox" id="rec-split-on"> Dividir este valor em partes</label>
+          <div id="rec-split-box" class="stack gap-2 mt-2" hidden>
+            <div id="rec-split-linhas" class="stack gap-2"></div>
+            <div><button type="button" class="btn" data-variant="outline" data-size="sm" id="rec-split-mais">+ Outra parte</button></div>
+            <p class="text-sm m-0" id="rec-split-falta" role="status"></p>
+            <p class="text-xs muted m-0">Na conta continua um crédito só, com o valor total. No Resumo, cada parte entra na sua categoria.</p>
+          </div>
+          <p class="field-error" id="err-rec-split" role="alert"></p>
+        </fieldset>
         <fieldset class="lanc-box" id="rec-pes-fs">
           <legend>Recebido de outra pessoa</legend>
           <label class="row gap-2 text-sm font-medium" for="rec-pes-on"><input type="checkbox" id="rec-pes-on"> Este dinheiro é de alguém (acerto com pessoas): não soma nas suas receitas</label>
@@ -3140,7 +3159,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   // Lançamentos que usam a categoria (receitas guardam também o nome).
   function catUses(c) {
     return db.lancamentos.filter(l => c.tipo === "receita"
-      ? l.tipo === "receita" && ((l.catId && l.catId === c.id) || l.categoria === c.nome)
+      ? l.tipo === "receita" && ((l.catId && l.catId === c.id) || l.categoria === c.nome || (l.partes || []).some(p => p.catId === c.id))
       : l.catId === c.id);
   }
   function fillRecCatSelect(selectedVal) {
@@ -3444,9 +3463,12 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       if (REC_CLASSE_LABELS[g.classif]) c.classeRec = g.classif;
     }
   }
+  const catPrincipal = (l, c) => (l.catId && l.catId === c.id) || (c.tipo === "receita" && l.categoria === c.nome);
   // Junta "origem" em "destino": lançamentos, linhas não importadas e meta vão para o destino.
   function juntarCats(origem, destino) {
     catUses(origem).forEach(l => {
+      if (l.partes) l.partes = l.partes.map(p => p.catId === origem.id ? Object.assign({}, p, { catId: destino.id }) : p);
+      if (!catPrincipal(l, origem)) return;
       l.catId = destino.id;
       if (destino.tipo === "receita") l.categoria = destino.nome;
       else if (destino.budgetDefault) l.budget = destino.budgetDefault;
@@ -3456,14 +3478,14 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     db.categorias = db.categorias.filter(x => x !== origem);
   }
   function renomearCat(c, nome) {
-    if (c.tipo === "receita") catUses(c).forEach(l => { l.categoria = nome; l.catId = c.id; });
+    if (c.tipo === "receita") catUses(c).forEach(l => { if (catPrincipal(l, c)) { l.categoria = nome; l.catId = c.id; } });
     c.nome = nome;
   }
   // Foto das categorias para Desfazer (grupos, categorias e o que os lançamentos guardam delas).
   function fotoCats() {
     return {
       grupos: JSON.parse(JSON.stringify(db.grupos)), categorias: JSON.parse(JSON.stringify(db.categorias)),
-      lancs: db.lancamentos.map(l => [l.id, l.catId, l.budget, l.categoria]),
+      lancs: db.lancamentos.map(l => [l.id, l.catId, l.budget, l.categoria, l.partes ? l.partes.map(p => Object.assign({}, p)) : null]),
       pulados: (db.pulados || []).map(p => [p.id, p.catId])
     };
   }
@@ -3473,7 +3495,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     db.categorias = JSON.parse(JSON.stringify(f.categorias));
     const pos = (o, k, v) => { if (v == null) delete o[k]; else o[k] = v; };
     const lm = new Map(f.lancs.map(x => [x[0], x]));
-    db.lancamentos.forEach(l => { const x = lm.get(l.id); if (x) { pos(l, "catId", x[1]); pos(l, "budget", x[2]); pos(l, "categoria", x[3]); } });
+    db.lancamentos.forEach(l => { const x = lm.get(l.id); if (x) { pos(l, "catId", x[1]); pos(l, "budget", x[2]); pos(l, "categoria", x[3]); pos(l, "partes", x[4]); } });
     const pm = new Map(f.pulados.map(x => [x[0], x]));
     db.pulados.forEach(p => { const x = pm.get(p.id); if (x) pos(p, "catId", x[1]); });
     // Categoria criada depois da foto e já usada: continua existindo.
@@ -3806,12 +3828,25 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const total = Number(l.cents);
     return Object.assign({}, l, { cents: splitInstallments(total, n)[k], diferidoParte: { k: k + 1, n, total } });
   }
+  // Depósito dividido (l.partes): nas somas, vira uma entrada por parte; na conta continua um crédito só.
+  const catRecPorId = (id) => db.categorias.find(c => c.id === id && c.tipo === "receita") || null;
+  function abrirPartesDe(l) {
+    if (l.tipo !== "receita" || !l.partes) return [l];
+    return l.partes.map(p => {
+      const c = catRecPorId(p.catId), o = Object.assign({}, l, { cents: p.cents, catId: p.catId, categoria: c ? c.nome : "" });
+      delete o.partes;
+      if (p.competencia) o.competencia = p.competencia; else delete o.competencia;
+      return o;
+    });
+  }
+  const lancComPartes = () => db.lancamentos.flatMap(abrirPartesDe);
+  const textoPartes = (l) => l.partes.map(p => `${(catRecPorId(p.catId) || {}).nome || "Sem categoria"} ${fmtBRL(p.cents)}`).join(" + ");
   function partesDoMes(ym, tipo) {
-    return db.lancamentos.filter(l => l.tipo === tipo && ehDiluido(l) && !l.pessoaId && Number(l.cents) > 0 && !(tipo === "receita" && isMovCapital(l)))
+    return lancComPartes().filter(l => l.tipo === tipo && ehDiluido(l) && !l.pessoaId && Number(l.cents) > 0 && !(tipo === "receita" && isMovCapital(l)))
       .map(l => parteDiluida(l, ym, tipo === "receita" ? incomeMonth(l) : normDateMonth(l.data))).filter(Boolean);
   }
   function summaryIncomes(ym) {
-    return db.lancamentos.filter(l => l.tipo === "receita" && !ehDiluido(l) && incomeMonth(l) === ym &&
+    return lancComPartes().filter(l => l.tipo === "receita" && !ehDiluido(l) && incomeMonth(l) === ym &&
       Number.isFinite(Number(l.cents)) && Number(l.cents) > 0 && !isMovCapital(l) && !l.pessoaId).concat(partesDoMes(ym, "receita"));
   }
   function summaryExpenses(ym) {
@@ -4190,7 +4225,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const inc = summaryIncomes(ym);
     const totalExp = exp.reduce((s, l) => s + Number(l.cents), 0);
     const totalInc = inc.reduce((s, l) => s + Number(l.cents), 0);
-    const capital = db.lancamentos.filter(l => l.tipo === "receita" && incomeMonth(l) === ym && isMovCapital(l));
+    const capital = lancComPartes().filter(l => l.tipo === "receita" && incomeMonth(l) === ym && isMovCapital(l));
     return { exp, inc, totalExp, totalInc, saldo: totalInc - totalExp,
       capitalTotal: capital.reduce((s, l) => s + Number(l.cents), 0), capitalCount: capital.length };
   }
@@ -4715,7 +4750,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       if (l.incompleto) valCell.append(el("div", "text-xs muted", "Não consolidada por competência"));
       const cells = [
         el("td", "", fmtDate(l.data)),
-        el("td", "", el("div", "", (l.desc || "Sem descrição") + parcLabel(l), (db.lancamentos.find(x => x.id === l.id) || l).revisar ? el("span", "tag-rev", "revisar") : ""),
+        el("td", "", el("div", "", (l.desc || "Sem descrição") + parcLabel(l) + (l.partes ? " · dividido: " + textoPartes(l) : ""), (db.lancamentos.find(x => x.id === l.id) || l).revisar ? el("span", "tag-rev", "revisar") : ""),
           l.obs ? el("div", "text-xs muted", l.obs) : "",
           l.tipo === "despesa" && pagLabel(l) ? el("div", "text-xs muted", pagLabel(l)) : "",
           l.contaId && contaOf(l.contaId) ? el("div", "text-xs muted", "Conta: " + contaOf(l.contaId).nome) : "",
@@ -4773,7 +4808,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const cat = db.categorias.find(c => c.id === l.catId);
       if (l.tipo === "receita") {
         return (!mes || monthOf(l.data) === mes) &&
-          (grupoF === "todos") && (catF === "todos" || l.catId === catF) &&
+          (grupoF === "todos") && (catF === "todos" || l.catId === catF || (l.partes || []).some(p => p.catId === catF)) &&
           (budgetF === "todos") && (pagF === "todos");
       }
       if (l.tipo !== "despesa") return false;
@@ -4847,7 +4882,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const ym = $("#resumo-mes").value || currentMonth;
     const v = {};
     if (flow === "despesa") summaryExpenses(ym).forEach(l => { if (l.catId) v[l.catId] = (v[l.catId] || 0) + Number(l.cents); });
-    else db.lancamentos.filter(l => l.tipo === "receita" && !l.pessoaId && incomeMonth(l) === ym).forEach(l => { const c = recCatOf(l); if (c) v[c.id] = (v[c.id] || 0) + Number(l.cents); });
+    else lancComPartes().filter(l => l.tipo === "receita" && !l.pessoaId && incomeMonth(l) === ym).forEach(l => { const c = recCatOf(l); if (c) v[c.id] = (v[c.id] || 0) + Number(l.cents); });
     return { ym, v };
   }
   function renderCats() {
@@ -5274,7 +5309,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const c = db.categorias.find(x => x.id === editingCatId);
       if (c.tipo !== tipo && catUses(c).length) { $("#err-cat-nome").textContent = "Esta categoria já tem lançamentos; o tipo não pode ser alterado."; return; }
       // Receitas guardam o nome da categoria: renomear atualiza os lançamentos.
-      if (c.tipo === "receita") catUses(c).forEach(l => { l.categoria = nome; l.catId = c.id; });
+      if (c.tipo === "receita") catUses(c).forEach(l => { if (catPrincipal(l, c)) { l.categoria = nome; l.catId = c.id; } });
       c.nome = nome; c.tipo = tipo;
       const mudouGrupo = c.grupoId !== grupoId;
       c.grupoId = grupoId;
@@ -5819,10 +5854,75 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     fillContaSelect($("#rec-conta"), l ? l.contaId : (db.contas.length === 1 ? db.contas[0].id : (ultC && contaOf(ultC) ? ultC : "")));
     clearErrors(["err-rec-valor", "err-rec-data", "err-rec-cat", "err-rec-geral", "err-rec-pes"]);
     recInit(l, preset);
+    montarSplit(l);
     $("#dlg-rec").showModal();
     setTimeout(() => $("#rec-valor").focus(), 30);
   }
   pessoaNovaNoSelect($("#rec-cat"), (v) => fillRecCatSelect(v));
+  // ---------- Dividir um depósito em partes ----------
+  // p = { catId, valor (texto), ref: "" (mês da data) | "ant" (mês anterior) | "AAAA-MM" }
+  function linhaParte(caixa, p, onChange) {
+    const cat = el("select", "input"); cat.setAttribute("aria-label", "Categoria da parte");
+    const o0 = el("option", "", "Categoria…"); o0.value = ""; cat.append(o0);
+    db.categorias.filter(c => c.tipo === "receita" && !c.movimentacaoCapital).forEach(c => { const o = el("option", "", c.nome); o.value = c.id; cat.append(o); });
+    const val = el("input", "input"); val.inputMode = "decimal"; val.placeholder = "Valor"; val.setAttribute("aria-label", "Valor da parte");
+    const ref = el("select", "input"); ref.setAttribute("aria-label", "Mês de referência da parte");
+    const ops = [["", "Mês da data"], ["ant", "Mês anterior"]];
+    if (/^\d{4}-\d{2}$/.test(p.ref)) ops.push([p.ref, monthLabel(p.ref)]);
+    ops.forEach(([v, t]) => { const o = el("option", "", t); o.value = v; ref.append(o); });
+    const x = el("button", "btn", "✕"); x.type = "button"; x.dataset.variant = "ghost"; x.dataset.size = "sm"; x.setAttribute("aria-label", "Remover parte");
+    cat.value = p.catId; val.value = p.valor; ref.value = p.ref;
+    const row = el("div", "split-linha", cat, val, ref, x);
+    const ler = () => { p.catId = cat.value; p.valor = val.value; p.ref = ref.value; onChange(); };
+    cat.addEventListener("change", ler); ref.addEventListener("change", ler); val.addEventListener("input", ler);
+    x.addEventListener("click", () => onChange(p, row));
+    caixa.append(row);
+  }
+  const somaPartes = (ps) => ps.reduce((a, p) => a + (parseCents(p.valor) || 0), 0);
+  function textoFalta(total, ps) {
+    const falta = total - somaPartes(ps);
+    return !total ? "Informe o valor do depósito." : falta === 0 ? "Fechou: as partes somam o valor do depósito."
+      : falta > 0 ? `Falta distribuir ${fmtBRL(falta)}.` : `Passou ${fmtBRL(-falta)} do valor do depósito.`;
+  }
+  function erroPartes(total, ps) {
+    if (ps.length < 2 || ps.some(p => !catRecPorId(p.catId) || !parseCents(p.valor))) return "Preencha categoria e valor de pelo menos duas partes.";
+    return somaPartes(ps) === total ? "" : "A soma das partes precisa ser igual ao valor do depósito.";
+  }
+  function montarPartesDe(ps, data) {
+    const mesData = normDateMonth(data);
+    return ps.map(p => {
+      const o = { catId: p.catId, cents: parseCents(p.valor) };
+      const m = p.ref === "ant" ? prevMonthOf(mesData) : p.ref;
+      if (m && m !== mesData) o.competencia = m;
+      return o;
+    });
+  }
+  let recPartes = [];
+  function faltaRec() { $("#err-rec-split").textContent = ""; $("#rec-split-falta").textContent = textoFalta(parseCents($("#rec-valor").value) || 0, recPartes); }
+  function desenharPartesRec() {
+    const caixa = $("#rec-split-linhas"); caixa.replaceChildren();
+    recPartes.forEach(p => linhaParte(caixa, p, (tirar) => { if (tirar) { recPartes = recPartes.filter(x => x !== tirar); desenharPartesRec(); } else faltaRec(); }));
+    faltaRec();
+  }
+  function montarSplit(l) {
+    const data = l ? l.data : "";
+    recPartes = l && l.partes ? l.partes.map(p => ({ catId: p.catId, valor: centsToInput(p.cents),
+      ref: !p.competencia ? "" : p.competencia === prevMonthOf(normDateMonth(data)) ? "ant" : p.competencia })) : [];
+    $("#rec-split-on").checked = !!recPartes.length; $("#rec-split-box").hidden = !recPartes.length;
+    $("#err-rec-split").textContent = "";
+    desenharPartesRec();
+  }
+  $("#rec-split-on").addEventListener("change", () => {
+    const on = $("#rec-split-on").checked;
+    $("#rec-split-box").hidden = !on;
+    if (on && !recPartes.length) {
+      const c = db.categorias.find(x => x.tipo === "receita" && x.nome === $("#rec-cat").value && !x.movimentacaoCapital);
+      recPartes = [{ catId: c ? c.id : "", valor: $("#rec-valor").value, ref: "" }, { catId: "", valor: "", ref: "" }];
+      desenharPartesRec();
+    } else faltaRec();
+  });
+  $("#rec-split-mais").addEventListener("click", () => { recPartes.push({ catId: "", valor: "", ref: "" }); desenharPartesRec(); });
+  $("#rec-valor").addEventListener("input", faltaRec);
   // ---------- Formulário de receita (MVP 49): valor grande, atalhos, sugestão, referência, pessoa e resumo ----------
   let recManual = false, recHist = null, recRefModo = "data", recOutra = false;
   function recInit(l, preset) {
@@ -5963,7 +6063,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const desc = $("#rec-desc").value.trim();
     const ref = normDateMonth($("#rec-ref").value);
     const outraRec = recOutra; recOutra = false;
-    const recSel = $("#rec-cat").value;
+    const dividido = $("#rec-split-on").checked && !$("#rec-pes-on").checked;
+    // Dividido: a categoria principal é a da primeira parte.
+    const c1 = dividido && recPartes[0] ? catRecPorId(recPartes[0].catId) : null;
+    const recSel = dividido ? (c1 ? c1.nome : "") : $("#rec-cat").value;
     const pessoaRec = ($("#rec-pes-on").checked && pessoaOf($("#rec-pes").value)) ? $("#rec-pes").value : (pesDe(recSel) && pessoaOf(pesDe(recSel)) ? pesDe(recSel) : "");
     const categoria = pessoaRec ? "" : recSel;
     const cents = parseCents($("#rec-valor").value);
@@ -5972,7 +6075,9 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (cents === null) { $("#err-rec-valor").textContent = "Informe um valor positivo, por exemplo 1500,00."; ok = false; }
     if (!data) { $("#err-rec-data").textContent = "Informe a data da receita."; ok = false; }
     if ($("#rec-pes-on").checked && !pessoaOf($("#rec-pes").value)) { $("#err-rec-pes").textContent = "Escolha de quem recebeu."; ok = false; }
-    if (!categoria && !pessoaRec) { $("#err-rec-cat").textContent = "Selecione a categoria da receita."; ok = false; }
+    $("#err-rec-split").textContent = "";
+    if (dividido && cents !== null) { const er = erroPartes(cents, recPartes); if (er) { $("#err-rec-split").textContent = er; ok = false; } }
+    if (!categoria && !pessoaRec && !dividido) { $("#err-rec-cat").textContent = "Selecione a categoria da receita."; ok = false; }
     $("#err-rec-dif").textContent = "";
     const difR = lerDif("rec");
     if (difR === false) ok = false;
@@ -5989,6 +6094,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       if (ab.length) { nova.abate = ab; nova.acerto = "anterior"; }
       else if (editingRecId) { const o0 = db.lancamentos.find(x => x.id === editingRecId); if (o0 && o0.acerto && o0.pessoaId === pessoaRec) { nova.acerto = o0.acerto; if (o0.acertoObs) nova.acertoObs = o0.acertoObs; } }
     }
+    if (dividido) { nova.partes = montarPartesDe(recPartes, data); delete nova.competencia; }
     comDif(nova, difR);
     if (editingRecId) { const old = db.lancamentos.find(x => x.id === editingRecId); if (old && old.importId) nova.importId = old.importId; if (old && old.importLote) nova.importLote = old.importLote; levaBanco(nova, old); }
     applyConta(nova, $("#rec-conta").value);
@@ -6628,7 +6734,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   // Receitas antigas em "Resgate de investimento" contam como resgate.
   function movsInv(kind, ym, automaticos) {
     const lista = db.transfs.filter(t => normDateMonth(t.data) === ym && transfKind(t) === kind);
-    if (kind === "resgate") db.lancamentos.forEach(l => { if (l.tipo === "receita" && incomeMonth(l) === ym && isMovCapital(l)) lista.push(Object.assign({}, l, { antiga: true })); });
+    if (kind === "resgate") lancComPartes().forEach(l => { if (l.tipo === "receita" && incomeMonth(l) === ym && isMovCapital(l)) lista.push(Object.assign({}, l, { antiga: true })); });
     return lista.filter(t => ehInvestimento(t.descBanco || t.desc || "") === !!automaticos);
   }
   function invMes(ym) {
@@ -7021,6 +7127,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       if (!r.data) { err.textContent = `Informe a data de "${n}".`; return; }
       if (parseCents(r.valor) === null) { err.textContent = `Valor inválido em "${n}". Exemplo: 45,90.`; return; }
       if (r.kind === "lanc" && !ehEspecial(r.catId) && !db.categorias.some(c => c.id === r.catId && c.tipo === r.tipo)) { err.textContent = `Escolha a categoria de "${n}".`; return; }
+      const orig = r.id && db.lancamentos.find(x => x.id === r.id);
+      if (orig && orig.partes && (r.tipo !== "receita" || r.catId !== orig.catId || parseCents(r.valor) !== orig.cents)) { err.textContent = `"${n}" está dividido em partes. Para mudar valor ou categoria, edite em Lançamentos.`; return; }
       if (r.pc && pcErro(r, parseCents(r.valor))) { r.pcOpen = true; drawFatura(); err.textContent = `${pcErro(r, parseCents(r.valor))} em "${n}".`; return; }
     }
     const extrasF = [];
@@ -7600,7 +7708,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         e.n++; if ((data || "") >= e.data) { e.data = data || ""; e.pagamento = pagamento; }
       });
     };
-    db.lancamentos.forEach(l => add(l.tipo, l.desc, l.catId, l.categoria, l.pagamento, l.data));
+    db.lancamentos.filter(l => !l.partes).forEach(l => add(l.tipo, l.desc, l.catId, l.categoria, l.pagamento, l.data));
     (db.pulados || []).forEach(x => add(x.tipo, x.desc, x.catId, "", "", x.data));
     const melhor = (k) => {
       const v = votos[k];
@@ -8496,7 +8604,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         const ch = impChaves(r.desc), chave = ch.k1 || ch.k3;
         let n = 0;
         if (chave && cs.value && !ehEspecial(cs.value)) imp.rows.forEach(o => {
-          if (o === r || o.catManual || o.pc || o.tipo !== r.tipo || o.especial || o.fatura || ehEspecial(o.catId) || !o.cs) return;
+          if (o === r || o.catManual || o.pc || o.partes || o.tipo !== r.tipo || o.especial || o.fatura || ehEspecial(o.catId) || !o.cs) return;
           const co = impChaves(o.desc);
           if ((ch.k1 ? co.k1 : co.k3) !== chave || o.catId === cs.value) return;
           o.catId = cs.value; o.cs.value = cs.value; o.catOrigem = "historico"; if (o.palp) o.palp.hidden = true; n++;
@@ -8533,12 +8641,34 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         el("td", "", ck), el("td", "", fmtDate(r.data)), el("td", "", ds),
         el("td", "num " + (r.tipo === "receita" ? "income" : "expense"), (r.tipo === "receita" ? "+ " : "− ") + fmtBRL(r.cents)),
         el("td", "", el("div", "stack gap-1", pcc ? el("div", "pc-sel-row", cs, pcc.btn) : cs, palp, ...(pcc ? [pcc.chip, pcc.panel] : []))), el("td", "", pg), el("td", "", tag));
+      if (r.tipo === "receita" && !r.especial && !r.fatura && !pesDe(r.catId)) splitImp(r, cs);
       r.tr = tr; r.cs = cs; r.ck = ck;
       tb.append(tr);
     });
     table.append(tb);
     box.append(table);
     atualizarBotaoImp();
+  }
+  function splitImp(r, cs) {
+    const pai = cs.parentElement;
+    const bt = el("button", "btn", r.partes ? "Desfazer divisão" : "Dividir em partes"); bt.type = "button"; bt.dataset.variant = "ghost"; bt.dataset.size = "sm"; bt.style.alignSelf = "flex-start";
+    const painel = el("div", "stack gap-1 split-imp"), linhas = el("div", "stack gap-1"), falta = el("span", "text-xs");
+    const mais = el("button", "btn", "+ Outra parte"); mais.type = "button"; mais.dataset.variant = "outline"; mais.dataset.size = "sm"; mais.style.alignSelf = "flex-start";
+    painel.append(linhas, mais, falta);
+    const desenhar = () => {
+      linhas.replaceChildren(); painel.hidden = !r.partes; cs.hidden = !!r.partes;
+      bt.textContent = r.partes ? "Desfazer divisão" : "Dividir em partes";
+      if (!r.partes) return;
+      r.partes.forEach(p => linhaParte(linhas, p, (tirar) => { if (tirar) { r.partes = r.partes.filter(x => x !== tirar); desenhar(); } else falta.textContent = textoFalta(r.cents, r.partes); }));
+      falta.textContent = textoFalta(r.cents, r.partes);
+    };
+    bt.addEventListener("click", () => {
+      if (r.partes) delete r.partes;
+      else r.partes = [{ catId: catRecPorId(cs.value) && !catRecPorId(cs.value).movimentacaoCapital ? cs.value : "", valor: centsToInput(r.cents), ref: "" }, { catId: "", valor: "", ref: "" }];
+      desenhar();
+    });
+    mais.addEventListener("click", () => { r.partes.push({ catId: "", valor: "", ref: "" }); desenhar(); });
+    pai.append(bt, painel); desenhar();
   }
   function atualizarBotaoImp() {
     if (!imp || !imp.rows) return;
@@ -8596,6 +8726,11 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const conta = contaOf(contaId), cart = cartaoOf(cartaoId);
     if (!conta && !cart) { $("#err-imp-conta").textContent = "Escolha a conta do extrato ou o cartão da fatura." + (!db.contas.length && !(imp && imp.ehFatura) ? " Se ainda não tem a conta, cadastre na aba Contas (botão Nova conta)." : ""); return; }
     const sel = imp.rows.filter(r => r.sel);
+    for (const r of sel) if (r.partes) {
+      const er = erroPartes(r.cents, r.partes);
+      if (er) { $("#err-imp-geral").textContent = `${er} Veja "${r.desc}".`; return; }
+      r.catId = r.partes[0].catId;
+    }
     const semCatD = sel.filter(r => !r.catId && r.tipo === "despesa");
     if (semCatD.length) { const sc = semCategoria(); semCatD.forEach(r => { r.catId = sc.id; }); imp.nSemCat = semCatD.length; } else imp.nSemCat = 0;
     const semCat = sel.filter(r => !r.catId);
@@ -8687,7 +8822,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       if (contaId) base.contaId = contaId;
       if (r.importId) base.importId = r.importId;
       if (pes) base.pessoaId = pes;
-      if (r.tipo === "receita") Object.assign(base, { categoria: cat.nome, catId: cat.id, budget: null });
+      if (r.tipo === "receita") { Object.assign(base, { categoria: cat.nome, catId: cat.id, budget: null }); if (r.partes) base.partes = montarPartesDe(r.partes, r.data); }
       else {
         Object.assign(base, { catId: cat.id, budget: cat.budgetDefault || null });
         if (cart) Object.assign(base, { pagamento: "credito", cartaoId: cart.id });
