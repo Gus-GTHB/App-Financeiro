@@ -8206,7 +8206,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       let status = "nova";
       if (cartaoId) {
         if (!compra) status = /pagamento|pagto|pgto/.test(impNorm(x.desc)) ? "pagfatura" : "estorno";
-        else if (importId && db.lancamentos.some(l => l.cartaoId === cartaoId && l.importId === importId)) status = "importada";
+        // Se o arquivo repetir a data da compra, 1/3, 2/3 e 3/3 saem com a mesma identificação: o número da parcela separa.
+        else if (importId && db.lancamentos.some(l => l.cartaoId === cartaoId && l.importId === importId && (!l.parcela || Number(l.parcela.n) === Number((limparDescricao(x.desc).match(RE_PARC) || [0, 0, l.parcela.n])[2])))) status = "importada";
         else if (db.lancamentos.some(l => l.tipo === "despesa" && l.pagamento === "credito" && l.data === x.data && Number(l.cents) === cents)) status = "duplicada";
       }
       else if (contaId && importId && (db.lancamentos.some(l => l.contaId === contaId && l.importId === importId) || db.faturas.some(f => f.contaId === contaId && f.importId === importId)
@@ -8415,7 +8416,23 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       Math.abs(centsEfetivo(l) - cents) <= tol && impKey((l.desc || "").replace(RE_PARC, "$1")) === kb;
     return db.lancamentos.find(l => mesma(l, 1)) || db.lancamentos.find(l => (comImportadas || !l.importId) && mesma(l, Math.max(5, Math.round(cents * 0.05))));
   }
+  // Parcela 2 em diante com data de antes da fatura do arquivo = data da compra: passa para o 1º dia do ciclo, como o banco faz.
+  function dataDaParcela(rows, cartaoId) {
+    const cart = db.cartoes.find(c => c.id === cartaoId);
+    if (!temCiclo(cart)) return;
+    const k = (r) => { const m = r.tipo === "despesa" && r.desc.match(RE_PARC); return m ? Number(m[2]) : 0; };
+    const fim = imp.fatura && imp.fatura.fim;
+    // Mês da fatura do arquivo: o fim informado (OFX) ou a compra mais nova que não é parcela antiga.
+    const mf = fim ? mesFatura(cart, vesperaISO(fim)) : rows.filter(r => r.tipo === "despesa" && k(r) < 2).map(r => mesFatura(cart, r.data)).sort().pop();
+    if (!mf) return;
+    rows.forEach(r => {
+      if (k(r) < 2 || mesFatura(cart, r.data) >= mf) return;
+      r.dataCompra = r.data;
+      r.data = fechaDe(cart, ymMais(mf, -1));
+    });
+  }
   function marcarParcelasEIof(rows, cartaoId) {
+    dataDaParcela(rows, cartaoId);
     const usados = new Set();
     rows.forEach(r => {
       if (r.tipo !== "despesa") return;
@@ -8841,7 +8858,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const cat = db.categorias.find(c => c.id === r.catId);
       const { k, n, base } = r.parc;
       const grupo = "p" + Date.now() + "_" + k0 + Math.floor(Math.random() * 1000);
-      const dataCompra = addMonthsKeepDay(r.data, -(k - 1));
+      const dataCompra = r.dataCompra || addMonthsKeepDay(r.data, -(k - 1));
       // com fechamento informado, cada parcela seguinte entra no 1º dia do ciclo da fatura certa (como o banco faz),
       // porque o dia do fechamento muda de mês para mês
       const mf0 = temCiclo(cart) ? mesFatura(cart, r.data) : null;
