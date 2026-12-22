@@ -1681,6 +1681,28 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   #btn-olho { position: absolute; top: .9rem; right: 5rem; margin: 0 !important; }
 }
 </style>
+<style id="menu-celular">
+/* Celular: cabeçalho curto (título e botões numa linha) e abas numa fileira só, que desliza para o lado */
+#backup-status:empty { display: none; }
+@media (max-width: 640px) {
+  .period-controls > div:first-child { flex: none !important; }
+  .app-header .shell-container { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .35rem .4rem; padding-top: .5rem; padding-bottom: .5rem; }
+  .app-header .stack { display: contents; }
+  .app-header .stack > .row { order: 1; flex: 1 1 0; min-width: 0; }
+  .app-header h1 { font-size: clamp(.9rem, 4.4vw, 1.02rem); line-height: 1.2; }
+  .app-header .stack > .row .badge, .app-header .stack > p { display: none; }
+  .app-header #btn-cores { order: 2; margin: 0 !important; }
+  .app-header #btn-olho { order: 3; position: static; margin: 0 !important; }
+  .app-header .theme-toggle { order: 4; align-self: center; }
+  .app-header .pill-storage { order: 5; flex-basis: 100%; font-size: .68rem; padding-top: .1rem; padding-bottom: .1rem; text-align: center; }
+  .app-header .nav-tabs-row { order: 6; flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px 1.5rem 2px 2px;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent); }
+  .app-header .nav-tabs-row::-webkit-scrollbar { display: none; }
+  .app-header .nav-tabs-row .nav-tab, .nav-tabs-row .nav-tab { flex: 0 0 auto; white-space: nowrap; }
+  #btn-export-backup, #btn-import-backup { white-space: nowrap; }
+  .app-header #backup-status { order: 7; flex-basis: 100%; }
+}
+</style>
 <style id="botoes-neutros">
 /* MVP 55: Caixa/Competência, Diluir e Analisar mês em cinza neutro (opção B); passar o mouse nas opções não selecionadas fica cinza, sem vermelho */
 .mode-switch:not([data-flow]) button[aria-pressed="true"], .mode-switch:not([data-flow]) button[aria-pressed="true"]:hover { background: #1e293b; color: #fff; font-weight: 600; filter: none; }
@@ -1720,8 +1742,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       <button class="nav-tab" id="btn-export-backup" type="button">Exportar backup</button>
       <button class="nav-tab" id="btn-import-backup" type="button">Importar backup</button>
       <input type="file" id="input-import-backup" accept="application/json,.json" hidden>
-      <span id="backup-status" class="text-xs muted" role="status" aria-live="polite"></span>
     </nav>
+    <span id="backup-status" class="text-xs muted" role="status" aria-live="polite"></span>
   </div>
 </header>
 
@@ -3796,6 +3818,9 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       if (b.dataset.view === name) b.setAttribute("aria-current", "page");
       else b.removeAttribute("aria-current");
     });
+    // No celular as abas deslizam: deixa a escolhida à vista.
+    const at = document.querySelector('.nav-tab[data-view="' + name + '"]');
+    if (at) { const n = at.parentElement, r = at.getBoundingClientRect(), R = n.getBoundingClientRect(); n.scrollLeft += (r.left + r.width / 2) - (R.left + R.width / 2); }
     renderAll();
   }
 
