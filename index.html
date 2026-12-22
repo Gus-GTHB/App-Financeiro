@@ -3989,7 +3989,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
         box.append(row);
       });
       const auto = movsInv(kind, ym, true).reduce((s, t) => s + Number(t.cents), 0);
-      if (auto) box.append(el("p", "muted text-xs m-0", `Fora deste quadro: ${fmtBRL(auto)} de ${kind === "aplicacao" ? "aplicação automática" : "resgate automático"} do banco (como o BB Rende Fácil), que só vai e volta sozinho.`));
+      if (auto) box.append(el("p", "muted text-xs m-0", `${kind === "aplicacao" ? "Aplicação" : "Resgate"} automático do banco, não somado: ${fmtBRL(auto)}.`));
     });
   }
   // ---------- Abrir uma categoria: lojas → lançamentos ----------
@@ -7363,7 +7363,26 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     if (!tipo) return "";
     return (m[1] === "debito " ? "Débito: " : "") + tipo[1] + " " + t[3].toUpperCase();
   }
-  const comB3 = (o) => { const c = !o.descBanco && resumoB3(o.desc || ""); return c ? Object.assign({}, o, { desc: c, descBanco: o.desc }) : o; };
+  // MVP 63: renda fixa ('Resgate: "CDB POS DI LIQ. BANCO X"') vira "Resgate CDB · Banco X". Resgate, vencimento,
+  // aplicação e juros continuam separados. Só em texto que veio de arquivo, no formato do banco.
+  const RF_OP = [[/^resgate$/i, "Resgate"], [/^vencimento/i, "Vencimento"], [/^aplica/i, "Aplicação"], [/juros$/i, "Juros"]];
+  const RF_PRODUTO = { cdb: "CDB", rdb: "RDB", lci: "LCI", lca: "LCA", lcd: "LCD", lig: "LIG", lc: "LC", lf: "LF", cri: "CRI", cra: "CRA", deb: "Debênture", debenture: "Debênture", "debênture": "Debênture", tesouro: "Tesouro" };
+  // Detalhes do título que não ajudam a reconhecer o movimento (o texto completo continua em descBanco).
+  const RF_RUIDO = /^(pos|pós|pre|pré|pos-fixado|prefixado|fixado|di|cdi|ipca\+?|selic|liq|liquidez|diaria|diária|mensal|semestral|anual|renda|fixa|de|do|da|s\.?\/?a\.?|ltda|\+?[\d.,\/-]+%?(a\.?a\.?)?)$/i;
+  const RF_RE = /^(?:(?:cr[eé]dito|d[eé]bito) (?:de )?evento b3\s*:\s*)?(resgate|vencimento(?: renda fixa)?|aplica[cç][aã]o|(?:pagamento\s*\/?\s*)?rec\.?\s*juros)(\s*:\s*|\s+)(.+)$/i;
+  function resumoRF(desc) {
+    const m = String(desc || "").trim().match(RF_RE);
+    if (!m || (!m[2].includes(":") && m[3] !== m[3].toUpperCase())) return "";
+    const palavras = m[3].split(/[\s·]+|\.(?=\s|$)|\s-\s/).filter(Boolean);
+    const tipo = RF_PRODUTO[(palavras.shift() || "").toLowerCase()];
+    if (!tipo) return "";
+    const op = RF_OP.find(([re]) => re.test(m[1]))[1];
+    if (tipo === "Tesouro") return [op, tipo].concat(palavras.map(nomeProprio)).join(" ");
+    const emissor = palavras.filter(w => w !== "-" && !RF_RUIDO.test(w)).map(nomeProprio).join(" ");
+    return op + " " + tipo + (emissor ? " · " + emissor : "");
+  }
+  const nomeProprio = (w) => (w.length <= 3 || /\d/.test(w)) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1).toLowerCase();
+  const comB3 = (o) => { const c = !o.descBanco && (resumoB3(o.desc || "") || (o.importId ? resumoRF(o.desc) : "")); return c ? Object.assign({}, o, { desc: c, descBanco: o.desc }) : o; };
   const levaBanco = (o, de) => { if (de && de.descBanco) o.descBanco = de.descBanco; return o; };
   function impNorm(t) { return normName(t).replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim(); }
   // Chave para aprender com lançamentos antigos: palavras sem números.
@@ -8001,7 +8020,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       const compra = cartaoId ? x.cents * sinalCompra > 0 : x.cents < 0;
       const tipo = compra ? "despesa" : "receita";
       const cents = Math.abs(x.cents);
-      const { desc, descBanco } = comB3({ desc: limparDescricao(x.desc) });
+      const { desc, descBanco } = comB3({ desc: limparDescricao(x.desc), importId: true });
       const importId = x.importId || (x.fitid ? "ofx:" + String(x.fitid).replace(/\s/g, "").slice(0, 64) : "");
       let status = "nova";
       if (cartaoId) {
