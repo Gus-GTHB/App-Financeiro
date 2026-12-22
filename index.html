@@ -2100,7 +2100,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     <div class="panel p-4">
       <div class="row between items-center mb-1 metas-head">
         <h3 class="text-base font-semibold m-0" id="metas-titulo">Categorias de despesa</h3>
-        <label class="row items-center gap-2 text-sm"><input type="checkbox" id="metas-so-com"> Mostrar só categorias com meta ou gasto</label>
+        <label class="row items-center gap-2 text-sm"><input type="checkbox" id="metas-so-com" checked> Mostrar só categorias com meta ou gasto recente</label>
       </div>
       <p class="muted text-xs mb-3">Digite o valor e saia do campo para salvar. Deixe vazio para ficar sem meta. O gasto segue o mês e o modo (Caixa ou Competência) escolhidos no Resumo.</p>
       <div id="metas-list" class="stack gap-4"></div>
@@ -10400,9 +10400,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const grupos = gruposDe("despesa").map(g => ({ nome: nomeGrupoLongo(g), cats: cats.filter(c => c.grupoId === g.id) }));
     const semGrupo = cats.filter(c => !c.grupoId || !db.grupos.some(g => g.id === c.grupoId));
     if (semGrupo.length) grupos.push({ nome: "Sem grupo", cats: semGrupo });
-    let algum = false;
+    let algum = false, ocultas = 0;
     grupos.forEach(g => {
-      const lista = g.cats.filter(c => !soCom || c.meta || gasto[c.id]);
+      const lista = g.cats.filter(c => !soCom || c.meta || gasto[c.id] || sug.valores[c.id]);
+      ocultas += g.cats.length - lista.length;
       if (!lista.length) return;
       algum = true;
       const sec = el("div", "", el("h4", "text-sm font-semibold m-0 mb-1", g.nome));
@@ -10448,12 +10449,18 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       });
       box.append(sec);
     });
+    if (algum && ocultas) box.append(el("p", "muted text-xs m-0", `${ocultas} categoria(s) sem meta nem gasto recente estão escondidas. Desmarque o filtro para ver todas.`));
     if (!algum) {
-      box.append(el("div", "empty-state", el("strong", "", soCom ? "Nenhuma categoria com meta ou gasto" : "Nenhuma categoria de despesa"),
+      box.append(el("div", "empty-state", el("strong", "", soCom ? "Nenhuma categoria com meta ou gasto recente" : "Nenhuma categoria de despesa"),
         soCom ? "Desmarque o filtro para ver todas as categorias." : "Crie categorias de despesa na aba Categorias."));
     }
   }
-  $("#metas-so-com").addEventListener("change", renderMetas);
+  // Começa enxuta; lembra neste aparelho se você preferir ver todas.
+  try { if (localStorage.getItem("financas-metas-todas")) $("#metas-so-com").checked = false; } catch (e) {}
+  $("#metas-so-com").addEventListener("change", () => {
+    try { if ($("#metas-so-com").checked) localStorage.removeItem("financas-metas-todas"); else localStorage.setItem("financas-metas-todas", "1"); } catch (e) {}
+    renderMetas();
+  });
   $("#btn-metas-sugeridas").addEventListener("click", () => {
     const ym = $("#resumo-mes").value || currentMonth;
     const sug = sugestoesMetas(ym).valores;
