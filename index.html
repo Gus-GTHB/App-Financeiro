@@ -4036,8 +4036,6 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     // Em investimento e resgate não há bom ou ruim: fica neutro.
     const neutro = drill && drill.mov ? "font-semibold" : "";
     const sobe = neutro || (drill && drill.rec ? "drill-down" : "drill-up"), desce = neutro || (drill && drill.rec ? "drill-up" : "drill-down");
-    if (!old && cur) return el("span", sobe, "novo");
-    if (old && !cur) return el("span", desce, "sumiu");
     const d = cur - old;
     if (!d) return el("span", "muted", "igual");
     return el("span", d > 0 ? sobe : desce, `${d > 0 ? "▲" : "▼"} ${fmtBRL(Math.abs(d))}`);
@@ -4084,7 +4082,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       tb.append(tr);
     });
     t.append(tb); body.append(t);
-    body.append(el("p", "muted text-xs m-0", (drill.mov ? "Clique numa linha para ver cada movimento, o histórico de 12 meses e se acontece todo mês." : drill.rec ? "Clique numa linha para ver os lançamentos, o histórico de 12 meses e se entra todo mês." : "Clique numa loja para ver os lançamentos, o histórico de 12 meses e se é uma cobrança que se repete.") + " \"Novo\" e \"sumiu\" comparam com o mês escolhido acima."));
+    body.append(el("p", "muted text-xs m-0", (drill.mov ? "Clique numa linha para ver cada movimento, o histórico de 12 meses e se acontece todo mês." : drill.rec ? "Clique numa linha para ver os lançamentos, o histórico de 12 meses e se entra todo mês." : "Clique numa loja para ver os lançamentos, o histórico de 12 meses e se é uma cobrança que se repete.") + " A variação é em relação ao mês escolhido acima."));
   }
   function desenharLoja(cat, cur, old) {
     const body = $("#drill-body"), k = drill.loja;
