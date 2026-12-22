@@ -7287,6 +7287,11 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     [/\bapp\b|fasting|\bcom$|\bapps\b/, ["Apps e clubes", "TV e Streaming"]]
   ];
   const IMP_REGRAS_REC = [
+    // MVP 68: cada parcela do pagamento do trabalho na sua categoria. A palavra específica vem antes de "salário/proventos".
+    [/\b13 ?o? sal|\b13o\b|decimo terceiro|gratificacao natalina|adiant\w* (de |do )?13\b/, "13º salário"],
+    [/\bferias\b/, "Férias"],
+    [/\bplr\b|participacao (nos )?(lucros|resultados)/, "PLR"],
+    [/\badiant(amento)?\b|\badto\b|quinzena/, "Adiantamento"],
     [/prov rendimento|rendimento fii|rend fii/, "Rendimentos - FII"],
     [/juros s cap(ital)?\b|juros sobre capital|\bjcp\b/, "JCP"],
     [/prov dividend|dividendo|prov fraco|prov restitui/, "Dividendos"],
@@ -7294,9 +7299,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     [/salario|folha de pag|pagto sal|proventos|pag sal/, "Salário"],
     [/resgate|\bresg\b/, MOV_CAPITAL],
     [/rendiment|remuneracao basica|juros sobre capital/, "Rendimentos"],
-    [/estorno|reembols|devoluc/, "Reembolso"],
-    [/13o|decimo terceiro/, "13º salário"], [/ferias/, "Férias"], [/\bplr\b/, "PLR"]
+    [/estorno|reembols|devoluc/, "Reembolso"]
   ];
+  // Categorias do pagamento do trabalho: o texto costuma começar igual, então a palavra específica pesa mais que o histórico.
+  const REC_TRABALHO = ["Salário", "Adiantamento", "13º salário", "Férias", "PLR", "Bônus/PLR"];
   // Aplicação e resgate automáticos (BB Rende Fácil, resgate de fundo, poupança):
   // é dinheiro indo e voltando do investimento, não gasto nem receita.
   const IMP_INVEST = /rende facil|resgate (de )?fundo|aplic(acao)? automatic|resgate automatic|\bbb rf\b|\bbb cdb\b|invest facil/;
@@ -7611,6 +7617,11 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     let h = historico.achar(tipo, desc, ["k3", "k2"]);
     let cat = daEntrada(h);
     if (cat) origem = "historico";
+    if (tipo === "receita") {
+      const esp = IMP_REGRAS_REC.find(([re, nome]) => REC_TRABALHO.includes(nome) && nome !== "Salário" && re.test(n) && catPorNome(nome));
+      // Só passa por cima do histórico quando ele também aponta para o pagamento do trabalho (não mexe numa escolha como "Reembolso").
+      if (esp && (!cat || REC_TRABALHO.some(x => normName(x) === normName(cat.nome)))) { cat = catPorNome(esp[1]); origem = "regra"; }
+    }
     if (!cat) {
       const regra = (tipo === "despesa" ? IMP_REGRAS_DESP : IMP_REGRAS_REC).find(([re, nome]) => re.test(n) && (nome === null || catPorNome(nome)));
       if (regra && regra[1]) { cat = catPorNome(regra[1]); origem = "regra"; }
