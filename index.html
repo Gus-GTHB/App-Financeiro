@@ -1429,6 +1429,12 @@ dialog.dialog.import-dlg { width: min(1100px, calc(100vw - 1.5rem)); max-width: 
 dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: calc(100vw - 1.5rem); max-height: calc(100vh - 2rem); overflow-y: auto; }
 .drill-dlg:not([open]) { display: none; }
 .cat-click { display: block; width: 100%; text-align: left; background: none; border: 0; padding: .25rem .35rem; margin: -.25rem -.35rem; border-radius: .5rem; color: inherit; font: inherit; cursor: pointer; }
+.resumo-col { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.cat-resto { max-height: 2.6rem; overflow: hidden; -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); opacity: .7; }
+.cat-mais { display: block; width: 100%; background: none; border: 0; border-radius: .5rem; padding: .5rem; font: inherit; font-size: .8125rem; font-weight: 600; color: var(--ui-muted); cursor: pointer; text-align: center; }
+.cat-mais:hover, .cat-mais:focus-visible { background: var(--ui-track); color: var(--ui-text); }
+.drill-dlg.is-inv .drill-hist .bar { background: var(--ui-inv); }
+.drill-dlg.is-res .drill-hist .bar { background: var(--ui-res); }
 .cat-click:hover, .cat-click:focus-visible { background: var(--ui-track); }
 .drill-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
 .drill-table th { text-align: left; font-weight: 600; font-size: .75rem; color: var(--ui-muted, #6b7280); padding: .35rem .4rem; border-bottom: 1px solid var(--ui-track); }
@@ -1502,7 +1508,8 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
 .filtros-lanc { align-items: start; }
 .filtros-lanc .input { height: 2.5rem; box-sizing: border-box; }
 @media print {
-  .app-header, .no-print, .nav-tabs-row, button, dialog { display: none !important; }
+  .app-header, .no-print, .nav-tabs-row, button:not(.cat-click), dialog { display: none !important; }
+  .cat-resto { max-height: none; opacity: 1; -webkit-mask-image: none; mask-image: none; }
   body { background: #fff; color: #000; }
   .panel, .card, .hero-card { border: 1px solid #999 !important; background: #fff !important; color: #000 !important; }
   .hero-value, .income, .expense { color: #000 !important; }
@@ -1774,6 +1781,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     </div>
 
     <div class="shell-grid cols-2 gap-4 mb-6">
+      <div class="resumo-col">
       <div class="panel p-4">
         <div class="row between items-center mb-1">
           <h3 class="text-base font-semibold m-0">Despesas por categoria</h3>
@@ -1781,10 +1789,22 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
         </div>
         <p class="muted text-xs mb-3">Participação de cada categoria no total de despesas do mês.</p>
         <div id="expense-by-cat" class="stack gap-3"></div>
-        <h4 class="text-sm font-semibold mt-4 mb-1">Despesas por classificação orçamentária</h4>
+      </div>
+      <div class="panel p-4" id="inv-por-conta-panel">
+        <div class="row between items-center mb-1">
+          <h3 class="text-base font-semibold m-0">Investimentos</h3>
+          <span class="badge" data-variant="outline" id="badge-inv-por-conta">R$ 0,00</span>
+        </div>
+        <p class="muted text-xs mb-3">Dinheiro que saiu da conta para investir. Não conta como despesa.</p>
+        <div id="inv-por-conta" class="stack gap-3"></div>
+      </div>
+      <div class="panel p-4">
+        <h3 class="text-base font-semibold m-0 mb-1">Despesas por classificação orçamentária</h3>
         <p class="budget-help mb-2">Fixa, Variável, Extra e Adicional são classificações orçamentárias. Não indicam prioridade nem recorrência.</p>
         <div id="expense-by-budget"></div>
       </div>
+      </div>
+      <div class="resumo-col">
       <div class="panel p-4" id="income-cat-panel">
         <div class="row between items-center mb-1">
           <h3 class="text-base font-semibold m-0">Receitas por categoria</h3>
@@ -1792,9 +1812,20 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
         </div>
         <p class="muted text-xs mb-3">Participação de cada categoria no total de receitas do mês.</p>
         <div id="income-by-cat" class="stack gap-3"></div>
-        <h4 class="text-sm font-semibold mt-4 mb-1">Receitas por classificação</h4>
+      </div>
+      <div class="panel p-4" id="res-por-conta-panel">
+        <div class="row between items-center mb-1">
+          <h3 class="text-base font-semibold m-0">Resgates</h3>
+          <span class="badge" data-variant="outline" id="badge-res-por-conta">R$ 0,00</span>
+        </div>
+        <p class="muted text-xs mb-3">Dinheiro que voltou dos investimentos para a conta. Não conta como receita.</p>
+        <div id="res-por-conta" class="stack gap-3"></div>
+      </div>
+      <div class="panel p-4">
+        <h3 class="text-base font-semibold m-0 mb-1">Receitas por classificação</h3>
         <p class="budget-help mb-2">Fixa entra todo mês, Variável muda de mês para mês, Extra é eventual. Defina na aba Categorias.</p>
         <div id="income-by-classe" class="stack gap-3"></div>
+      </div>
       </div>
       <div class="panel p-4">
         <div class="row between items-center mb-1">
@@ -3889,6 +3920,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
         if (st) span.className = "meta-" + st.cls;
         box.append(row);
       });
+      encurtarCats(box, cats);
     }
 
     renderBudgetBreakdown(exp, totalExp);
@@ -3897,6 +3929,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     renderIncomeByCategory(incs, totalInc);
     renderIncomeByClasse(incs, totalInc);
     renderMovMes(ym, totalInc, totalExp);
+    renderMovInv(ym);
 
     $("#step-lanc").textContent = exp.length;
     $("#badge-period-count").textContent = exp.length;
@@ -3913,6 +3946,51 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       rl.append(buildLancTable(sortByDateDesc(movs), false));
     }
     if ($("#dlg-drill").open) desenharDrill();
+  }
+  // Mostra só as maiores; o resto fica esmaecido até a pessoa expandir (vale enquanto a página está aberta).
+  const CATS_TOP = 10;
+  let catsAbertas = false;
+  function encurtarCats(box, cats) {
+    if (cats.length <= CATS_TOP + 1) return;
+    const resto = cats.slice(CATS_TOP), linhas = [...box.children].slice(CATS_TOP);
+    const wrap = el("div", "stack gap-3"); wrap.id = "cat-resto"; wrap.append(...linhas);
+    const bt = el("button", "cat-mais"); bt.type = "button"; bt.setAttribute("aria-controls", "cat-resto");
+    const passou = resto.filter(x => (metaStatus(x.total, x.cat.meta) || {}).cls === "passou").length;
+    const pinta = () => {
+      wrap.classList.toggle("cat-resto", !catsAbertas); wrap.inert = !catsAbertas;
+      bt.setAttribute("aria-expanded", String(catsAbertas));
+      bt.textContent = catsAbertas ? `Mostrar só as ${CATS_TOP} maiores` : `Clique para expandir: mais ${resto.length} categorias, ${fmtBRL(resto.reduce((s, x) => s + x.total, 0))}`
+        + (passou ? ` · ${passou} ${passou === 1 ? "passou" : "passaram"} da meta` : "");
+    };
+    bt.addEventListener("click", () => { catsAbertas = !catsAbertas; pinta(); });
+    pinta(); box.append(wrap, bt);
+  }
+  // Quadros de Investimentos ("aplicacao") e Resgates ("resgate"): uma barra por conta de investimento.
+  const MOV_INV = { aplicacao: { box: "inv-por-conta", cor: "--ui-inv", cls: "invest", vazio: "Nenhum investimento neste mês" }, resgate: { box: "res-por-conta", cor: "--ui-res", cls: "resgate", vazio: "Nenhum resgate neste mês" } };
+  const chaveMovInv = (t, kind) => t.antiga ? "nome:" + MOV_CAPITAL : kind === "aplicacao" ? t.destino : t.origem;
+  function renderMovInv(ym) {
+    Object.keys(MOV_INV).forEach(kind => {
+      const m = MOV_INV[kind], box = $("#" + m.box), porConta = {};
+      movsInv(kind, ym).forEach(t => { const k = chaveMovInv(t, kind); porConta[k] = (porConta[k] || 0) + Number(t.cents); });
+      const linhas = Object.keys(porConta).map(k => ({ k, nome: k.startsWith("nome:") ? k.slice(5) : nomeLocal(k), total: porConta[k] })).sort((a, b) => b.total - a.total);
+      const total = linhas.reduce((s, x) => s + x.total, 0);
+      $("#badge-" + m.box).textContent = fmtBRL(total);
+      box.replaceChildren();
+      if (!linhas.length) box.append(el("p", "muted text-sm m-0", m.vazio + "."));
+      linhas.forEach(x => {
+        const pct = Math.round(x.total / total * 100);
+        const row = el("button", "cat-click",
+          el("div", "row between text-sm mb-1", el("span", "", x.nome), el("span", m.cls, `${fmtBRL(x.total)} • ${pct}% ›`)),
+          el("div", "cat-bar", el("span")));
+        row.type = "button"; row.title = "Ver o que tem dentro";
+        row.setAttribute("aria-label", `${x.nome}: ${fmtBRL(x.total)}. Ver o que tem dentro`);
+        row.addEventListener("click", () => abrirDrill([x.k], ym, (kind === "aplicacao" ? "Investido em " : "Resgatado de ") + x.nome, false, false, kind));
+        const bar = row.querySelector(".cat-bar > span"); bar.style.width = pct + "%"; bar.style.background = `var(${m.cor})`;
+        box.append(row);
+      });
+      const auto = movsInv(kind, ym, true).reduce((s, t) => s + Number(t.cents), 0);
+      if (auto) box.append(el("p", "muted text-xs m-0", `Fora deste quadro: ${fmtBRL(auto)} de ${kind === "aplicacao" ? "aplicação automática" : "resgate automático"} do banco (como o BB Rende Fácil), que só vai e volta sozinho.`));
+    });
   }
   // ---------- Abrir uma categoria: lojas → lançamentos ----------
   // drill = { catIds, ym, comp (mês para comparar), loja (chave), rec (true = receitas) }
@@ -3938,9 +4016,9 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
   }
   function lojasDoMes(catIds, ym) {
     const m = new Map(), ids = new Set(catIds);
-    const lista = drill && drill.rec ? summaryIncomes(ym).filter(l => ids.has(chaveCatRec(l))) : summaryExpenses(ym).filter(l => ids.has(l.catId));
+    const lista = drill && drill.mov ? movsInv(drill.mov, ym).filter(t => ids.has(chaveMovInv(t, drill.mov))) : drill && drill.rec ? summaryIncomes(ym).filter(l => ids.has(chaveCatRec(l))) : summaryExpenses(ym).filter(l => ids.has(l.catId));
     lista.forEach(l => {
-      const lj = drill && drill.rec ? origemDe(l) : lojaDe(l);
+      const lj = drill && (drill.rec || drill.mov) ? origemDe(l) : lojaDe(l);
       const x = m.get(lj.chave) || { chave: lj.chave, nomes: {}, total: 0, itens: [] };
       x.total += Number(l.cents); x.itens.push(l); x.nomes[lj.nome] = (x.nomes[lj.nome] || 0) + 1;
       m.set(lj.chave, x);
@@ -3948,14 +4026,16 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     m.forEach(x => { x.nome = Object.entries(x.nomes).sort((a, b) => b[1] - a[1])[0][0]; if (Object.keys(x.nomes).length > 1) x.nome += " e parecidos"; });
     return m;
   }
-  function abrirDrill(catIds, ym, titulo, grupo, rec) {
-    drill = { catIds, titulo, grupo: !!grupo, rec: !!rec, ym, comp: prevMonthOf(ym), loja: "" };
+  function abrirDrill(catIds, ym, titulo, grupo, rec, mov) {
+    drill = { catIds, mov: mov || "", titulo, grupo: !!grupo, rec: !!rec, ym, comp: prevMonthOf(ym), loja: "" };
     desenharDrill();
     if (!$("#dlg-drill").open) $("#dlg-drill").showModal();
   }
   function setaDiff(cur, old) {
     // Na despesa, subir é ruim (vermelho); na receita, subir é bom (verde).
-    const sobe = drill && drill.rec ? "drill-down" : "drill-up", desce = drill && drill.rec ? "drill-up" : "drill-down";
+    // Em investimento e resgate não há bom ou ruim: fica neutro.
+    const neutro = drill && drill.mov ? "font-semibold" : "";
+    const sobe = neutro || (drill && drill.rec ? "drill-down" : "drill-up"), desce = neutro || (drill && drill.rec ? "drill-up" : "drill-down");
     if (!old && cur) return el("span", sobe, "novo");
     if (old && !cur) return el("span", desce, "sumiu");
     const d = cur - old;
@@ -3964,8 +4044,10 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
   }
   function desenharDrill() {
     if (!drill) return;
-    const ids = drill.catIds.filter(id => String(id).startsWith("nome:") || db.categorias.some(c => c.id === id));
+    const ids = drill.catIds.filter(id => drill.mov || String(id).startsWith("nome:") || db.categorias.some(c => c.id === id));
     $("#dlg-drill").classList.toggle("is-receita", drill.rec);
+    $("#dlg-drill").classList.toggle("is-inv", drill.mov === "aplicacao");
+    $("#dlg-drill").classList.toggle("is-res", drill.mov === "resgate");
     const cat = { ids, nome: drill.titulo };
     const body = $("#drill-body");
     body.replaceChildren();
@@ -3975,7 +4057,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     $("#drill-title").textContent = cat.nome;
     const modo = summaryMode === "competencia" ? "Competência" : "Caixa";
     if (drill.loja) { desenharLoja(cat, cur, old); return; }
-    $("#drill-sub").textContent = `${monthLabel(drill.ym)} · ${fmtBRL(tCur)} · ${modo}, como no Resumo.`;
+    $("#drill-sub").textContent = `${monthLabel(drill.ym)} · ${fmtBRL(tCur)} · ${drill.mov ? "pela data do movimento" : modo + ", como no Resumo"}.`;
     // comparar com
     const selC = el("select", "input"); selC.style.width = "auto"; selC.setAttribute("aria-label", "Comparar com o mês");
     for (let i = 1; i <= 24; i++) { const ym = ymMais(drill.ym, -i); const o = el("option", "", monthLabel(ym)); o.value = ym; selC.append(o); }
@@ -3988,7 +4070,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       .sort((a, b) => ((cur.get(b) || {}).total || 0) - ((cur.get(a) || {}).total || 0) || ((old.get(b) || {}).total || 0) - ((old.get(a) || {}).total || 0));
     if (!chaves.length) { body.append(el("div", "empty-state", el("strong", "", "Nada nesta categoria nos dois meses"), "Troque o mês de comparação.")); return; }
     const t = el("table", "drill-table");
-    t.append(el("thead", "", el("tr", "", el("th", "", drill.rec ? "De onde veio" : "Loja ou descrição"), el("th", "num lj-vezes", "Vezes"), el("th", "num", monthLabel(drill.ym)), el("th", "num", monthLabel(drill.comp)), el("th", "num", "Variação"))));
+    t.append(el("thead", "", el("tr", "", el("th", "", drill.mov ? "Movimento" : drill.rec ? "De onde veio" : "Loja ou descrição"), el("th", "num lj-vezes", "Vezes"), el("th", "num", monthLabel(drill.ym)), el("th", "num", monthLabel(drill.comp)), el("th", "num", "Variação"))));
     const tb = el("tbody");
     chaves.forEach(k => {
       const a = cur.get(k), b = old.get(k);
@@ -4002,7 +4084,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       tb.append(tr);
     });
     t.append(tb); body.append(t);
-    body.append(el("p", "muted text-xs m-0", (drill.rec ? "Clique numa linha para ver os lançamentos, o histórico de 12 meses e se entra todo mês." : "Clique numa loja para ver os lançamentos, o histórico de 12 meses e se é uma cobrança que se repete.") + " \"Novo\" e \"sumiu\" comparam com o mês escolhido acima."));
+    body.append(el("p", "muted text-xs m-0", (drill.mov ? "Clique numa linha para ver cada movimento, o histórico de 12 meses e se acontece todo mês." : drill.rec ? "Clique numa linha para ver os lançamentos, o histórico de 12 meses e se entra todo mês." : "Clique numa loja para ver os lançamentos, o histórico de 12 meses e se é uma cobrança que se repete.") + " \"Novo\" e \"sumiu\" comparam com o mês escolhido acima."));
   }
   function desenharLoja(cat, cur, old) {
     const body = $("#drill-body"), k = drill.loja;
@@ -4037,16 +4119,27 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       body.append(el("div", "drill-rec", `Compra parcelada: parcela ${p.n} de ${p.total}. Não é assinatura: termina sozinha.`));
     } else if (seguidos >= 3) {
       const media = Math.round(vals.slice(ini, fim + 1).reduce((s, v) => s + v.total, 0) / seguidos);
-      body.append(el("div", "drill-rec", el("strong", "", drill.rec ? "Entra todo mês" : "Cobrança todo mês"), ` desde ${monthLabel(vals[ini].ym)}${ini === 0 ? " (ou antes)" : ""}: média de ${fmtBRL(media)} por mês, cerca de ${fmtBRL(media * 12)} por ano.`));
+      body.append(el("div", "drill-rec", el("strong", "", drill.mov ? (drill.mov === "aplicacao" ? "Investe todo mês" : "Resgata todo mês") : drill.rec ? "Entra todo mês" : "Cobrança todo mês"), ` desde ${monthLabel(vals[ini].ym)}${ini === 0 ? " (ou antes)" : ""}: média de ${fmtBRL(media)} por mês, cerca de ${fmtBRL(media * 12)} por ano.`));
     } else if (comCobr >= 3) {
       body.append(el("div", "drill-rec", `Aparece com frequência (${comCobr} dos últimos 12 meses), mas não todo mês.`));
     }
     // lançamentos do mês (e do mês comparado)
     const tabela = (titulo, itens) => {
       const t = el("table", "drill-table");
-      t.append(el("thead", "", el("tr", "", el("th", "", "Data"), el("th", "", "Descrição"), el("th", "", drill.rec ? "Entrou em" : "Como pagou"), el("th", "num", "Valor"), el("th", "", ""))));
+      t.append(el("thead", "", el("tr", "", el("th", "", "Data"), el("th", "", "Descrição"), el("th", "", drill.mov === "aplicacao" ? "Saiu de" : drill.rec || drill.mov ? "Entrou em" : "Como pagou"), el("th", "num", "Valor"), el("th", "", ""))));
       const tb = el("tbody");
       sortByDateDesc(itens.slice()).forEach(l => {
+        if (drill.mov && !l.antiga) {
+          const outra = drill.mov === "aplicacao" ? l.origem : l.destino;
+          const ver = el("button", "btn", "Ver no extrato"); ver.type = "button"; ver.dataset.variant = "ghost"; ver.dataset.size = "sm";
+          ver.addEventListener("click", () => {
+            $("#dlg-drill").close();
+            irPara("contas", () => { $("#fat-cartao").value = "conta:" + (contaOf(outra) ? outra : chaveMovInv(l, drill.mov)); $("#fat-mes").value = normDateMonth(l.data); renderFaturaEdit(true); $("#fat-cartao").scrollIntoView({ block: "center" }); });
+          });
+          const d = el("span", "", l.desc || "—"); if (l.descBanco) d.title = "No extrato: " + l.descBanco;
+          tb.append(el("tr", "", el("td", "", fmtDate(l.data)), el("td", "", d), el("td", "text-xs", contaOf(outra) ? nomeLocal(outra) : "—"), el("td", "num", fmtBRL(Number(l.cents))), el("td", "num", ver)));
+          return;
+        }
         const orig = db.lancamentos.find(x => x.id === l.id) || l;
         const k2 = l.cartaoId ? "Crédito · " + ((cartaoOf(l.cartaoId) || {}).nome || "cartão") : l.contaId ? ((contaOf(l.contaId) || {}).nome || "conta") : ({ pix: "Pix", debito: "Débito", dinheiro: "Dinheiro", debito_auto: "Débito automático" }[l.pagamento] || "—");
         const desc = el("span", "", (l.desc || "—") + (l.parcela ? ` (parcela ${l.parcela.n}/${l.parcela.total})` : "") + (l.diferidoParte ? " (parte diluída)" : "")
@@ -4055,7 +4148,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
         if (l.descBanco) desc.title = "No extrato: " + l.descBanco;
         if (orig.revisar) desc.append(el("span", "tag-rev", "revisar"));
         const ed = el("button", "btn", "Editar"); ed.type = "button"; ed.dataset.variant = "ghost"; ed.dataset.size = "sm";
-        ed.addEventListener("click", () => drill.rec ? openRec(l.id) : openLanc(l.id));
+        ed.addEventListener("click", () => drill.rec || drill.mov ? openRec(l.id) : openLanc(l.id));
         const rv = el("button", "btn", orig.revisar ? "Revisado" : "Revisar"); rv.type = "button"; rv.dataset.variant = "ghost"; rv.dataset.size = "sm";
         rv.title = orig.revisar ? "Tirar a marca de revisar" : "Marcar para revisar depois";
         rv.addEventListener("click", () => {
@@ -4071,6 +4164,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     };
     body.append(tabela(`Em ${monthLabel(drill.ym)} · ${fmtBRL(a ? a.total : 0)}`, a ? a.itens : []));
     body.append(tabela(`Em ${monthLabel(drill.comp)} · ${fmtBRL(b ? b.total : 0)}`, b ? b.itens : []));
+    if (drill.mov) return;
     body.append(el("p", "muted text-xs m-0", "Em Editar você troca a categoria, o valor ou a data. \"Revisar\" deixa uma marca para você olhar depois (aparece também na aba Lançamentos)."));
   }
 
@@ -6524,12 +6618,16 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     const tr = contaTransfs(c).filter(t => !ate || t.data <= ate).reduce((s, t) => s + efeitoTransf(t, c.id), 0);
     return lanc + tr - contaFaturas(c).filter(f => !ate || f.data <= ate).reduce((s, f) => s + (Number(f.cents) || 0), 0);
   }
-  // Aplicado e resgatado no mês (pela data). Receitas antigas em "Resgate de investimento" contam como resgate.
+  // Aplicações ou resgates do mês (pela data). Os automáticos do banco (BB Rende Fácil) ficam à parte.
+  // Receitas antigas em "Resgate de investimento" contam como resgate.
+  function movsInv(kind, ym, automaticos) {
+    const lista = db.transfs.filter(t => normDateMonth(t.data) === ym && transfKind(t) === kind);
+    if (kind === "resgate") db.lancamentos.forEach(l => { if (l.tipo === "receita" && incomeMonth(l) === ym && isMovCapital(l)) lista.push(Object.assign({}, l, { antiga: true })); });
+    return lista.filter(t => ehInvestimento(t.descBanco || t.desc || "") === !!automaticos);
+  }
   function invMes(ym) {
-    const ts = db.transfs.filter(t => normDateMonth(t.data) === ym);
-    const aplicado = ts.filter(t => transfKind(t) === "aplicacao").reduce((s, t) => s + Number(t.cents), 0);
-    const resgatado = ts.filter(t => transfKind(t) === "resgate").reduce((s, t) => s + Number(t.cents), 0)
-      + db.lancamentos.filter(l => l.tipo === "receita" && incomeMonth(l) === ym && isMovCapital(l)).reduce((s, l) => s + Number(l.cents), 0);
+    const soma = (k) => movsInv(k, ym).reduce((s, t) => s + Number(t.cents), 0);
+    const aplicado = soma("aplicacao"), resgatado = soma("resgate");
     return { aplicado, resgatado, liquido: aplicado - resgatado };
   }
   // Cria (uma vez) a conta de investimentos usada por "nova conta de investimento".
