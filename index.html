@@ -1537,6 +1537,10 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
 .aviso-est { display: flex; gap: .75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; border: 1px solid var(--ui-border, #d7dce5); background: #f4f6fa; border-radius: 12px; padding: .7rem .9rem; margin-bottom: 1rem; font-size: .92rem; }
 .aviso-est-bt { display: flex; gap: .5rem; }
 :root[data-mode="dark"] .aviso-est { background: #1e293b; }
+.pend-item { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .45rem 0; border-bottom: 1px solid var(--ui-border); }
+.pend-item:last-child { border-bottom: 0; }
+.pend-item > div { min-width: 0; overflow-wrap: anywhere; }
+.pend-item > button { flex: none; }
 .aviso-est-bt { flex-wrap: wrap; }
 .ct-undo { position: fixed; left: 50%; bottom: 1.1rem; transform: translateX(-50%); background: #141821; color: #fff; border-radius: 12px; padding: .6rem .75rem .6rem 1rem; display: flex; gap: .75rem; align-items: center; box-shadow: 0 10px 30px rgba(0,0,0,.25); z-index: 70; max-width: calc(100vw - 1.5rem); font-size: .9rem; }
 .ct-undo button { background: none; border: 0; color: #fda4af; font-weight: 700; cursor: pointer; min-height: 2.2rem; }
@@ -1791,14 +1795,10 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       <div class="panel p-4">
         <div class="row between items-center mb-1">
           <h3 class="text-base font-semibold m-0">Próximos passos</h3>
-          <span class="badge" data-variant="secondary" id="badge-progress">Progresso</span>
+          <span class="badge" data-variant="secondary" id="badge-progress">Em dia</span>
         </div>
-        <p class="muted text-xs mb-3">Use o módulo de despesas já configurado: registre lançamentos e acompanhe os totais.</p>
-        <ol class="stack gap-2 text-sm" style="padding-left:1.1rem;">
-          <li>Registrar a despesa do dia com data, categoria, valor e observação opcional.</li>
-          <li>Conferir os lançamentos do período e os totais por classificação, grupo e categoria.</li>
-          <li>Ajustar nomes ou categorias existentes somente se necessário.</li>
-        </ol>
+        <p class="muted text-xs mb-3">O que está esperando você hoje, somando todos os meses.</p>
+        <div id="pend-lista" class="stack gap-2 text-sm"></div>
         <div class="row between text-sm mt-4"><span>Despesas no mês</span><span class="badge" id="step-lanc" data-variant="outline">0</span></div>
         <div class="row gap-2 mt-4 no-print">
           <button class="btn" id="btn-go-novo">Registrar despesa</button>
@@ -3881,7 +3881,6 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     renderMovMes(ym, totalInc, totalExp);
 
     $("#step-lanc").textContent = exp.length;
-    $("#badge-progress").textContent = exp.length ? "Em andamento" : "Começar";
     $("#badge-period-count").textContent = exp.length;
 
     const rl = $("#resumo-list");
@@ -8689,7 +8688,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       ir: ["Abrir Patrimônio", () => irPara("patrimonio")] });
     const pes = (db.pessoas || []).filter(p => !ehTrabalho(p) && pessoaSaldo(p, fim, "data") !== 0);
     if ((db.pessoas || []).filter(p => !ehTrabalho(p)).length) itens.push({ k: "pessoas", t: "Acertos com pessoas conferidos", d: pes.length ? `${pes.length} pessoa(s) com saldo em aberto em 31/12.` : "Tudo acertado em 31/12.",
-      ir: ["Abrir Contas", () => irPara("contas", () => $("#pessoas-panel").scrollIntoView({ behavior: "smooth" }))] });
+      ir: ["Abrir Pessoas", () => irPara("pessoas")] });
     const metas = db.categorias.filter(c => c.tipo === "despesa" && c.meta).length;
     itens.push({ k: "metas", t: `Metas de ${prox} definidas`, d: metas ? `${metas} categoria(s) com meta. Confira se valem para ${prox}.` : "Nenhuma meta ainda. O app sugere valores pela média dos últimos meses.",
       ir: ["Abrir Metas", () => { setResumoMonth(prox + "-01"); irPara("metas"); }] });
@@ -9835,6 +9834,58 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     $("#filtro-mes").value = ""; $("#filtro-mes").dispatchEvent(new Event("input"));
     $("#filtro-cat").value = SEM_CAT_ID; renderLancList();
   });
+  // ---------- MVP 59: "Próximos passos" mostra pendências de verdade ----------
+  // Cada item: {t: texto, d: detalhe, ir: [botão, ação]}. Some sozinho quando a pendência é resolvida.
+  function pendenciasGerais() {
+    const hoje = todayISO(), itens = [];
+    const sem = db.lancamentos.filter(l => l.tipo === "despesa" && l.catId === SEM_CAT_ID);
+    if (sem.length) itens.push({ t: `${sem.length} despesa(s) sem categoria`, d: `Somam ${fmtBRL(sem.reduce((s, l) => s + (Number(l.cents) || 0), 0))}.`,
+      ir: ["Classificar", () => $("#semcat-ver").click()] });
+    // Última fatura fechada de cada cartão: importada = alguma linha dela veio de um arquivo (lançada ou deixada de fora).
+    db.cartoes.filter(temCiclo).forEach(k => {
+      let ym = ymMais(hoje.slice(0, 7), 2);
+      while (fechaDe(k, ym) > hoje) ym = ymMais(ym, -1);
+      const daFatura = (x) => x.cartaoId === k.id && mesFatura(k, x.data) === ym;
+      const compras = db.lancamentos.filter(l => l.tipo === "despesa" && l.pagamento === "credito");
+      if (compras.concat(db.pulados).some(x => x.importId && daFatura(x))) return;
+      // Quem lança as compras do cartão à mão, sem nunca ter importado, não recebe este aviso.
+      if (!db.importacoes.some(h => h.cartaoId === k.id) && compras.some(daFatura)) return;
+      const f = periodoFatura(k, ym);
+      itens.push({ t: `Importar a fatura ${k.nome} de ${monthLabel(ym)}`, d: `Fechou em ${fmtDate(f.fecha)} e vence em ${fmtDate(f.venc)}.`,
+        ir: ["Importar", () => irPara("contas", () => openImport("cartao:" + k.id))] });
+    });
+    // Extrato: só para contas que já usam a importação. A folga de 7 dias cobre fim de mês sem movimento.
+    const inicioMes = hoje.slice(0, 7) + "-01";
+    db.contas.filter(c => !c.foraTotais && c.tipo !== "investimento").forEach(c => {
+      const ult = db.importacoes.filter(h => h.contaId === c.id).map(h => h.ate).filter(Boolean).sort().pop();
+      if (ult && ult < maisDias(inicioMes, -7)) itens.push({ t: `Importar o extrato ${c.nome}`, d: `O último importado vai até ${fmtDate(ult)}.`,
+        ir: ["Importar", () => irPara("contas", () => openImport(c.id))] });
+    });
+    const rev = db.lancamentos.filter(l => l.revisar);
+    if (rev.length) {
+      const mes = rev.map(l => normDateMonth(l.data)).sort()[0];
+      itens.push({ t: `${rev.length} lançamento(s) marcado(s) para revisar`, d: `O mais antigo é de ${monthLabel(mes)}.`,
+        ir: ["Ver", () => irPara("lancamentos", () => { $("#filtro-mes").value = mes; $("#filtro-mes").dispatchEvent(new Event("input")); })] });
+    }
+    const saldos = db.pessoas.filter(p => !ehTrabalho(p)).map(p => [p, pessoaSaldo(p, hoje, "data")]);
+    const abre = (l) => ["Abrir", () => { pesSel = l[0][0].id; pesFiltro = "todos"; irPara("pessoas"); }];
+    const nomes = (l) => l.map(([p, v]) => `${p.nome}: ${fmtBRL(Math.abs(v))}`).join(" · ");
+    const devem = saldos.filter(x => x[1] > 0), devo = saldos.filter(x => x[1] < 0);
+    if (devem.length) itens.push({ t: "Receber de " + (devem.length === 1 ? devem[0][0].nome : `${devem.length} pessoas`), d: nomes(devem) + ".", ir: abre(devem) });
+    if (devo.length) itens.push({ t: "Pagar " + (devo.length === 1 ? devo[0][0].nome : `${devo.length} pessoas`), d: nomes(devo) + ".", ir: abre(devo) });
+    if (/-(12|01)-/.test(hoje) && db.lancamentos.length) {
+      const { ano, feitos } = viradaDados(), vir = itensVirada(), falta = vir.filter(i => !feitos[i.k]).length;
+      if (falta) itens.push({ t: `Virada do ano ${ano}: falta(m) ${falta} de ${vir.length} itens`, d: "O passo a passo para começar o ano com tudo conferido.", ir: ["Abrir", () => irPara("virada")] });
+    }
+    return itens;
+  }
+  function renderPendencias() {
+    const itens = pendenciasGerais();
+    $("#badge-progress").textContent = itens.length ? `${itens.length} pendência${itens.length > 1 ? "s" : ""}` : "Em dia";
+    $("#pend-lista").replaceChildren(...(itens.length ? itens.map(i => el("div", "pend-item",
+      el("div", "", el("div", "font-medium", i.t), el("div", "text-xs muted", i.d)), btnPat(i.ir[0], "outline", i.ir[1])))
+      : [el("p", "muted m-0", db.lancamentos.length ? "Nada pendente. Está tudo em dia." : "Nada pendente. Comece registrando uma despesa ou importando um extrato na aba Contas.")]));
+  }
   function renderAll() {
     db = db || { grupos: [], categorias: [], lancamentos: [] };
     if (!Array.isArray(db.cartoes)) db.cartoes = [];
@@ -9851,6 +9902,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     aplicarCores();
     renderAvisoEstrutura();
     renderSemCat();
+    renderPendencias();
     renderContas();
     renderPessoas();
     refreshPagFilter();
