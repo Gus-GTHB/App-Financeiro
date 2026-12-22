@@ -1690,7 +1690,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
         <h1 class="text-xl font-bold m-0">Finanças pessoais</h1>
         <span class="badge" data-variant="secondary">MVP</span>
       </div>
-      <p class="muted text-xs m-0">Controle manual de receitas e despesas, sem conexão bancária.</p>
+      <p class="muted text-xs m-0">O app não se conecta ao banco: você lança à mão ou importa os extratos.</p>
     </div>
     <nav class="nav-tabs-row no-print" aria-label="Navegação principal">
       <button class="nav-tab" data-view="resumo" aria-current="page">Resumo</button>
@@ -2448,7 +2448,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
   <div>
     <header>
       <h2>Importar extrato ou fatura</h2>
-      <p class="muted text-sm">Arquivos OFX ou CSV exportados pelo banco ou pelo cartão. O arquivo é lido só neste navegador: nada é enviado para servidor nenhum e o arquivo não fica guardado. Números de conta e de cartão são descartados.</p>
+      <p class="muted text-sm">Arquivos OFX ou CSV exportados pelo banco ou pelo cartão. O arquivo é lido no seu aparelho e não fica guardado. Números de conta e de cartão são descartados.</p>
     </header>
     <section class="stack gap-3 mt-3">
       <div class="shell-grid cols-2 gap-3 pag-grid">
@@ -2466,9 +2466,9 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       <div class="field">
         <label for="imp-meunome" class="text-sm font-medium">Seu nome como aparece no Pix (opcional)</label>
         <input class="input" id="imp-meunome" type="text" maxlength="60" autocomplete="off" placeholder="Nome e sobrenome">
-        <span class="text-xs muted">Serve para reconhecer Pix entre as suas contas e tratar como transferência. Fica guardado só neste navegador.</span>
+        <span class="text-xs muted">Serve para reconhecer Pix entre as suas contas e tratar como transferência. Fica guardado junto com os seus dados.</span>
       </div>
-      <p class="text-xs muted m-0">Extrato de conta: Banco do Brasil e Inter são reconhecidos automaticamente; exporte em OFX ou CSV. Fatura de cartão: escolha o cartão acima e use o CSV ou OFX da fatura (o Nubank manda o CSV da fatura). PDF e TXT não são lidos.</p>
+      <p class="text-xs muted m-0">Extrato de conta: Banco do Brasil e Inter são reconhecidos automaticamente; exporte em OFX ou CSV. Fatura de cartão: escolha o cartão acima e use o CSV ou OFX da fatura (o Nubank manda o CSV da fatura).</p>
       <div class="field" id="imp-foto-box">
         <label for="imp-foto" class="text-sm font-medium" id="imp-foto-label">Foto ou PDF do extrato</label>
         <input class="input" id="imp-foto" type="file" accept="application/pdf,.pdf" multiple>
@@ -2533,7 +2533,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
   <div>
     <header>
       <h2>Cores do app</h2>
-      <p class="muted text-sm">Escolha a cor de cada tipo de movimento, no modo claro e no noturno. A mudança aparece na hora e fica guardada neste navegador (e no backup).</p>
+      <p class="muted text-sm">Escolha a cor de cada tipo de movimento, no modo claro e no noturno. A mudança aparece na hora e fica guardada junto com os seus dados (e no backup).</p>
     </header>
     <section class="mt-3">
       <div class="cores-grid" id="cores-grid"></div>
@@ -3512,7 +3512,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       localStorage.setItem(KEY, JSON.stringify(db));
       return true;
     } catch (e) {
-      toast("Não foi possível salvar neste navegador. Tente novamente.", "error");
+      toast("Não foi possível salvar. Tente novamente.", "error");
       return false;
     }
   }
@@ -4791,7 +4791,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     if (!list.length) {
       empty.append(el("div", "empty-state",
         el("strong", "", "Nenhum lançamento encontrado"),
-        "Ajuste os filtros de mês, tipo ou busca. Para registrar algo novo, clique em \"+ Novo lançamento\"."));
+        "Ajuste os filtros acima. Para registrar algo novo, use \"+ Nova despesa\" ou \"+ Adicionar receita\"."));
       return;
     }
     table.append(buildLancTable(list, true));
@@ -6281,7 +6281,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     if (l.parcela && l.parcela.grupo) { confirmDeleteParcela(l); return; }
     const lig = ligadosDe(l), rmIds = new Set([id].concat(lig.map(x => x.id)));
     askConfirm("Excluir lançamento?",
-      `O lançamento "${l.desc || "sem descrição"}" de ${fmtBRL(l.cents)} em ${fmtDate(l.data)} será removido deste navegador.` +
+      `O lançamento "${l.desc || "sem descrição"}" de ${fmtBRL(l.cents)} em ${fmtDate(l.data)} será removido.` +
       (lig.length ? ((l.porMim || l.porMimPar) ? ` Foi pago por outra pessoa: a despesa e a dívida ligadas (${textoLigado(l, lig)}) saem juntas.` : ` Ele está dividido: a parte ligada (${textoLigado(l, lig)}) também será excluída.`) : ""),
       () => {
         const prev = db.lancamentos;
@@ -10458,7 +10458,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
         exportadoEm: now.toISOString(),
         chaveArmazenamento: KEY,
         vazio: vazio,
-        observacao: vazio ? "Backup vazio: nenhum dado estava salvo neste navegador no momento da exportação." : undefined,
+        observacao: vazio ? "Backup vazio: nenhum dado estava salvo no app no momento da exportação." : undefined,
         cores: data.config && data.config.cores ? data.config.cores : undefined,
         // MVP 59: configurações (Virada do ano, nome no Pix, lojas lembradas, último pagamento…) e ajustes já feitos.
         config: data.config || {},
@@ -10597,7 +10597,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
         `Ele contém ${d.lancamentos.length} lançamento(s), ${d.categorias.length} categoria(s) e ${d.grupos.length} grupo(s).\n\n` +
         (protegido
           ? "Os dados que não abriram ficam guardados à parte neste navegador, e o app volta a salvar normalmente com o backup."
-          : `Os dados atuais deste navegador (${db.lancamentos.length} lançamento(s)) serão SUBSTITUÍDOS. ` +
+          : `Os dados atuais do app (${db.lancamentos.length} lançamento(s)) serão SUBSTITUÍDOS. ` +
             `Se quiser guardar os dados atuais, cancele e use "Exportar backup" antes.`);
       askConfirm("Restaurar backup?", msg, () => {
         const anterior = db, prot = protegido;
@@ -10610,7 +10610,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
         protegido = null;
         if (!save()) {
           db = anterior; protegido = prot;
-          status.textContent = "Não foi possível salvar o backup neste navegador. Nada foi alterado.";
+          status.textContent = "Não foi possível salvar o backup. Nada foi alterado.";
           return false;
         }
         mostrarProtegido();
@@ -10619,7 +10619,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
         toast("Backup restaurado.");
       }, {
         okLabel: "Substituir dados",
-        errorMsg: "Não foi possível salvar o backup neste navegador. Nada foi alterado. Tente novamente.",
+        errorMsg: "Não foi possível salvar o backup. Nada foi alterado. Tente novamente.",
         onCancel: () => { status.textContent = "Importação cancelada. Nada foi alterado."; }
       });
     };
