@@ -1623,6 +1623,23 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
 .pes-ext th { font-size: .75rem; color: var(--ui-muted); font-weight: 600; }
 .pes-ext .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 </style>
+<style id="ocultar-valores">
+/* MVP 58: olho que borra os valores em todo o app. O campo que está sendo digitado fica legível. */
+.olho { padding: 0 .55rem; min-width: 2.25rem; width: auto; }
+.olho svg { width: 1.15rem; height: 1.15rem; display: block; }
+.olho[data-variant="outline"]:hover { background: #e2e8f0; color: #0f172a; filter: none; }
+:root[data-mode="dark"] .olho[data-variant="outline"]:hover { background: #334155; color: #f8fafc; }
+.dialog header:has(> .olho) { position: relative; padding-right: 3.25rem; }
+.dialog header > .olho { position: absolute; top: 0; right: 0; margin: 0; }
+.valor-borrado { filter: blur(.32em); user-select: none; -webkit-user-select: none; }
+valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
+:root[data-ocultar] input[inputmode="decimal"]:not(:focus):not(:placeholder-shown),
+:root[data-ocultar] #imp-texto:not(:focus):not(:placeholder-shown) { color: transparent; text-shadow: 0 0 .55em var(--text); }
+@media (max-width: 640px) {
+  .app-header .shell-container { position: relative; }
+  #btn-olho { position: absolute; top: .9rem; right: 5rem; margin: 0 !important; }
+}
+</style>
 <style id="botoes-neutros">
 /* MVP 55: Caixa/Competência, Diluir e Analisar mês em cinza neutro (opção B); passar o mouse nas opções não selecionadas fica cinza, sem vermelho */
 .mode-switch:not([data-flow]) button[aria-pressed="true"], .mode-switch:not([data-flow]) button[aria-pressed="true"]:hover { background: #1e293b; color: #fff; font-weight: 600; filter: none; }
@@ -1640,6 +1657,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       <span class="theme-track" aria-hidden="true"></span>
       <span class="theme-label" id="theme-label">Modo noturno</span>
     </button>
+    <button type="button" class="btn olho no-print" data-variant="outline" data-size="sm" data-olho id="btn-olho" style="margin-left:.5rem"></button>
     <button type="button" class="btn no-print" data-variant="outline" data-size="sm" id="btn-cores" style="margin-right:auto;margin-left:.5rem">Cores</button>
     <div class="stack gap-1">
       <span class="pill-storage" id="storage-pill">🔒 Dados salvos apenas neste navegador/dispositivo</span>
@@ -8980,7 +8998,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       if (x.liquido >= 0) { barra.style.height = (maxPos ? x.liquido / maxPos * 100 : 0) + "%"; pos.append(barra); }
       else { barra.style.height = (-x.liquido / maxNeg * 100) + "%"; neg.append(barra); }
       const curto = (c) => { const a = Math.abs(c) / 100; return (c < 0 ? "−" : "") + (a >= 1e6 ? (a / 1e6).toFixed(1).replace(".", ",") + " mi" : a >= 1e3 ? Math.round(a / 1e3) + " mil" : Math.round(a)); };
-      graf.append(el("div", "pat-col", el("span", "val " + (x.liquido < 0 ? "expense" : ""), curto(x.liquido)), el("div", "area", pos, neg), el("span", "rot", monthShort(x.m))));
+      const val = el("span", "val " + (x.liquido < 0 ? "expense" : ""), curto(x.liquido)); val.dataset.valor = "";
+      graf.append(el("div", "pat-col", val, el("div", "area", pos, neg), el("span", "rot", monthShort(x.m))));
     });
     box.append(graf);
   }
@@ -10287,6 +10306,86 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* ignore */ }
   });
   initTheme();
+
+  // ---------- MVP 58: ocultar valores ----------
+  // Só muda o que aparece na tela: cada "R$ 1.234,56" fica borrado. Os dados, o backup e os cálculos não mudam.
+  // Os algarismos borrados são trocados por 8, para o valor não poder ser adivinhado pelo borrão.
+  // Um observador cobre tudo que o app desenhar depois, inclusive janelas, avisos e gráficos.
+  const OLHO_KEY = "financas-ocultar";
+  const RE_VALOR = /R\$\s?-?\d[\d.]*(?:,\d+)?(?:\s?(?:mil|mi|bi)\b)?/g;
+  const PONTOS = "R$ ••••"; // onde o navegador não deixa borrar: listas de opções e dicas do mouse
+  const textoReal = new WeakMap(), tituloReal = new WeakMap();
+  let ocultando = false;
+  function borrarTexto(n) {
+    const pai = n.parentElement, t = n.data;
+    const re = pai && pai.hasAttribute("data-valor") ? /^.+$/ : RE_VALOR; // data-valor: valor escrito sem "R$" (gráfico)
+    if (!pai || t.search(re) < 0 || /^(SCRIPT|STYLE|TEXTAREA)$/.test(pai.tagName) || pai.closest("valor-oculto")) return;
+    const svg = pai.namespaceURI === "http://www.w3.org/2000/svg";
+    if (svg || /^(OPTION|TITLE)$/i.test(pai.tagName)) {
+      const m = t.replace(RE_VALOR, svg ? (v) => v.replace(/\d/g, "8") : PONTOS);
+      textoReal.set(n, { t, m }); if (m !== t) n.data = m;
+      if (svg) pai.classList.add("valor-borrado");
+      return;
+    }
+    const caixa = document.createElement("valor-oculto");
+    let i = 0;
+    t.replace(re, (v, pos) => {
+      if (pos > i) caixa.append(t.slice(i, pos));
+      const b = el("span", "valor-borrado", re === RE_VALOR ? v.replace(/\d/g, "8") : "888");
+      b.setAttribute("role", "img"); b.setAttribute("aria-label", "valor oculto");
+      caixa.append(b); i = pos + v.length;
+    });
+    if (i < t.length) caixa.append(t.slice(i));
+    textoReal.set(caixa, { t });
+    n.replaceWith(caixa);
+  }
+  function ocultarTitulo(e) {
+    const t = e.getAttribute("title"); if (!t) return;
+    const m = t.replace(RE_VALOR, PONTOS);
+    if (m !== t) { tituloReal.set(e, { t, m }); e.setAttribute("title", m); }
+  }
+  function percorrer(raiz, noTexto, noTitulo) {
+    if (raiz.nodeType === 3) { noTexto(raiz); return; }
+    if (raiz.nodeType !== 1) return;
+    const nos = [], w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    for (let n = w.currentNode; n; n = w.nextNode()) nos.push(n);
+    nos.forEach(n => { if (n.nodeType === 3) noTexto(n); else if (n.hasAttribute("title")) noTitulo(n); });
+  }
+  const obsValores = new MutationObserver((ms) => ms.forEach(m => {
+    if (m.type === "childList") m.addedNodes.forEach(n => { if (n.isConnected) percorrer(n, borrarTexto, ocultarTitulo); });
+    else if (m.type === "characterData") { const r = textoReal.get(m.target); if (!r || r.m !== m.target.data) borrarTexto(m.target); }
+    else ocultarTitulo(m.target);
+  }));
+  const svgOlho = (fechado) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>' + (fechado ? '<path d="M3 3l18 18"/>' : "") + "</svg>";
+  function aplicarOcultar(on) {
+    ocultando = on;
+    obsValores.disconnect();
+    document.documentElement.toggleAttribute("data-ocultar", on);
+    if (on) {
+      percorrer(document.body, borrarTexto, ocultarTitulo);
+      obsValores.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["title"] });
+    } else {
+      document.querySelectorAll("valor-oculto").forEach(c => { const r = textoReal.get(c); c.replaceWith(r ? r.t : c.textContent); });
+      percorrer(document.body, (n) => { const r = textoReal.get(n); if (r && n.data === r.m) n.data = r.t; textoReal.delete(n); },
+        (e) => { const r = tituloReal.get(e); if (r && e.getAttribute("title") === r.m) e.setAttribute("title", r.t); tituloReal.delete(e); });
+      document.querySelectorAll("svg .valor-borrado").forEach(x => x.classList.remove("valor-borrado"));
+    }
+    const rot = on ? "Mostrar valores" : "Ocultar valores";
+    document.querySelectorAll("[data-olho]").forEach(b => { b.innerHTML = svgOlho(on); b.setAttribute("aria-label", rot); b.title = rot; });
+  }
+  // As janelas cobrem o topo do app: as que servem para conferir valores ganham o próprio olho.
+  ["#dlg-import", "#dlg-analise", "#dlg-drill"].forEach(q => {
+    const h = document.querySelector(q + " header"); if (!h) return;
+    const b = el("button", "btn olho no-print"); b.type = "button"; b.dataset.variant = "outline"; b.dataset.size = "sm"; b.setAttribute("data-olho", "");
+    h.prepend(b);
+  });
+  document.querySelectorAll("[data-olho]").forEach(b => b.addEventListener("click", () => {
+    aplicarOcultar(!ocultando);
+    try { localStorage.setItem(OLHO_KEY, ocultando ? "1" : "0"); } catch (e) { /* ignore */ }
+  }));
+  let olhoSalvo = false;
+  try { olhoSalvo = localStorage.getItem(OLHO_KEY) === "1"; } catch (e) { /* ignore */ }
+  aplicarOcultar(olhoSalvo);
 
   load();
   nuvem.iniciado = true;
