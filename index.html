@@ -1442,6 +1442,18 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
 .drill-hist { display: grid; grid-template-columns: repeat(12, 1fr); gap: .3rem; align-items: end; height: 110px; }
 .drill-hist .col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: .2rem; }
 .drill-hist .bar { width: 100%; max-width: 28px; border-radius: 4px 4px 0 0; background: var(--ui-expense, #c2410c); opacity: .75; min-height: 2px; }
+@media (max-width: 640px) {
+  .drill-dlg { overflow-x: hidden; }
+  .drill-table { font-size: .8rem; }
+  .drill-table th, .drill-table td { padding: .4rem .2rem; overflow-wrap: anywhere; }
+  .drill-table th.num { white-space: normal; }
+  .drill-table .lj-vezes { display: none; }
+  .drill-table tr:not(.loja) td:first-child { white-space: nowrap; font-size: .75rem; }
+  .drill-table th { overflow-wrap: normal; }
+  .drill-table td .btn { padding: 0 .3rem; }
+  .drill-table td .row { flex-direction: column; align-items: flex-end; }
+}
+.drill-dlg.is-receita .drill-hist .bar { background: var(--ui-rec); }
 .drill-hist .bar.atual { opacity: 1; }
 .drill-hist .lbl { font-size: .65rem; color: var(--ui-muted, #6b7280); }
 .drill-rec { border-radius: .6rem; padding: .6rem .75rem; background: var(--ui-track); font-size: .875rem; }
@@ -3897,7 +3909,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     if ($("#dlg-drill").open) desenharDrill();
   }
   // ---------- Abrir uma categoria: lojas → lançamentos ----------
-  // drill = { catId, ym, comp (mês para comparar), loja (chave) }
+  // drill = { catIds, ym, comp (mês para comparar), loja (chave), rec (true = receitas) }
   let drill = null;
   const drillSum = (list) => list.reduce((s, l) => s + Number(l.cents), 0);
   // "Loja" de um lançamento: a 1ª palavra que identifica a loja (como na importação), ou a descrição inteira.
@@ -3907,10 +3919,22 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     const ch = impChaves(d);
     return { chave: ch.k1 || ch.k3 || impNorm(d), nome: d.replace(/\s*\(parcela \d+\/\d+\)\s*$/i, "") };
   }
+  // Chave da categoria de uma receita: o id, ou o nome nas receitas antigas, que só guardavam o nome.
+  const chaveCatRec = (l) => { const c = recCatOf(l); return c ? c.id : "nome:" + (l.categoria || "Sem categoria"); };
+  // Receita: junta pela descrição inteira (a 1ª palavra costuma ser igual: "Venda", "Rendimentos"),
+  // sem datas, números soltos e nomes de mês, para "Salário nov" e "Salário dez" ficarem na mesma linha.
+  const RE_MES_NOME = /\b(jan(eiro)?|fev(ereiro)?|marco|mar|abr(il)?|maio|mai|jun(ho)?|jul(ho)?|ago(sto)?|set(embro)?|out(ubro)?|nov(embro)?|dez(embro)?)\b/g;
+  function origemDe(l) {
+    const d = String(l.desc || "").trim();
+    if (!d) return { chave: "(sem descrição)", nome: "Sem descrição" };
+    const k = normName(d).replace(RE_MES_NOME, " ").replace(/[^a-z0-9]+/g, " ").replace(/\b\d+\b/g, " ").replace(/\s+/g, " ").trim();
+    return { chave: k || normName(d), nome: d };
+  }
   function lojasDoMes(catIds, ym) {
     const m = new Map(), ids = new Set(catIds);
-    summaryExpenses(ym).filter(l => ids.has(l.catId)).forEach(l => {
-      const lj = lojaDe(l);
+    const lista = drill && drill.rec ? summaryIncomes(ym).filter(l => ids.has(chaveCatRec(l))) : summaryExpenses(ym).filter(l => ids.has(l.catId));
+    lista.forEach(l => {
+      const lj = drill && drill.rec ? origemDe(l) : lojaDe(l);
       const x = m.get(lj.chave) || { chave: lj.chave, nomes: {}, total: 0, itens: [] };
       x.total += Number(l.cents); x.itens.push(l); x.nomes[lj.nome] = (x.nomes[lj.nome] || 0) + 1;
       m.set(lj.chave, x);
@@ -3918,21 +3942,24 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     m.forEach(x => { x.nome = Object.entries(x.nomes).sort((a, b) => b[1] - a[1])[0][0]; if (Object.keys(x.nomes).length > 1) x.nome += " e parecidos"; });
     return m;
   }
-  function abrirDrill(catIds, ym, titulo, grupo) {
-    drill = { catIds, titulo, grupo: !!grupo, ym, comp: prevMonthOf(ym), loja: "" };
+  function abrirDrill(catIds, ym, titulo, grupo, rec) {
+    drill = { catIds, titulo, grupo: !!grupo, rec: !!rec, ym, comp: prevMonthOf(ym), loja: "" };
     desenharDrill();
     if (!$("#dlg-drill").open) $("#dlg-drill").showModal();
   }
   function setaDiff(cur, old) {
-    if (!old && cur) return el("span", "drill-up", "novo");
-    if (old && !cur) return el("span", "drill-down", "sumiu");
+    // Na despesa, subir é ruim (vermelho); na receita, subir é bom (verde).
+    const sobe = drill && drill.rec ? "drill-down" : "drill-up", desce = drill && drill.rec ? "drill-up" : "drill-down";
+    if (!old && cur) return el("span", sobe, "novo");
+    if (old && !cur) return el("span", desce, "sumiu");
     const d = cur - old;
     if (!d) return el("span", "muted", "igual");
-    return el("span", d > 0 ? "drill-up" : "drill-down", `${d > 0 ? "▲" : "▼"} ${fmtBRL(Math.abs(d))}`);
+    return el("span", d > 0 ? sobe : desce, `${d > 0 ? "▲" : "▼"} ${fmtBRL(Math.abs(d))}`);
   }
   function desenharDrill() {
     if (!drill) return;
-    const ids = drill.catIds.filter(id => db.categorias.some(c => c.id === id));
+    const ids = drill.catIds.filter(id => String(id).startsWith("nome:") || db.categorias.some(c => c.id === id));
+    $("#dlg-drill").classList.toggle("is-receita", drill.rec);
     const cat = { ids, nome: drill.titulo };
     const body = $("#drill-body");
     body.replaceChildren();
@@ -3955,12 +3982,12 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       .sort((a, b) => ((cur.get(b) || {}).total || 0) - ((cur.get(a) || {}).total || 0) || ((old.get(b) || {}).total || 0) - ((old.get(a) || {}).total || 0));
     if (!chaves.length) { body.append(el("div", "empty-state", el("strong", "", "Nada nesta categoria nos dois meses"), "Troque o mês de comparação.")); return; }
     const t = el("table", "drill-table");
-    t.append(el("thead", "", el("tr", "", el("th", "", "Loja ou descrição"), el("th", "num", "Vezes"), el("th", "num", monthLabel(drill.ym)), el("th", "num", monthLabel(drill.comp)), el("th", "num", "Variação"))));
+    t.append(el("thead", "", el("tr", "", el("th", "", drill.rec ? "De onde veio" : "Loja ou descrição"), el("th", "num lj-vezes", "Vezes"), el("th", "num", monthLabel(drill.ym)), el("th", "num", monthLabel(drill.comp)), el("th", "num", "Variação"))));
     const tb = el("tbody");
     chaves.forEach(k => {
       const a = cur.get(k), b = old.get(k);
       const tr = el("tr", "loja" + (!a ? " sumiu" : ""),
-        el("td", "", (a || b).nome + " ›"), el("td", "num", String(a ? a.itens.length : 0)),
+        el("td", "", (a || b).nome + " ›"), el("td", "num lj-vezes", String(a ? a.itens.length : 0)),
         el("td", "num", fmtBRL(a ? a.total : 0)), el("td", "num", fmtBRL(b ? b.total : 0)), el("td", "num", setaDiff(a ? a.total : 0, b ? b.total : 0)));
       tr.tabIndex = 0; tr.setAttribute("role", "button"); tr.setAttribute("aria-label", `Abrir ${(a || b).nome}`);
       const abrir = () => { drill.loja = k; desenharDrill(); };
@@ -3969,7 +3996,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       tb.append(tr);
     });
     t.append(tb); body.append(t);
-    body.append(el("p", "muted text-xs m-0", "Clique numa loja para ver os lançamentos, o histórico de 12 meses e se é uma cobrança que se repete. \"Novo\" e \"sumiu\" comparam com o mês escolhido acima."));
+    body.append(el("p", "muted text-xs m-0", (drill.rec ? "Clique numa linha para ver os lançamentos, o histórico de 12 meses e se entra todo mês." : "Clique numa loja para ver os lançamentos, o histórico de 12 meses e se é uma cobrança que se repete.") + " \"Novo\" e \"sumiu\" comparam com o mês escolhido acima."));
   }
   function desenharLoja(cat, cur, old) {
     const body = $("#drill-body"), k = drill.loja;
@@ -4004,23 +4031,24 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       body.append(el("div", "drill-rec", `Compra parcelada: parcela ${p.n} de ${p.total}. Não é assinatura: termina sozinha.`));
     } else if (seguidos >= 3) {
       const media = Math.round(vals.slice(ini, fim + 1).reduce((s, v) => s + v.total, 0) / seguidos);
-      body.append(el("div", "drill-rec", el("strong", "", "Cobrança todo mês"), ` desde ${monthLabel(vals[ini].ym)}${ini === 0 ? " (ou antes)" : ""}: média de ${fmtBRL(media)} por mês, cerca de ${fmtBRL(media * 12)} por ano.`));
+      body.append(el("div", "drill-rec", el("strong", "", drill.rec ? "Entra todo mês" : "Cobrança todo mês"), ` desde ${monthLabel(vals[ini].ym)}${ini === 0 ? " (ou antes)" : ""}: média de ${fmtBRL(media)} por mês, cerca de ${fmtBRL(media * 12)} por ano.`));
     } else if (comCobr >= 3) {
       body.append(el("div", "drill-rec", `Aparece com frequência (${comCobr} dos últimos 12 meses), mas não todo mês.`));
     }
     // lançamentos do mês (e do mês comparado)
     const tabela = (titulo, itens) => {
       const t = el("table", "drill-table");
-      t.append(el("thead", "", el("tr", "", el("th", "", "Data"), el("th", "", "Descrição"), el("th", "", "Como pagou"), el("th", "num", "Valor"), el("th", "", ""))));
+      t.append(el("thead", "", el("tr", "", el("th", "", "Data"), el("th", "", "Descrição"), el("th", "", drill.rec ? "Entrou em" : "Como pagou"), el("th", "num", "Valor"), el("th", "", ""))));
       const tb = el("tbody");
       sortByDateDesc(itens.slice()).forEach(l => {
         const orig = db.lancamentos.find(x => x.id === l.id) || l;
         const k2 = l.cartaoId ? "Crédito · " + ((cartaoOf(l.cartaoId) || {}).nome || "cartão") : l.contaId ? ((contaOf(l.contaId) || {}).nome || "conta") : ({ pix: "Pix", debito: "Débito", dinheiro: "Dinheiro", debito_auto: "Débito automático" }[l.pagamento] || "—");
         const desc = el("span", "", (l.desc || "—") + (l.parcela ? ` (parcela ${l.parcela.n}/${l.parcela.total})` : "") + (l.diferidoParte ? " (parte diluída)" : "")
-          + (drill.grupo ? " · " + ((db.categorias.find(c => c.id === l.catId) || {}).nome || "") : ""));
+          + (drill.rec && l.competencia ? ` (referente a ${monthLabel(l.competencia)})` : "")
+          + (drill.grupo ? " · " + ((db.categorias.find(c => c.id === l.catId) || {}).nome || l.categoria || "") : ""));
         if (orig.revisar) desc.append(el("span", "tag-rev", "revisar"));
         const ed = el("button", "btn", "Editar"); ed.type = "button"; ed.dataset.variant = "ghost"; ed.dataset.size = "sm";
-        ed.addEventListener("click", () => openLanc(l.id));
+        ed.addEventListener("click", () => drill.rec ? openRec(l.id) : openLanc(l.id));
         const rv = el("button", "btn", orig.revisar ? "Revisado" : "Revisar"); rv.type = "button"; rv.dataset.variant = "ghost"; rv.dataset.size = "sm";
         rv.title = orig.revisar ? "Tirar a marca de revisar" : "Marcar para revisar depois";
         rv.addEventListener("click", () => {
@@ -4502,9 +4530,17 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     if (!lista.length) { box.append(el("p", "text-sm muted m-0", "Nenhuma receita neste mês.")); return; }
     lista.forEach(x => {
       const pct = totalInc ? Math.round((x.total / totalInc) * 100) : 0;
-      const row = el("div", "",
-        el("div", "row between text-sm mb-1", el("span", "", x.nome), el("span", "income", `${fmtBRL(x.total)} • ${pct}%`)),
+      const row = el("button", "cat-click",
+        el("div", "row between text-sm mb-1", el("span", "", x.nome), el("span", "income", `${fmtBRL(x.total)} • ${pct}% ›`)),
         el("div", "cat-bar", el("span")));
+      row.type = "button"; row.title = "Ver o que tem dentro";
+      row.setAttribute("aria-label", `${x.nome}: ${fmtBRL(x.total)}. Ver o que tem dentro`);
+      row.addEventListener("click", () => {
+        // Todas as categorias desta classificação, para a comparação incluir as que não tiveram entrada neste mês.
+        const ids = new Set(incs.filter(l => classeRecOf(l) === x.k).map(chaveCatRec));
+        db.categorias.forEach(c => { if (c.tipo === "receita" && !c.movimentacaoCapital && (REC_CLASSE_LABELS[c.classeRec] ? c.classeRec : "sem") === x.k) ids.add(c.id); });
+        abrirDrill([...ids], $("#resumo-mes").value || currentMonth, x.k === "sem" ? "Receitas sem classificação" : "Receitas: " + x.nome, true, true);
+      });
       const bar = row.querySelector(".cat-bar > span");
       bar.style.width = pct + "%";
       bar.style.background = "var(--ui-rec)";
@@ -4516,8 +4552,8 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     box.replaceChildren();
     const byCat = {};
     incs.forEach(l => {
-      const key = l.catId || ("nome:" + (l.categoria || "Sem categoria"));
-      if (!byCat[key]) byCat[key] = { nome: l.catId ? (db.categorias.find(c => c.id === l.catId) || {}).nome || l.categoria : l.categoria, total: 0 };
+      const key = chaveCatRec(l);
+      if (!byCat[key]) byCat[key] = { key, nome: l.catId ? (db.categorias.find(c => c.id === l.catId) || {}).nome || l.categoria : l.categoria, total: 0 };
       byCat[key].total += Number(l.cents);
     });
     const cats = Object.values(byCat).filter(x => x.nome).sort((a, b) => b.total - a.total);
@@ -4528,14 +4564,18 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
         "Adicione uma receita para ver a divisão por categoria."));
       return;
     }
+    const ym = $("#resumo-mes").value || currentMonth;
     cats.forEach(x => {
       const pct = totalInc ? Math.round((x.total / totalInc) * 100) : 0;
-      const row = el("div", "",
+      const row = el("button", "cat-click",
         el("div", "row between text-sm mb-1",
           el("span", "", x.nome),
-          el("span", "income", `${fmtBRL(x.total)} • ${pct}%`)),
+          el("span", "income", `${fmtBRL(x.total)} • ${pct}% ›`)),
         el("div", "cat-bar", el("span"))
       );
+      row.type = "button"; row.title = "Ver o que tem dentro";
+      row.setAttribute("aria-label", `${x.nome}: ${fmtBRL(x.total)}. Ver o que tem dentro`);
+      row.addEventListener("click", () => abrirDrill([x.key], ym, x.nome, false, true));
       const bar = row.querySelector(".cat-bar > span");
       bar.style.width = pct + "%";
       bar.style.background = "var(--ui-rec)";
