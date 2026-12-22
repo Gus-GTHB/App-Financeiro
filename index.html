@@ -5486,15 +5486,15 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     $("#btn-save-lanc-outra").hidden = true;
     $("#lanc-pes-fs").hidden = false;
     lancPesParte = "tudo"; $("#lanc-pes-v").value = "";
-    $("#lanc-pes-on").checked = !!delaG.length;
-    lancPesFill(delaG[0] && delaG[0].pessoaId);
+    $("#lanc-pes-on").checked = !!(delaG.length || first.pessoaId);
+    lancPesFill((delaG[0] && delaG[0].pessoaId) || first.pessoaId);
     if (delaG.length) { lancPesParte = elaG === Math.round(total / 2) ? "metade" : "valor"; $("#lanc-pes-v").value = inputCents(elaG); }
     lancPesUI();
     $("#lanc-pag-lembra").hidden = true;
     lancHist = null; lancCatManual = true;
     $("#lanc-cat-sug").replaceChildren();
     setPagFields(first);
-    buildCatOptionsSimple(first.pessoaId ? "pes:" + first.pessoaId : (first.catId || ""));
+    buildCatOptionsSimple(first.pessoaId ? "" : (first.catId || ""));
     updateAutoFields();
     const note = $("#lanc-group-note");
     note.textContent = `As mudanças valem para todas as ${members.length} parcela(s) desta compra. As parcelas são refeitas a partir da data da compra.`;
