@@ -1495,7 +1495,7 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
 .pat-col .area { flex: 1; width: 100%; display: flex; flex-direction: column; }
 .pat-col .pos, .pat-col .neg { flex: 1; display: flex; width: 100%; }
 .pat-col .pos { align-items: flex-end; } .pat-col .neg { align-items: flex-start; }
-.pat-col .barra { width: 100%; border-radius: 4px 4px 0 0; background: var(--accent); min-height: 2px; }
+.pat-col .barra { width: 100%; border-radius: 4px 4px 0 0; background: var(--ui-income); min-height: 2px; }
 .pat-col .neg .barra { border-radius: 0 0 4px 4px; background: var(--ui-expense); }
 .pat-col .rot { font-size: 11px; color: var(--ui-muted); white-space: nowrap; }
 .pat-col .val { font-size: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -9160,7 +9160,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     const cartao = cartaoAberto(d);
     const pt = pessoasTotais(d, "compra");
     const tem = dinheiro + investido + previdencia + bens + pt.receber, deve = dividas + cartao + pt.devo;
-    return { dinheiro, investido, previdencia, bens, dividas, cartao, receber: pt.receber, devoPessoas: pt.devo, tem, deve, liquido: tem - deve, temDados: ativas.length > 0 || bens > 0 || deve > 0 || pt.receber > 0 };
+    return { dinheiro, investido, previdencia, bens, dividas, cartao, receber: pt.receber, devoPessoas: pt.devo, tem, deve, liquido: tem - deve, temAtivo: ativas.length > 0 || bens > 0, temDados: ativas.length > 0 || bens > 0 || deve > 0 || pt.receber > 0 };
   }
   // Despesas ligadas ao bem.
   const bemLancs = (id) => db.lancamentos.filter(l => l.tipo === "despesa" && l.bemId === id);
@@ -9203,7 +9203,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     tot.replaceChildren(
       el("div", "text-xs muted font-semibold", "Patrimônio líquido hoje"),
       el("div", "contas-total-valor mt-1 " + (p.liquido < 0 ? "expense" : ""), fmtSigned(p.liquido)),
-      antes.temDados ? el("p", "text-sm m-0 mt-1 " + (varMes < 0 ? "expense" : "income"), `${varMes < 0 ? "▼" : "▲"} ${fmtBRL(Math.abs(varMes))} desde o fim de ${monthLabel(shiftMonth(currentMonth, -1))}`) : "",
+      antes.temAtivo || (!p.temAtivo && antes.temDados) ? el("p", "text-sm m-0 mt-1 " + (varMes < 0 ? "expense" : "income"), `${varMes < 0 ? "▼" : "▲"} ${fmtBRL(Math.abs(varMes))} desde o fim de ${monthLabel(shiftMonth(currentMonth, -1))}`) : "",
       el("div", "pat-linhas mt-3",
         ...linha("Dinheiro em contas", p.dinheiro), ...linha("Investimentos", p.investido, "invest"), ...(p.previdencia ? linha("Previdência (longo prazo)", p.previdencia, "invest") : []), ...linha("Bens", p.bens),
         ...(p.receber ? linha("A receber de pessoas", p.receber) : []),
@@ -9249,7 +9249,8 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     box.replaceChildren();
     const meses = []; for (let i = 11; i >= 0; i--) meses.push(shiftMonth(currentMonth, -i));
     let pts = meses.map(m => { const d = m === currentMonth ? todayISO() : fimDoMes(m); return Object.assign({ m }, patrimonioEm(d)); });
-    const primeiro = pts.findIndex(x => x.temDados);
+    // Começa no primeiro mês com conta ou bem: antes disso só existiriam as dívidas, e o gráfico ficava negativo sem sentido.
+    const comAtivo = pts.findIndex(x => x.temAtivo), primeiro = comAtivo >= 0 ? comAtivo : pts.findIndex(x => x.temDados);
     if (primeiro < 0) { box.append(el("p", "text-sm muted m-0", "Cadastre contas, bens ou dívidas para ver o gráfico.")); return; }
     pts = pts.slice(primeiro);
     const maxPos = Math.max(0, ...pts.map(x => x.liquido)), maxNeg = Math.max(0, ...pts.map(x => -x.liquido));
