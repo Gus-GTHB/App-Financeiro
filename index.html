@@ -1536,6 +1536,12 @@ details.ct-tipo[open] > summary .ct-chev { transform: rotate(90deg); }
 .ct-pop button[disabled] { opacity: .5; cursor: default; }
 .aviso-est { display: flex; gap: .75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; border: 1px solid var(--ui-border, #d7dce5); background: #f4f6fa; border-radius: 12px; padding: .7rem .9rem; margin-bottom: 1rem; font-size: .92rem; }
 .aviso-est-bt { display: flex; gap: .5rem; }
+:root[data-mode="dark"] .aviso-est { background: #1e293b; }
+.pend-item { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .45rem 0; border-bottom: 1px solid var(--ui-border); }
+.pend-item:last-child { border-bottom: 0; }
+.pend-item > div { min-width: 0; overflow-wrap: anywhere; }
+.pend-item > button { flex: none; }
+.aviso-est-bt { flex-wrap: wrap; }
 .ct-undo { position: fixed; left: 50%; bottom: 1.1rem; transform: translateX(-50%); background: #141821; color: #fff; border-radius: 12px; padding: .6rem .75rem .6rem 1rem; display: flex; gap: .75rem; align-items: center; box-shadow: 0 10px 30px rgba(0,0,0,.25); z-index: 70; max-width: calc(100vw - 1.5rem); font-size: .9rem; }
 .ct-undo button { background: none; border: 0; color: #fda4af; font-weight: 700; cursor: pointer; min-height: 2.2rem; }
 .ct-migr { border: 1px solid #fcd34d; background: #fffbeb; color: #78350f; border-radius: 12px; padding: .75rem .9rem; margin-bottom: .75rem; font-size: .88rem; }
@@ -1685,6 +1691,10 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
 </header>
 
 <main class="shell-container shell-section">
+  <div id="aviso-protegido" class="aviso-est" role="alert" hidden>
+    <span><b>Não consegui abrir seus dados. Nada foi apagado.</b> O app está vazio e não salva nada por enquanto, para não gravar por cima do que é seu. Baixe uma cópia e, se tiver um backup, restaure por aqui.</span>
+    <span class="aviso-est-bt"><button type="button" id="prot-baixar" class="btn btn-primary">Baixar cópia dos dados</button><button type="button" id="prot-restaurar" class="btn" data-variant="outline">Restaurar backup</button></span>
+  </div>
   <div id="aviso-estrutura" class="aviso-est" role="status" hidden>
     <span id="aviso-estrutura-t"></span>
     <span class="aviso-est-bt"><button type="button" id="aviso-estrutura-ok" class="btn btn-primary">Entendi</button><button type="button" id="aviso-estrutura-undo" class="btn">Desfazer tudo</button></span>
@@ -1785,14 +1795,10 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       <div class="panel p-4">
         <div class="row between items-center mb-1">
           <h3 class="text-base font-semibold m-0">Próximos passos</h3>
-          <span class="badge" data-variant="secondary" id="badge-progress">Progresso</span>
+          <span class="badge" data-variant="secondary" id="badge-progress">Em dia</span>
         </div>
-        <p class="muted text-xs mb-3">Use o módulo de despesas já configurado: registre lançamentos e acompanhe os totais.</p>
-        <ol class="stack gap-2 text-sm" style="padding-left:1.1rem;">
-          <li>Registrar a despesa do dia com data, categoria, valor e observação opcional.</li>
-          <li>Conferir os lançamentos do período e os totais por classificação, grupo e categoria.</li>
-          <li>Ajustar nomes ou categorias existentes somente se necessário.</li>
-        </ol>
+        <p class="muted text-xs mb-3">O que está esperando você hoje, somando todos os meses.</p>
+        <div id="pend-lista" class="stack gap-2 text-sm"></div>
         <div class="row between text-sm mt-4"><span>Despesas no mês</span><span class="badge" id="step-lanc" data-variant="outline">0</span></div>
         <div class="row gap-2 mt-4 no-print">
           <button class="btn" id="btn-go-novo">Registrar despesa</button>
@@ -3106,12 +3112,40 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     try {
       const raw = localStorage.getItem(KEY);
       if (raw) {
-        db = JSON.parse(raw);
-        normalizarDb();
+        try { abrirDados(raw); } catch (e) { protegerDados(raw, e); return; }
+        if (migrou) save();
         return;
       }
-    } catch (e) { /* ignore corrupted */ }
+    } catch (e) { /* navegador sem armazenamento */ }
     novoDb();
+    save();
+  }
+  // ---------- MVP 59: abrir sem risco de perder dados ----------
+  // Os dados são preparados numa cópia e só passam a valer se tudo der certo. Se der erro, o que
+  // está salvo não é tocado: o app abre vazio, em modo protegido, e não grava nada até a pessoa
+  // restaurar um backup (a cópia original continua guardada em RECUPERAR_KEY).
+  const RECUPERAR_KEY = KEY + "-recuperar";
+  let migrando = false, migrou = false, protegido = null;
+  const COLECOES = ["grupos", "categorias", "lancamentos", "cartoes", "contas", "faturas", "importacoes", "pulados", "transfs", "bens", "dividas", "pessoas", "rendimentos"];
+  function abrirDados(texto) {
+    const novo = JSON.parse(texto), antes = db;
+    if (!novo || typeof novo !== "object" || Array.isArray(novo)) throw new Error("Os dados salvos não têm o formato esperado.");
+    COLECOES.forEach(k => { if (novo[k] != null && !Array.isArray(novo[k])) throw new Error(`A lista "${k}" não tem o formato esperado.`); });
+    db = novo; migrando = true; migrou = false;
+    try { normalizarDb(); } catch (e) { db = antes; throw e; } finally { migrando = false; }
+  }
+  function protegerDados(texto, erro) {
+    protegido = { texto, erro: String((erro && erro.message) || erro), baixou: false };
+    clearTimeout(nuvem.timer); nuvem.timer = null;
+    novoDb();
+    mostrarProtegido();
+  }
+  function mostrarProtegido() {
+    $("#aviso-protegido").hidden = !protegido;
+    pillNuvem(nuvem.pill || "local");
+  }
+  function guardarOriginal() {
+    try { localStorage.setItem(RECUPERAR_KEY, protegido.texto); return true; } catch (e) { return protegido.baixou; }
   }
   function normalizarDb() {
         db.grupos = Array.isArray(db.grupos) ? db.grupos : [];
@@ -3136,7 +3170,6 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     loadBudgetStructure();
     loadReceitaCats();
     aplicarClasseRecPadrao();
-    save();
   }
   // Ajustes de uma vez só em dados já existentes.
   function migrar() {
@@ -3422,6 +3455,8 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     renderAll();
   };
   function save() {
+    if (migrando) { migrou = true; return true; } // só grava depois que todos os ajustes derem certo
+    if (protegido) { toast("Nada foi salvo: seus dados estão protegidos. Veja o aviso no topo.", "error"); return false; }
     if (nuvem.estado === "nuvem") { agendarNuvem(); return true; }
     if (nuvem.iniciado) nuvem.editouAntes = true;
     try {
@@ -3448,6 +3483,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     nuvem.pill = est;
     const p = document.getElementById("storage-pill");
     if (!p) return;
+    if (protegido) { p.textContent = "⚠️ Não consegui abrir seus dados. Nada foi apagado."; return; }
     p.textContent = {
       local: "🔒 Dados salvos apenas neste navegador/dispositivo",
       conectando: "⏳ Carregando seus dados do Claude…",
@@ -3501,6 +3537,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     nuvem.timer = setTimeout(() => { nuvem.timer = null; gravarNuvem(); }, 700);
   }
   async function gravarNuvem() {
+    if (protegido) return;
     if (nuvem.gravando) { nuvem.denovo = true; return; }
     nuvem.gravando = true; nuvem.denovo = false;
     const json = JSON.stringify(db);
@@ -3530,9 +3567,12 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     if (!d || d.device === nuvem.device || d.rev === nuvem.rev || nuvem.gravando || nuvem.timer) return;
     lerEstado(d).then(obj => {
       if (nuvem.gravando || nuvem.timer) return;
-      db = obj; normalizarDb();
+      const texto = JSON.stringify(obj);
       nuvem.partes = d.partes.slice(); nuvem.rev = d.rev; nuvem.savedAt = d.savedAt;
       fatDraft = null;
+      try { abrirDados(texto); } catch (e) { protegerDados(texto, e); renderAll(); return; }
+      protegido = null; mostrarProtegido();
+      if (migrou) save();
       renderAll();
       toast("Dados atualizados com o que foi salvo em outro aparelho.");
     }).catch(() => { /* tenta na próxima mudança */ });
@@ -3571,22 +3611,31 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
         if (pend && pend.json && (!meta.savedAt || pend.savedAt > meta.savedAt)) obj = JSON.parse(pend.json);
         else obj = await lerEstado(meta);
         nuvem.partes = Array.isArray(meta.partes) ? meta.partes.slice() : []; nuvem.rev = meta.rev; nuvem.savedAt = meta.savedAt;
-        if (temLocal && localAtual !== JSON.stringify(obj)) {
-          // Este aparelho tinha dados próprios: guarda à parte, sem misturar.
-          try { localStorage.setItem(ANTIGO_KEY, localAtual); } catch (e) { /* ignore */ }
-          setTimeout(() => toast("Este aparelho tinha dados próprios no navegador. Usei os dados da sua conta do Claude; os do navegador ficaram guardados à parte."), 300);
+        const texto = JSON.stringify(obj);
+        try { abrirDados(texto); } catch (e) {
+          nuvem.estado = "nuvem"; protegerDados(texto, e);
+          fatDraft = null; renderAll(); return;
         }
-        try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
-        db = obj; normalizarDb();
+        const mudou = migrou;
+        protegido = null; mostrarProtegido();
+        let guardou = true;
+        if (temLocal && localAtual !== texto) {
+          // Este aparelho tinha dados próprios: guarda à parte, sem misturar.
+          try { localStorage.setItem(ANTIGO_KEY, localAtual); } catch (e) { guardou = false; }
+          if (guardou) setTimeout(() => toast("Este aparelho tinha dados próprios no navegador. Usei os dados da sua conta do Claude; os do navegador ficaram guardados à parte."), 300);
+        }
+        // Só apaga do navegador depois que a cópia à parte foi guardada.
+        if (guardou) { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
         nuvem.estado = "nuvem";
-        if (pend && obj && pend.json === JSON.stringify(obj)) gravarNuvem(); else pillNuvem("ok");
+        if (mudou || (pend && pend.json === texto)) gravarNuvem(); else pillNuvem("ok");
       } else {
         const fonte = pend && pend.json ? pend.json : temLocal ? localAtual : null;
         nuvem.estado = "nuvem";
         if (fonte) {
           // Primeira vez: copia os dados do navegador e só apaga daqui depois de conferir a cópia.
           pillNuvem("salvando");
-          db = JSON.parse(fonte); normalizarDb();
+          try { abrirDados(fonte); } catch (e) { protegerDados(fonte, e); fatDraft = null; renderAll(); return; }
+          protegido = null; mostrarProtegido();
           const json = JSON.stringify(db);
           await escreverEstado(json);
           const conf = await colNuvem().doc("meta").get();
@@ -3832,7 +3881,6 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     renderMovMes(ym, totalInc, totalExp);
 
     $("#step-lanc").textContent = exp.length;
-    $("#badge-progress").textContent = exp.length ? "Em andamento" : "Começar";
     $("#badge-period-count").textContent = exp.length;
 
     const rl = $("#resumo-list");
@@ -5594,7 +5642,8 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     buildCatOptionsSimple(first.pessoaId ? "" : (first.catId || ""));
     updateAutoFields();
     const note = $("#lanc-group-note");
-    note.textContent = `As mudanças valem para todas as ${members.length} parcela(s) desta compra. As parcelas são refeitas a partir da data da compra.`;
+    note.textContent = `As mudanças valem para todas as ${members.length} parcela(s) desta compra. As parcelas são refeitas a partir da data da compra.` +
+      (Number(p.n) > 1 ? ` Esta compra está no app a partir da parcela ${p.n}; as anteriores não são criadas.` : "");
     note.hidden = false;
     clearErrors(["err-lanc-valor", "err-lanc-data", "err-lanc-cat", "err-lanc-parc-total", "err-lanc-parc-n"]);
     lancChips(); lancPrev();
@@ -5793,7 +5842,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       else if (editingRecId) { const o0 = db.lancamentos.find(x => x.id === editingRecId); if (o0 && o0.acerto && o0.pessoaId === pessoaRec) { nova.acerto = o0.acerto; if (o0.acertoObs) nova.acertoObs = o0.acertoObs; } }
     }
     comDif(nova, difR);
-    if (editingRecId) { const old = db.lancamentos.find(x => x.id === editingRecId); if (old && old.importId) nova.importId = old.importId; }
+    if (editingRecId) { const old = db.lancamentos.find(x => x.id === editingRecId); if (old && old.importId) nova.importId = old.importId; if (old && old.importLote) nova.importLote = old.importLote; }
     applyConta(nova, $("#rec-conta").value);
     if (!editingRecId && $("#rec-conta").value) db.config.ultimaContaRec = $("#rec-conta").value;
     if (editingRecId) db.lancamentos = prev.map(x => (x.id === editingRecId ? nova : x));
@@ -5857,18 +5906,44 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       const antigas = grupoEditado ? groupMembers(grupoEditado) : [];
       const groupId = grupoEditado || "p" + Date.now() + Math.floor(Math.random() * 1000);
       const contaSel = $("#lanc-conta").value;
-      const novas = parts.map((cents, i) => comPessoa(applyConta(applyPag({
-        id: antigas[i] ? antigas[i].id : "l" + Date.now() + "_" + i + Math.floor(Math.random() * 1000),
-        tipo: "despesa", cents, data: dataParcelaLanc(data, i, pag.pagamento === "credito" ? cartaoOf(pag.cartaoId) : null), catId, desc, budget,
-        parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: dividir ? total - elaTotal : total, dataCompra: data }
-      }, pag), contaSel)));
       const antigasDela = grupoEditado ? groupMembers(grupoEditado + "e").filter(x => x.pessoaId && x.divisao) : [];
+      // Cada parcela é refeita em cima da antiga de mesmo número: assim ela continua ligada à importação
+      // (importId/importLote), e o Desfazer e a próxima fatura ainda a reconhecem.
+      const porN = (lista) => new Map(lista.map(x => [Number(x.parcela.n), x]));
+      const antPorN = porN(antigas), delaPorN = porN(antigasDela);
+      const p0 = antigas[0] ? antigas[0].parcela : null, ini = p0 ? Math.max(1, Number(p0.n) || 1) : 1;
+      if (n < ini) { $("#err-lanc-parc-n").textContent = `Esta compra está no app a partir da parcela ${ini}. Escolha pelo menos ${ini} parcelas.`; return; }
+      const valorMeu = dividir ? total - elaTotal : total;
+      const mesmoValor = (lista, v) => !!lista[0] && Number(lista[0].parcela.total) === n && Number(lista[0].parcela.valorTotal) === v;
+      const mantemMeu = mesmoValor(antigas, valorMeu), mantemDela = mesmoValor(antigasDela, elaTotal);
+      const mesmaData = (a) => !!p0 && data === (normDateMonth(p0.dataCompra) ? p0.dataCompra : antigas[0].data) &&
+        (a.pagamento || "") === (pag.pagamento || "") && (a.cartaoId || "") === (pag.cartaoId || "");
+      const loteNovas = antigas.length ? antigas[antigas.length - 1].importLote : "";
+      const novas = parts.map((cents, i) => {
+        const a = antPorN.get(i + 1);
+        const o = comPessoa(applyConta(applyPag(Object.assign({}, a, {
+          id: a ? a.id : "l" + Date.now() + "_" + i + Math.floor(Math.random() * 1000),
+          tipo: "despesa", cents: a && mantemMeu ? a.cents : cents,
+          data: a && mesmaData(a) ? a.data : dataParcelaLanc(data, i, pag.pagamento === "credito" ? cartaoOf(pag.cartaoId) : null), catId, desc, budget,
+          parcela: { grupo: groupId, n: i + 1, total: n, valorTotal: valorMeu, dataCompra: data }
+        }), pag), contaSel));
+        if (!mantemMeu) delete o.ajuste;
+        if (!dividir) delete o.divisao;
+        if (!a && loteNovas) o.importLote = loteNovas;
+        return o;
+      }).filter(o => o.parcela.n >= ini);
       const divG = (antigasDela[0] && antigasDela[0].divisao) || divId;
       if (dividir) novas.forEach(x => { x.divisao = divG; });
-      const dela = dividir ? splitInstallments(elaTotal, n).map((cents, i) => Object.assign({}, novas[i], {
-        id: antigasDela[i] ? antigasDela[i].id : "l" + Date.now() + "e" + i + Math.floor(Math.random() * 1000), cents, catId: "", budget: null, pessoaId: px.id, divisao: divG,
-        parcela: Object.assign({}, novas[i].parcela, { grupo: groupId + "e", valorTotal: elaTotal })
-      })) : [];
+      const dela = dividir ? novas.map((nv) => {
+        const i = nv.parcela.n - 1, v = delaPorN.get(nv.parcela.n);
+        const o = Object.assign({}, nv, { id: v ? v.id : "l" + Date.now() + "e" + i + Math.floor(Math.random() * 1000),
+          cents: v && mantemDela ? v.cents : splitInstallments(elaTotal, n)[i], catId: "", budget: null, pessoaId: px.id, divisao: divG,
+          parcela: Object.assign({}, nv.parcela, { grupo: groupId + "e", valorTotal: elaTotal }) });
+        delete o.importId; delete o.ajuste;
+        if (v && v.importId) o.importId = v.importId;
+        if (v && v.ajuste && mantemDela) o.ajuste = v.ajuste;
+        return o;
+      }) : [];
       const prevLancs = db.lancamentos.slice();
       if (!editingLancId) db.config.ultimoPag = { pagamento: pag.pagamento || "", cartaoId: pag.cartaoId || "", contaId: $("#lanc-conta").value };
       db.lancamentos = (grupoEditado
@@ -5886,7 +5961,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       $("#filtro-mes").value = ym;
       $("#dlg-lanc").close();
       renderAll();
-      toast(grupoEditado ? `Compra parcelada atualizada: ${n} parcelas.` : `${n} parcelas registradas com sucesso.`);
+      toast(grupoEditado ? `Compra parcelada atualizada: ${novas.length} parcelas.` : `${n} parcelas registradas com sucesso.`);
       editingGroupId = null;
       editingLancId = null;
       if (outra && !grupoEditado) lancOutraReabre(data);
@@ -8613,7 +8688,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       ir: ["Abrir Patrimônio", () => irPara("patrimonio")] });
     const pes = (db.pessoas || []).filter(p => !ehTrabalho(p) && pessoaSaldo(p, fim, "data") !== 0);
     if ((db.pessoas || []).filter(p => !ehTrabalho(p)).length) itens.push({ k: "pessoas", t: "Acertos com pessoas conferidos", d: pes.length ? `${pes.length} pessoa(s) com saldo em aberto em 31/12.` : "Tudo acertado em 31/12.",
-      ir: ["Abrir Contas", () => irPara("contas", () => $("#pessoas-panel").scrollIntoView({ behavior: "smooth" }))] });
+      ir: ["Abrir Pessoas", () => irPara("pessoas")] });
     const metas = db.categorias.filter(c => c.tipo === "despesa" && c.meta).length;
     itens.push({ k: "metas", t: `Metas de ${prox} definidas`, d: metas ? `${metas} categoria(s) com meta. Confira se valem para ${prox}.` : "Nenhuma meta ainda. O app sugere valores pela média dos últimos meses.",
       ir: ["Abrir Metas", () => { setResumoMonth(prox + "-01"); irPara("metas"); }] });
@@ -9759,6 +9834,58 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     $("#filtro-mes").value = ""; $("#filtro-mes").dispatchEvent(new Event("input"));
     $("#filtro-cat").value = SEM_CAT_ID; renderLancList();
   });
+  // ---------- MVP 59: "Próximos passos" mostra pendências de verdade ----------
+  // Cada item: {t: texto, d: detalhe, ir: [botão, ação]}. Some sozinho quando a pendência é resolvida.
+  function pendenciasGerais() {
+    const hoje = todayISO(), itens = [];
+    const sem = db.lancamentos.filter(l => l.tipo === "despesa" && l.catId === SEM_CAT_ID);
+    if (sem.length) itens.push({ t: `${sem.length} despesa(s) sem categoria`, d: `Somam ${fmtBRL(sem.reduce((s, l) => s + (Number(l.cents) || 0), 0))}.`,
+      ir: ["Classificar", () => $("#semcat-ver").click()] });
+    // Última fatura fechada de cada cartão: importada = alguma linha dela veio de um arquivo (lançada ou deixada de fora).
+    db.cartoes.filter(temCiclo).forEach(k => {
+      let ym = ymMais(hoje.slice(0, 7), 2);
+      while (fechaDe(k, ym) > hoje) ym = ymMais(ym, -1);
+      const daFatura = (x) => x.cartaoId === k.id && mesFatura(k, x.data) === ym;
+      const compras = db.lancamentos.filter(l => l.tipo === "despesa" && l.pagamento === "credito");
+      if (compras.concat(db.pulados).some(x => x.importId && daFatura(x))) return;
+      // Quem lança as compras do cartão à mão, sem nunca ter importado, não recebe este aviso.
+      if (!db.importacoes.some(h => h.cartaoId === k.id) && compras.some(daFatura)) return;
+      const f = periodoFatura(k, ym);
+      itens.push({ t: `Importar a fatura ${k.nome} de ${monthLabel(ym)}`, d: `Fechou em ${fmtDate(f.fecha)} e vence em ${fmtDate(f.venc)}.`,
+        ir: ["Importar", () => irPara("contas", () => openImport("cartao:" + k.id))] });
+    });
+    // Extrato: só para contas que já usam a importação. A folga de 7 dias cobre fim de mês sem movimento.
+    const inicioMes = hoje.slice(0, 7) + "-01";
+    db.contas.filter(c => !c.foraTotais && c.tipo !== "investimento").forEach(c => {
+      const ult = db.importacoes.filter(h => h.contaId === c.id).map(h => h.ate).filter(Boolean).sort().pop();
+      if (ult && ult < maisDias(inicioMes, -7)) itens.push({ t: `Importar o extrato ${c.nome}`, d: `O último importado vai até ${fmtDate(ult)}.`,
+        ir: ["Importar", () => irPara("contas", () => openImport(c.id))] });
+    });
+    const rev = db.lancamentos.filter(l => l.revisar);
+    if (rev.length) {
+      const mes = rev.map(l => normDateMonth(l.data)).sort()[0];
+      itens.push({ t: `${rev.length} lançamento(s) marcado(s) para revisar`, d: `O mais antigo é de ${monthLabel(mes)}.`,
+        ir: ["Ver", () => irPara("lancamentos", () => { $("#filtro-mes").value = mes; $("#filtro-mes").dispatchEvent(new Event("input")); })] });
+    }
+    const saldos = db.pessoas.filter(p => !ehTrabalho(p)).map(p => [p, pessoaSaldo(p, hoje, "data")]);
+    const abre = (l) => ["Abrir", () => { pesSel = l[0][0].id; pesFiltro = "todos"; irPara("pessoas"); }];
+    const nomes = (l) => l.map(([p, v]) => `${p.nome}: ${fmtBRL(Math.abs(v))}`).join(" · ");
+    const devem = saldos.filter(x => x[1] > 0), devo = saldos.filter(x => x[1] < 0);
+    if (devem.length) itens.push({ t: "Receber de " + (devem.length === 1 ? devem[0][0].nome : `${devem.length} pessoas`), d: nomes(devem) + ".", ir: abre(devem) });
+    if (devo.length) itens.push({ t: "Pagar " + (devo.length === 1 ? devo[0][0].nome : `${devo.length} pessoas`), d: nomes(devo) + ".", ir: abre(devo) });
+    if (/-(12|01)-/.test(hoje) && db.lancamentos.length) {
+      const { ano, feitos } = viradaDados(), vir = itensVirada(), falta = vir.filter(i => !feitos[i.k]).length;
+      if (falta) itens.push({ t: `Virada do ano ${ano}: falta(m) ${falta} de ${vir.length} itens`, d: "O passo a passo para começar o ano com tudo conferido.", ir: ["Abrir", () => irPara("virada")] });
+    }
+    return itens;
+  }
+  function renderPendencias() {
+    const itens = pendenciasGerais();
+    $("#badge-progress").textContent = itens.length ? `${itens.length} pendência${itens.length > 1 ? "s" : ""}` : "Em dia";
+    $("#pend-lista").replaceChildren(...(itens.length ? itens.map(i => el("div", "pend-item",
+      el("div", "", el("div", "font-medium", i.t), el("div", "text-xs muted", i.d)), btnPat(i.ir[0], "outline", i.ir[1])))
+      : [el("p", "muted m-0", db.lancamentos.length ? "Nada pendente. Está tudo em dia." : "Nada pendente. Comece registrando uma despesa ou importando um extrato na aba Contas.")]));
+  }
   function renderAll() {
     db = db || { grupos: [], categorias: [], lancamentos: [] };
     if (!Array.isArray(db.cartoes)) db.cartoes = [];
@@ -9775,6 +9902,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     aplicarCores();
     renderAvisoEstrutura();
     renderSemCat();
+    renderPendencias();
     renderContas();
     renderPessoas();
     refreshPagFilter();
@@ -10139,6 +10267,9 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
         vazio: vazio,
         observacao: vazio ? "Backup vazio: nenhum dado estava salvo neste navegador no momento da exportação." : undefined,
         cores: data.config && data.config.cores ? data.config.cores : undefined,
+        // MVP 59: configurações (Virada do ano, nome no Pix, lojas lembradas, último pagamento…) e ajustes já feitos.
+        config: data.config || {},
+        migracoes: data.migracoes || {},
         colecoes: {
           grupos: data.grupos,
           categorias: data.categorias,
@@ -10177,7 +10308,7 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
         reparsed.colecoes[c].length === data[c].length &&
         reparsed.contagens[c] === data[c].length
       ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos, cartoes: data.cartoes, contas: data.contas, faturas: data.faturas, importacoes: data.importacoes, pulados: data.pulados, transfs: data.transfs, bens: data.bens, dividas: data.dividas, pessoas: data.pessoas, rendimentos: data.rendimentos });
-      if (!ok) throw new Error("validação falhou");
+      if (!ok || JSON.stringify(reparsed.config) !== JSON.stringify(data.config || {})) throw new Error("validação falhou");
       const senha = await pedirSenha({ titulo: "Proteger o backup com senha",
         msg: "O arquivo sai criptografado: sem a senha, ninguém consegue ler. Guarde a senha num lugar seguro, porque sem ela não dá para recuperar o backup.", confirmar: true });
       if (senha === null) { status.textContent = "Exportação cancelada. Nenhum arquivo foi salvo."; return; }
@@ -10189,7 +10320,18 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       status.textContent = "Falha ao ler ou gerar o backup. Nenhum arquivo foi baixado. Tente novamente.";
     }
   }
-  $("#btn-export-backup").addEventListener("click", exportBackup);
+  $("#btn-export-backup").addEventListener("click", () => {
+    if (protegido) { toast('Não há o que exportar agora. Use "Baixar cópia dos dados", no aviso do topo.', "error"); return; }
+    exportBackup();
+  });
+  $("#prot-baixar").addEventListener("click", async () => {
+    if (!protegido) return;
+    const p = protegido;
+    try {
+      if (await saveFile("financas-copia-dos-dados-" + todayISO() + ".json", p.texto, "application/json") === "saved") p.baixou = true;
+    } catch (e) { toast("Não foi possível baixar a cópia. Tente novamente.", "error"); }
+  });
+  $("#prot-restaurar").addEventListener("click", () => $("#btn-import-backup").click());
 
   // ---------- Importar backup ----------
   // Lê um JSON gerado por "Exportar backup", valida e, após confirmação,
@@ -10227,7 +10369,11 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
     if (Array.isArray(col.dividas)) dados.dividas = col.dividas;
     if (Array.isArray(col.pessoas)) dados.pessoas = col.pessoas;
     if (Array.isArray(col.rendimentos)) dados.rendimentos = col.rendimentos;
-    if (b.cores && typeof b.cores === "object") dados.config = Object.assign({}, db.config, { cores: b.cores });
+    const ehObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+    if (ehObj(b.config)) {
+      dados.config = b.config;
+      if (ehObj(b.migracoes)) dados.migracoes = b.migracoes;
+    } else if (b.cores && typeof b.cores === "object") dados.config = Object.assign({}, db.config, { cores: b.cores });
     return { backup: b, dados };
   }
   function importBackupFile(file) {
@@ -10256,18 +10402,25 @@ valor-oculto > .valor-borrado { display: inline-block; white-space: nowrap; }
       if (dt && !isNaN(dt)) quando = ` exportado em ${dt.toLocaleString("pt-BR")}`;
       const msg = `Backup${quando}.\n\n` +
         `Ele contém ${d.lancamentos.length} lançamento(s), ${d.categorias.length} categoria(s) e ${d.grupos.length} grupo(s).\n\n` +
-        `Os dados atuais deste navegador (${db.lancamentos.length} lançamento(s)) serão SUBSTITUÍDOS. ` +
-        `Se quiser guardar os dados atuais, cancele e use "Exportar backup" antes.`;
+        (protegido
+          ? "Os dados que não abriram ficam guardados à parte neste navegador, e o app volta a salvar normalmente com o backup."
+          : `Os dados atuais deste navegador (${db.lancamentos.length} lançamento(s)) serão SUBSTITUÍDOS. ` +
+            `Se quiser guardar os dados atuais, cancele e use "Exportar backup" antes.`);
       askConfirm("Restaurar backup?", msg, () => {
-        const anterior = db;
-        db = Object.assign({}, anterior, JSON.parse(JSON.stringify(d)));
-        loadReceitaCats();
+        const anterior = db, prot = protegido;
+        if (prot && !guardarOriginal()) {
+          status.textContent = 'Não consegui guardar a cópia dos dados originais. Use "Baixar cópia dos dados" e tente de novo. Nada foi alterado.';
+          return false;
+        }
+        // Mesmo cuidado da abertura: se o backup não abrir, os dados atuais continuam como estavam.
+        abrirDados(JSON.stringify(Object.assign({}, anterior, d)));
+        protegido = null;
         if (!save()) {
-          db = anterior;
-          loadReceitaCats();
+          db = anterior; protegido = prot;
           status.textContent = "Não foi possível salvar o backup neste navegador. Nada foi alterado.";
           return false;
         }
+        mostrarProtegido();
         renderAll();
         status.textContent = `Backup restaurado: ${d.lancamentos.length} lançamento(s).`;
         toast("Backup restaurado.");
