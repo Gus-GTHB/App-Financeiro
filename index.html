@@ -8105,9 +8105,13 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (!alvo) {
       const re = bancoRe(imp.banco);
       const lista = imp.ehFatura ? db.cartoes : db.contas.filter(c => c.tipo !== "investimento");
-      const pelo = re ? lista.filter(x => re.test(impNorm(x.nome))) : [];
+      let pelo = re ? lista.filter(x => re.test(impNorm(x.nome))) : [];
+      // Duas contas do mesmo banco: o extrato é o da sua (dentro dos totais), não o da conta do trabalho.
+      const minhas = imp.ehFatura ? [] : pelo.filter(x => !x.foraTotais);
+      const desempate = pelo.length > 1 && minhas.length === 1;
+      if (desempate) pelo = minhas;
       const um = pelo.length === 1 ? pelo[0] : (!pelo.length && lista.length === 1 && !(re && imp.ehFatura === false && db.contas.length > 1)) ? lista[0] : null;
-      if (um) { alvo = imp.ehFatura ? "cartao:" + um.id : um.id; porque = pelo.length ? "pelo nome do banco" : imp.ehFatura ? "é o seu único cartão" : "é a sua única conta"; }
+      if (um) { alvo = imp.ehFatura ? "cartao:" + um.id : um.id; porque = desempate ? "é a sua conta desse banco que conta nos totais" : pelo.length ? "pelo nome do banco" : imp.ehFatura ? "é o seu único cartão" : "é a sua única conta"; }
     }
     if (!alvo || (compat && alvo === atual)) { if (compat) imp.reconhecido = ""; return; }
     if (compat && !imp.origem) return;   // você já escolheu um destino que combina com o arquivo
