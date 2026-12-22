@@ -3659,6 +3659,49 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     Object.keys(porK).forEach(k => { out[k] = JSON.parse(porK[k].slice().sort((a, b) => a.n - b.n).map(x => x.s).join("")); });
     return out;
   }
+  // ----- Dois aparelhos abertos: junta o que cada um mudou, em vez de o último a salvar apagar o outro. -----
+  const canon = (v) => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, c) => (o[c] = x[c], o), {}) : x);
+  // base = último estado igual nos dois; meu = este aparelho; deles = o que está na conta.
+  function juntar3(base, meu, deles) {
+    if (canon(meu) === canon(base)) return deles;
+    if (canon(deles) === canon(base)) return meu;
+    const comId = (a) => Array.isArray(a) && a.every(x => x && x.id);
+    const objeto = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+    if (comId(meu) && comId(deles)) {
+      const mapa = (a) => new Map((comId(a) ? a : []).map(x => [x.id, x]));
+      const b = mapa(base), m = mapa(meu), d = mapa(deles);
+      return [...new Set([...d.keys(), ...m.keys()])].map(id => {
+        const x = b.get(id), y = m.get(id), z = d.get(id);
+        if (canon(y) === canon(x)) return z;
+        if (z === undefined || canon(z) === canon(x)) return y;
+        return y === undefined ? y : juntar3(x, y, z);
+      }).filter(x => x !== undefined);
+    }
+    if (objeto(meu) && objeto(deles)) {
+      const out = {};
+      new Set([...Object.keys(deles), ...Object.keys(meu)]).forEach(k => {
+        const v = juntar3(objeto(base) ? base[k] : undefined, meu[k], deles[k]);
+        if (v !== undefined) out[k] = v;
+      });
+      return out;
+    }
+    return meu; // os dois mudaram a mesma coisa: vale o deste aparelho
+  }
+  const lerJson = (t) => { try { return JSON.parse(t); } catch (e) { return undefined; } };
+  // Traz para este aparelho o que outro salvou, sem perder o que ainda não foi gravado aqui.
+  async function trazerDaConta(meta) {
+    const deles = await lerEstado(meta);
+    const base = lerJson(nuvem.ultimo), meu = lerJson(JSON.stringify(db));
+    const juntos = base ? juntar3(base, meu, deles) : deles;
+    const texto = JSON.stringify(juntos);
+    fatDraft = null;
+    try { abrirDados(texto); } catch (e) { protegerDados(texto, e); renderAll(); return false; }
+    nuvem.partes = meta.partes.slice(); nuvem.rev = meta.rev; nuvem.savedAt = meta.savedAt; nuvem.ultimo = JSON.stringify(deles);
+    protegido = null; mostrarProtegido();
+    renderAll();
+    toast("Dados atualizados com o que foi salvo em outro aparelho.");
+    return canon(juntos) !== canon(deles) || migrou;
+  }
   function agendarNuvem() {
     clearTimeout(nuvem.timer);
     pillNuvem("salvando");
@@ -3668,15 +3711,24 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (protegido) return;
     if (nuvem.gravando) { nuvem.denovo = true; return; }
     nuvem.gravando = true; nuvem.denovo = false;
-    const json = JSON.stringify(db);
+    let json = JSON.stringify(db);
     try {
+      // Antes de gravar, confere se outro aparelho gravou depois da última leitura daqui.
+      const sn = await colNuvem().doc("meta").get();
+      const atual = sn.exists ? sn.data() : null;
+      if (atual && atual.rev !== nuvem.rev && atual.device !== nuvem.device) {
+        await trazerDaConta(atual);
+        if (protegido) return;
+      }
+      json = JSON.stringify(db);
       await escreverEstado(json);
+      nuvem.ultimo = json;
       nuvem.erroTent = 0;
       try { localStorage.removeItem(PEND_KEY); } catch (e) { /* ignore */ }
       pillNuvem("ok");
     } catch (e) {
       // Cópia de segurança neste aparelho até o Claude aceitar a gravação.
-      try { localStorage.setItem(PEND_KEY, JSON.stringify({ savedAt: new Date().toISOString(), json })); } catch (e2) { /* ignore */ }
+      try { localStorage.setItem(PEND_KEY, JSON.stringify({ savedAt: new Date().toISOString(), json, base: nuvem.ultimo })); } catch (e2) { /* ignore */ }
       if (e && e.code === "quota_exceeded") { pillNuvem("cheio"); toast("O espaço do Claude para o app acabou. Exporte um backup.", "error"); }
       else {
         pillNuvem("erro");
@@ -3693,17 +3745,15 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (!sn.exists || sn.metadata.hasPendingWrites || nuvem.estado !== "nuvem") return;
     const d = sn.data();
     if (!d || d.device === nuvem.device || d.rev === nuvem.rev || nuvem.gravando || nuvem.timer) return;
-    lerEstado(d).then(obj => {
-      if (nuvem.gravando || nuvem.timer) return;
-      const texto = JSON.stringify(obj);
-      nuvem.partes = d.partes.slice(); nuvem.rev = d.rev; nuvem.savedAt = d.savedAt;
-      fatDraft = null;
-      try { abrirDados(texto); } catch (e) { protegerDados(texto, e); renderAll(); return; }
-      protegido = null; mostrarProtegido();
-      if (migrou) save();
-      renderAll();
-      toast("Dados atualizados com o que foi salvo em outro aparelho.");
-    }).catch(() => { /* tenta na próxima mudança */ });
+    nuvem.gravando = true; // uma coisa de cada vez: gravações esperam a junção terminar
+    trazerDaConta(d).then(falta => { if (falta && !protegido) nuvem.denovo = true; })
+      .catch(() => { /* tenta na próxima mudança */ })
+      .finally(() => { nuvem.gravando = false; if (nuvem.denovo) gravarNuvem(); });
+  }
+  // Voltou para o app: confere se há versão nova (a conexão pode ter dormido junto com a tela).
+  function conferirConta() {
+    if (nuvem.estado !== "nuvem") return;
+    colNuvem().doc("meta").get().then(sn => aoMudarMeta({ exists: sn.exists, data: () => sn.data(), metadata: {} })).catch(() => {});
   }
   async function conectarNuvem() {
     if (!(window.claude && typeof window.claude.use === "function")) return;
@@ -3736,8 +3786,15 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     try {
       if (meta) {
         let obj;
-        if (pend && pend.json && (!meta.savedAt || pend.savedAt > meta.savedAt)) obj = JSON.parse(pend.json);
-        else obj = await lerEstado(meta);
+        let juntou = false;
+        if (pend && pend.json && pend.base) {
+          // Ficou algo sem gravar neste aparelho: junta com o que está na conta.
+          const naConta = await lerEstado(meta);
+          nuvem.ultimo = JSON.stringify(naConta);
+          obj = juntar3(JSON.parse(pend.base), JSON.parse(pend.json), naConta);
+          juntou = canon(obj) !== canon(naConta);
+        } else if (pend && pend.json && (!meta.savedAt || pend.savedAt > meta.savedAt)) obj = JSON.parse(pend.json);
+        else { obj = await lerEstado(meta); nuvem.ultimo = JSON.stringify(obj); }
         nuvem.partes = Array.isArray(meta.partes) ? meta.partes.slice() : []; nuvem.rev = meta.rev; nuvem.savedAt = meta.savedAt;
         const texto = JSON.stringify(obj);
         try { abrirDados(texto); } catch (e) {
@@ -3755,7 +3812,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         // Só apaga do navegador depois que a cópia à parte foi guardada.
         if (guardou) { try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ } }
         nuvem.estado = "nuvem";
-        if (mudou || (pend && pend.json === texto)) gravarNuvem(); else pillNuvem("ok");
+        if (mudou || juntou || (pend && pend.json === texto)) gravarNuvem(); else pillNuvem("ok");
       } else {
         const fonte = pend && pend.json ? pend.json : temLocal ? localAtual : null;
         nuvem.estado = "nuvem";
@@ -10496,7 +10553,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   });
   // Recarrega do navegador só no modo local (na nuvem, outro aparelho avisa pelo "meta").
   window.addEventListener("pageshow", () => { if (nuvem.estado === "local") { try { load(); } catch (e) {} } renderAll(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (nuvem.estado === "local") { try { load(); } catch (e) {} } renderAll(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (nuvem.estado === "local") { try { load(); } catch (e) {} } renderAll(); conferirConta(); } });
 
   // ---------- Wiring ----------
   document.querySelectorAll(".nav-tab[data-view]").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
