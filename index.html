@@ -1514,6 +1514,7 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
 .fipe-msg a { color: var(--accent-text); }
 /* Filtros de Lançamentos: rótulos e campos na mesma linha, todos da mesma altura */
 .filtros-lanc { align-items: start; }
+@media (min-width: 1100px) { .filtros-lanc.cols-5 { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .filtros-lanc .input { height: 2.5rem; box-sizing: border-box; }
 @media print {
   .app-header, .no-print, .nav-tabs-row, button:not(.cat-click), dialog { display: none !important; }
@@ -1993,6 +1994,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       </div>
       <div class="row gap-2 no-print">
         <button class="btn" data-variant="outline" id="btn-import-extrato">Importar extrato ou fatura</button>
+        <button class="btn" data-variant="outline" id="btn-new-mov">Nova transferência ou aplicação</button>
         <button class="btn" id="btn-new-conta">Nova conta</button>
       </div>
     </div>
@@ -2834,6 +2836,47 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
 </dialog>
 
 <!-- Dialog: atualizar valor de bem ou saldo de dívida -->
+<dialog class="dialog" id="dlg-mov">
+  <div>
+    <header>
+      <h2>Nova transferência ou aplicação</h2>
+      <p class="muted text-sm">Dinheiro que muda de lugar entre contas. Não é receita nem despesa.</p>
+    </header>
+    <form id="form-mov" novalidate>
+      <section class="shell-grid cols-2 gap-3 pag-grid mt-3">
+        <div class="field">
+          <label for="mov-de" class="text-sm font-medium">De</label>
+          <select class="input" id="mov-de"></select>
+          <span class="field-error" id="err-mov-de"></span>
+        </div>
+        <div class="field">
+          <label for="mov-para" class="text-sm font-medium">Para</label>
+          <select class="input" id="mov-para"></select>
+          <span class="field-error" id="err-mov-para"></span>
+        </div>
+        <div class="field">
+          <label for="mov-valor" class="text-sm font-medium">Valor (R$)</label>
+          <input class="input" id="mov-valor" type="text" inputmode="decimal" placeholder="0,00">
+          <span class="field-error" id="err-mov-valor"></span>
+        </div>
+        <div class="field">
+          <label for="mov-data" class="text-sm font-medium">Data</label>
+          <input class="input" id="mov-data" type="date">
+          <span class="field-error" id="err-mov-data"></span>
+        </div>
+        <div class="field">
+          <label for="mov-desc" class="text-sm font-medium">Descrição (opcional)</label>
+          <input class="input" id="mov-desc" type="text" maxlength="80">
+        </div>
+      </section>
+      <p class="text-sm muted mt-2 mb-0" id="mov-tipo" role="status"></p>
+      <footer class="row justify-end gap-2 mt-4">
+        <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
+        <button type="submit" class="btn">Salvar</button>
+      </footer>
+    </form>
+  </div>
+</dialog>
 <dialog class="dialog" id="dlg-rend">
   <div>
     <header>
@@ -9387,6 +9430,45 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     return det;
   }
   let rendContaId = null;
+  // Transferência, aplicação ou resgate lançados à mão. Uma das pontas pode ser uma conta não cadastrada.
+  const movTipoTexto = () => {
+    const origem = $("#mov-de").value, destino = $("#mov-para").value;
+    if ((!origem && !destino) || origem === destino) return "";
+    return "Será registrado como: " + TRANSF_LABEL[transfKind({ origem, destino })].replace(/^\S+ /, "") + ".";
+  };
+  function abrirMov() {
+    if (!db.contas.length) { toast("Cadastre uma conta primeiro.", "error"); return; }
+    ["#mov-de", "#mov-para"].forEach((s, i) => {
+      const sel = $(s); sel.replaceChildren();
+      db.contas.map(c => [c.id, c.nome]).concat([["", "Outra conta (não cadastrada)"]]).forEach(([v, t]) => { const o = el("option", "", t); o.value = v; sel.append(o); });
+      sel.value = db.contas[i] ? db.contas[i].id : "";
+    });
+    $("#mov-valor").value = ""; $("#mov-desc").value = ""; $("#mov-data").value = todayISO();
+    clearErrors(["err-mov-de", "err-mov-para", "err-mov-valor", "err-mov-data"]);
+    $("#mov-tipo").textContent = movTipoTexto();
+    $("#dlg-mov").showModal();
+    setTimeout(() => $("#mov-valor").focus(), 30);
+  }
+  $("#btn-new-mov").addEventListener("click", abrirMov);
+  ["#mov-de", "#mov-para"].forEach(s => $(s).addEventListener("change", () => { $("#mov-tipo").textContent = movTipoTexto(); }));
+  $("#form-mov").addEventListener("submit", (e) => {
+    e.preventDefault();
+    clearErrors(["err-mov-de", "err-mov-para", "err-mov-valor", "err-mov-data"]);
+    const origem = $("#mov-de").value, destino = $("#mov-para").value, data = $("#mov-data").value;
+    const cents = parseCents($("#mov-valor").value);
+    let ok = true;
+    if (!origem && !destino) { $("#err-mov-de").textContent = "Escolha uma conta sua em pelo menos um dos lados."; ok = false; }
+    else if (origem === destino) { $("#err-mov-para").textContent = "Escolha uma conta diferente da origem."; ok = false; }
+    if (!cents || cents <= 0) { $("#err-mov-valor").textContent = "Informe o valor. Exemplo: 500,00."; ok = false; }
+    if (!data) { $("#err-mov-data").textContent = "Informe a data."; ok = false; }
+    if (!ok) return;
+    const antes = db.transfs;
+    db.transfs = antes.concat({ id: novoIdPat("t"), origem, destino, cents, data, desc: $("#mov-desc").value.trim().slice(0, 80) });
+    if (!save()) { db.transfs = antes; $("#err-mov-valor").textContent = "Não foi possível salvar. Tente novamente."; return; }
+    $("#dlg-mov").close();
+    toast("Movimento lançado.");
+    renderAll();
+  });
   function abrirRend(contaId) {
     const c = contaOf(contaId);
     if (!c) return;
