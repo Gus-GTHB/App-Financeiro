@@ -6141,7 +6141,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   // ---------- Formulário de receita (MVP 49): valor grande, atalhos, sugestão, referência, pessoa e resumo ----------
   let recManual = false, recHist = null, recRefModo = "data", recOutra = false;
   function recInit(l, preset) {
-    recManual = !!l; recHist = l ? null : montarHistorico();
+    recManual = !!l; recHist = l ? null : montarHistorico(); recRefManual = false;
     $("#rec-cat-sug").replaceChildren();
     $("#btn-save-rec-outra").hidden = !!l;
     const ym = normDateMonth($("#rec-data").value);
@@ -6182,10 +6182,14 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (!c || ![...$("#rec-cat").options].some(o => o.value === c.nome)) { box.replaceChildren(); return; }
     $("#rec-cat").value = c.nome;
     box.replaceChildren(el("span", "lanc-sug" + (r.origem === "historico" ? " hist" : ""), r.origem === "historico" ? "do seu histórico" : r.origem === "regra" ? "palavra conhecida" : "palpite"), el("span", "muted", " Pode trocar se não for essa."));
-    recFavs(); recPrev();
+    recFavs(); recRefAplicar(); recPrev();
   }
+  // Salário pago no começo do mês (dia 5) é o do mês anterior. Só sugere em receita nova; o que você escolher vale.
+  const refSalario = (catNome, data) => normName(catNome) === "salario" && data && Number(data.slice(8, 10)) <= 10 ? prevMonthOf(normDateMonth(data)) : "";
+  let recRefManual = false;
   function recRefAplicar() {
     const ym = normDateMonth($("#rec-data").value);
+    if (!editingRecId && !recRefManual) recRefModo = refSalario($("#rec-cat").value, $("#rec-data").value) ? "ant" : "data";
     if (recRefModo === "data") $("#rec-ref").value = "";
     else if (recRefModo === "ant" && ym) $("#rec-ref").value = somaMeses(ym, -1);
     else if (recRefModo === "outro" && !$("#rec-ref").value && ym) $("#rec-ref").value = ym;
@@ -6250,13 +6254,14 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   });
   $("#rec-favs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-cat]"); if (!b) return;
-    recManual = true; $("#rec-cat").value = b.dataset.cat; $("#rec-cat-sug").replaceChildren(); recFavs(); recPrev();
+    recManual = true; $("#rec-cat").value = b.dataset.cat; $("#rec-cat-sug").replaceChildren(); recFavs(); recRefAplicar(); recPrev();
   });
-  $("#rec-cat").addEventListener("change", () => { recManual = true; $("#rec-cat-sug").replaceChildren(); recFavs(); recPrev(); });
+  $("#rec-cat").addEventListener("change", () => { recManual = true; $("#rec-cat-sug").replaceChildren(); recFavs(); recRefAplicar(); recPrev(); });
   $("#rec-desc").addEventListener("input", recSugerir);
   $("#rec-data").addEventListener("change", () => { recChips(); recRefAplicar(); recPrev(); });
   $("#rec-data").addEventListener("input", () => { recChips(); recRefAplicar(); recPrev(); });
-  document.querySelectorAll("[data-rref]").forEach(b => b.addEventListener("click", () => { recRefModo = b.dataset.rref; recRefAplicar(); recPrev(); }));
+  document.querySelectorAll("[data-rref]").forEach(b => b.addEventListener("click", () => { recRefManual = true; recRefModo = b.dataset.rref; recRefAplicar(); recPrev(); }));
+  $("#rec-ref").addEventListener("input", () => { recRefManual = true; });
   ["#rec-valor", "#rec-conta", "#rec-ref", "#rec-dif", "#rec-dif-n", "#rec-dif-ini"].forEach(q => { $(q).addEventListener("input", recPrev); $(q).addEventListener("change", recPrev); });
   $("#rec-pes-on").addEventListener("change", () => {
     if ($("#rec-pes-on").checked && !(db.pessoas || []).length) {
@@ -9137,6 +9142,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         parcNovos.push(l);
       }
     });
+    let nSalario = 0;
     const novos = sel.filter(r => !ehFat(r) && !ehTr(r) && !ehAj(r) && !(cart && r.parc && (!pesDe(r.catId) || r.pc))).map((r, k) => {
       const pes = pesDe(r.catId);
       const cat = pes ? { id: "", nome: "", budgetDefault: null } : db.categorias.find(c => c.id === r.catId);
@@ -9146,7 +9152,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       if (contaId) base.contaId = contaId;
       if (r.importId) base.importId = r.importId;
       if (pes) base.pessoaId = pes;
-      if (r.tipo === "receita") { Object.assign(base, { categoria: cat.nome, catId: cat.id, budget: null }); if (r.partes) base.partes = montarPartesDe(r.partes, r.data); }
+      if (r.tipo === "receita") { Object.assign(base, { categoria: cat.nome, catId: cat.id, budget: null }); if (r.partes) base.partes = montarPartesDe(r.partes, r.data); else { const ref = refSalario(cat.nome, r.data); if (ref) { base.competencia = ref; nSalario++; } } }
       else {
         Object.assign(base, { catId: cat.id, budget: cat.budgetDefault || null });
         if (cart) Object.assign(base, { pagamento: "credito", cartaoId: cart.id });
@@ -9221,6 +9227,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     res.append(el("p", "m-0 font-semibold", `${novos.length - nExtras - parcNovos.length + nGrupos} lançamento(s) importado(s) para ${conta ? conta.nome : "a fatura " + cart.nome}.`));
     const nPcImp = sel.filter(r => r.pc && pessoaOf(r.pc.pes)).length;
     if (nPcImp) res.append(el("p", "text-sm m-0", `${nPcImp} linha(s) ficaram "por conta de" outra pessoa ou do trabalho: elas estão na aba Pessoas (as do trabalho só como histórico). O total da fatura continua o mesmo.`));
+    if (nSalario) res.append(el("p", "text-sm m-0", `${nSalario} salário(s) com data até o dia 10 entraram com o mês anterior como referência. Para mudar, edite a receita.`));
     if (imp.nSemCat) res.append(el("p", "text-sm m-0", `${imp.nSemCat} foram para "Sem categoria". Classifique quando puder: no Resumo aparece o aviso com o atalho.`));
     if (nGrupos) res.append(el("p", "text-sm m-0", `${nGrupos} compra(s) parcelada(s) criada(s), com ${parcNovos.length - nGrupos} parcela(s) prevista(s) nas próximas faturas.`));
     if (cart && imp.fatura && imp.fatura.total != null && imp.fatura.fim) {
