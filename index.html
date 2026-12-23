@@ -3320,10 +3320,11 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const novo = db[k].map(comB3);
       if (novo.some((x, i) => x !== db[k][i])) { db[k] = novo; save(); }
     });
-    if (!db.migracoes.semcat) {
+    // Roda sempre: excluir a categoria num aparelho enquanto outro lança nela deixaria a despesa solta.
+    {
       const orf = db.lancamentos.filter(l => l.tipo === "despesa" && !l.pessoaId && !(l.catId && db.categorias.some(c => c.id === l.catId)));
       if (orf.length) { const sc = semCategoria(); orf.forEach(l => { l.catId = sc.id; delete l.budget; }); }
-      db.migracoes.semcat = true; save();
+      if (orf.length || !db.migracoes.semcat) { db.migracoes.semcat = true; save(); }
     }
   }
   function migrarAvulsas() {
@@ -6680,21 +6681,39 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     renderAll();
     if (cb) cb(card);
   });
+  // Ao excluir cartão ou conta, saem junto as linhas não importadas dele e o registro de importação que ficou vazio
+  // (o que ainda tem itens em outro lugar fica, para o Desfazer continuar valendo).
+  function sobrasDe(campo, id) {
+    const temItem = (h) => [db.lancamentos, db.faturas, db.transfs, db.rendimentos].some(a => (a || []).some(x => x.importLote === h));
+    const pulados = db.pulados.filter(x => x[campo] === id), imports = db.importacoes.filter(h => h[campo] === id && !temItem(h.id));
+    const txt = [];
+    if (pulados.length) txt.push(`${pulados.length} ${pulados.length === 1 ? "linha não importada" : "linhas não importadas"}`);
+    if (imports.length) txt.push(`${imports.length} ${imports.length === 1 ? "registro de importação" : "registros de importação"}`);
+    return { texto: txt.length ? ` Também saem, guardados só nele: ${txt.join(" e ")}.` : "",
+      tirar: () => { db.pulados = db.pulados.filter(x => !pulados.includes(x)); db.importacoes = db.importacoes.filter(h => !imports.includes(h)); } };
+  }
   function confirmDeleteCartao(id) {
     const c = cartaoOf(id);
     if (!c) return;
     const used = db.lancamentos.filter(l => l.pagamento === "credito" && l.cartaoId === id).length;
-    if (used) {
+    const pagos = db.faturas.filter(f => f.cartaoId === id).length;
+    if (used || pagos) {
+      const tem = [], fazer = [];
+      if (used) { tem.push(`${used} ${used === 1 ? "despesa" : "despesas"}`); fazer.push("troque o meio de pagamento das despesas"); }
+      if (pagos) { tem.push(`${pagos} ${pagos === 1 ? "pagamento de fatura" : "pagamentos de fatura"}`); fazer.push("exclua os pagamentos de fatura em Contas"); }
+      const acao = fazer.join(" e ");
       askConfirm("Não é possível excluir",
-        `O cartão "${c.nome}" está em ${used} ${used === 1 ? "despesa" : "despesas"}. Troque o meio de pagamento dessas despesas antes de excluir o cartão.`, () => {});
+        `O cartão "${c.nome}" está em ${tem.join(" e ")}. ${acao[0].toUpperCase() + acao.slice(1)} antes de excluir o cartão.`, () => {});
       $("#confirm-ok").style.display = "none";
       $("#dlg-confirm").addEventListener("close", () => { $("#confirm-ok").style.display = ""; }, { once: true });
       return;
     }
-    askConfirm("Excluir cartão?", `O cartão "${c.nome}" será removido.`, () => {
-      const antes = db.cartoes;
+    const sobras = sobrasDe("cartaoId", id);
+    askConfirm("Excluir cartão?", `O cartão "${c.nome}" será removido.${sobras.texto}`, () => {
+      const antes = db.cartoes, antesP = db.pulados, antesH = db.importacoes;
       db.cartoes = antes.filter(x => x.id !== id);
-      if (!save()) { db.cartoes = antes; return false; }
+      sobras.tirar();
+      if (!save()) { db.cartoes = antes; db.pulados = antesP; db.importacoes = antesH; return false; }
       toast("Cartão excluído."); renderAll();
     }, { errorMsg: "Não foi possível excluir o cartão. Tente novamente." });
   }
@@ -6955,10 +6974,12 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       $("#dlg-confirm").addEventListener("close", () => { $("#confirm-ok").style.display = ""; }, { once: true });
       return;
     }
-    askConfirm("Excluir conta?", `A conta "${c.nome}" será removida.`, () => {
-      const antes = db.contas;
+    const sobras = sobrasDe("contaId", id);
+    askConfirm("Excluir conta?", `A conta "${c.nome}" será removida.${sobras.texto}`, () => {
+      const antes = db.contas, antesP = db.pulados, antesH = db.importacoes;
       db.contas = antes.filter(x => x.id !== id);
-      if (!save()) { db.contas = antes; return false; }
+      sobras.tirar();
+      if (!save()) { db.contas = antes; db.pulados = antesP; db.importacoes = antesH; return false; }
       toast("Conta excluída."); renderAll();
     }, { errorMsg: "Não foi possível excluir a conta. Tente novamente." });
   }
