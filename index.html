@@ -7066,11 +7066,41 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   });
   $("#conta-tipo").addEventListener("change", () => { $("#conta-prev-wrap").hidden = $("#conta-tipo").value !== "previdencia"; });
   $("#conta-fora").addEventListener("change", () => { $("#conta-repasses-wrap").hidden = !$("#conta-fora").checked; });
+  function moverEExcluirConta(c, used, destinos) {
+    const sel = el("select", "input"); sel.id = "ct-dlg-v"; sel.setAttribute("aria-label", "Mover para");
+    [["", "Mover para…"]].concat(destinos.map(k => [k.id, k.nome])).forEach(([v, t]) => { const o = el("option", "", t); o.value = v; sel.append(o); });
+    const ini = Number(c.saldoInicial) || 0;
+    ctDialogo(`Excluir a conta "${c.nome}"`,
+      `Ela tem ${used} ${used === 1 ? "lançamento" : "lançamentos"}. Eles passam para a conta escolhida.` +
+      (ini ? ` O saldo inicial de ${fmtBRL(ini)} não vai junto.` : "") +
+      " O que for anterior à data do saldo inicial da conta escolhida não entra no saldo dela. Transferências entre as duas são removidas.",
+      [sel], "Mover e excluir", (alvo) => {
+        const chaves = ["contas", "lancamentos", "faturas", "transfs", "rendimentos", "pulados", "importacoes"];
+        const antes = chaves.map(k => [k, db[k]]), cfg = db.config;
+        const trocar = (x) => (x.contaId === c.id ? Object.assign({}, x, { contaId: alvo }) : x);
+        ["lancamentos", "faturas", "rendimentos", "pulados", "importacoes"].forEach(k => { db[k] = db[k].map(trocar); });
+        db.transfs = db.transfs.map(t => {
+          if (t.origem !== c.id && t.destino !== c.id) return t;
+          const n = Object.assign({}, t, { origem: t.origem === c.id ? alvo : t.origem, destino: t.destino === c.id ? alvo : t.destino });
+          return n.origem === n.destino ? null : n;
+        }).filter(Boolean);
+        db.contas = db.contas.filter(k => k.id !== c.id);
+        db.config = Object.assign({}, db.config);
+        if (db.config.ultimaContaRec === c.id) db.config.ultimaContaRec = alvo;
+        if (!save()) { antes.forEach(([k, v]) => { db[k] = v; }); db.config = cfg; return "Não foi possível salvar. Nada foi alterado."; }
+        toast("Lançamentos movidos e conta excluída."); renderAll();
+        return "";
+      });
+  }
   function confirmDeleteConta(id) {
     const c = contaOf(id);
     if (!c) return;
     const used = db.lancamentos.filter(l => l.contaId === id).length + (db.faturas || []).filter(f => f.contaId === id).length
       + db.transfs.filter(t => t.origem === id || t.destino === id).length + (db.rendimentos || []).filter(r => r.contaId === id).length;
+    // Rendimento e taxa só existem em investimento: com eles, o destino também precisa ser um.
+    const temRend = (db.rendimentos || []).some(r => r.contaId === id);
+    const destinos = db.contas.filter(k => k.id !== id && (!temRend || k.tipo === "investimento"));
+    if (used && destinos.length) { moverEExcluirConta(c, used, destinos); return; }
     if (used) {
       askConfirm("Não é possível excluir",
         `A conta "${c.nome}" tem ${used} ${used === 1 ? "lançamento" : "lançamentos"}. Troque a conta desses lançamentos ou exclua-os antes de remover a conta.`, () => {});
