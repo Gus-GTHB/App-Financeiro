@@ -3151,7 +3151,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       { nome: "Outros", cats: ["Avulsas", "Presentes", "Juros e Multas"] }
     ]}
   ];
-  const currentMonth = todayISO().slice(0, 7);
+  let currentMonth = todayISO().slice(0, 7);
+  let diaVisto = todayISO();
   const prevMonth = (() => {
     const [y, m] = currentMonth.split("-").map(Number);
     const d = new Date(y, m - 2, 1);
@@ -10585,8 +10586,28 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       { okLabel: "Usar sugestões", destructive: false, errorMsg: "Não foi possível salvar as metas. Tente novamente." });
   });
   // Recarrega do navegador só no modo local (na nuvem, outro aparelho avisa pelo "meta").
-  window.addEventListener("pageshow", () => { if (nuvem.estado === "local") { try { load(); } catch (e) {} } renderAll(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (nuvem.estado === "local") { try { load(); } catch (e) {} } renderAll(); conferirConta(); } });
+  // App deixado aberto: quando o dia vira, "hoje" e o mês atual acompanham. Um mês escolhido à mão continua.
+  function virarDia() {
+    const hoje = todayISO();
+    if (hoje === diaVisto) return false;
+    diaVisto = hoje;
+    const antes = currentMonth;
+    currentMonth = hoje.slice(0, 7);
+    if (antes !== currentMonth) {
+      if ($("#resumo-mes").value === antes) { $("#resumo-mes").value = currentMonth; $("#resumo-mes-label").textContent = monthShort(currentMonth); }
+      if ($("#filtro-mes").value === antes) $("#filtro-mes").value = currentMonth;
+    }
+    return true;
+  }
+  window.addEventListener("pageshow", () => { if (nuvem.estado === "local") { try { load(); } catch (e) {} } virarDia(); renderAll(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (nuvem.estado === "local") { try { load(); } catch (e) {} } virarDia(); renderAll(); conferirConta(); } });
+  // Na tela o tempo todo: confere de minuto em minuto, sem redesenhar com formulário aberto ou campo em uso.
+  setInterval(() => {
+    if (document.hidden || document.querySelector("dialog[open]")) return;
+    const a = document.activeElement;
+    if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
+    if (virarDia()) renderAll();
+  }, 60000);
 
   // ---------- Wiring ----------
   document.querySelectorAll(".nav-tab[data-view]").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
