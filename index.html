@@ -1514,6 +1514,7 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
 .fipe-msg a { color: var(--accent-text); }
 /* Filtros de Lançamentos: rótulos e campos na mesma linha, todos da mesma altura */
 .filtros-lanc { align-items: start; }
+@media (min-width: 1100px) { .filtros-lanc.cols-5 { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .filtros-lanc .input { height: 2.5rem; box-sizing: border-box; }
 @media print {
   .app-header, .no-print, .nav-tabs-row, button:not(.cat-click), dialog { display: none !important; }
@@ -1939,6 +1940,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     </div>
 
     <div class="panel p-4 mb-4">
+      <div class="field mb-3">
+        <label for="filtro-busca" class="text-xs font-medium">Buscar</label>
+        <input class="input" type="search" id="filtro-busca" placeholder="Loja, descrição, categoria ou pessoa" autocomplete="off">
+      </div>
       <div class="shell-grid cols-5 gap-3 filtros-lanc">
         <div class="field">
           <label for="filtro-mes" class="text-xs font-medium">Período (mês)</label>
@@ -1967,6 +1972,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
           <label for="filtro-pag" class="text-xs font-medium">Pagamento</label>
           <select class="input" id="filtro-pag"></select>
         </div>
+        <div class="field">
+          <label for="filtro-conta" class="text-xs font-medium">Conta</label>
+          <select class="input" id="filtro-conta"></select>
+        </div>
       </div>
     </div>
 
@@ -1985,6 +1994,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       </div>
       <div class="row gap-2 no-print">
         <button class="btn" data-variant="outline" id="btn-import-extrato">Importar extrato ou fatura</button>
+        <button class="btn" data-variant="outline" id="btn-new-mov">Nova transferência ou aplicação</button>
         <button class="btn" id="btn-new-conta">Nova conta</button>
       </div>
     </div>
@@ -2826,6 +2836,47 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
 </dialog>
 
 <!-- Dialog: atualizar valor de bem ou saldo de dívida -->
+<dialog class="dialog" id="dlg-mov">
+  <div>
+    <header>
+      <h2>Nova transferência ou aplicação</h2>
+      <p class="muted text-sm">Dinheiro que muda de lugar entre contas. Não é receita nem despesa.</p>
+    </header>
+    <form id="form-mov" novalidate>
+      <section class="shell-grid cols-2 gap-3 pag-grid mt-3">
+        <div class="field">
+          <label for="mov-de" class="text-sm font-medium">De</label>
+          <select class="input" id="mov-de"></select>
+          <span class="field-error" id="err-mov-de"></span>
+        </div>
+        <div class="field">
+          <label for="mov-para" class="text-sm font-medium">Para</label>
+          <select class="input" id="mov-para"></select>
+          <span class="field-error" id="err-mov-para"></span>
+        </div>
+        <div class="field">
+          <label for="mov-valor" class="text-sm font-medium">Valor (R$)</label>
+          <input class="input" id="mov-valor" type="text" inputmode="decimal" placeholder="0,00">
+          <span class="field-error" id="err-mov-valor"></span>
+        </div>
+        <div class="field">
+          <label for="mov-data" class="text-sm font-medium">Data</label>
+          <input class="input" id="mov-data" type="date">
+          <span class="field-error" id="err-mov-data"></span>
+        </div>
+        <div class="field">
+          <label for="mov-desc" class="text-sm font-medium">Descrição (opcional)</label>
+          <input class="input" id="mov-desc" type="text" maxlength="80">
+        </div>
+      </section>
+      <p class="text-sm muted mt-2 mb-0" id="mov-tipo" role="status"></p>
+      <footer class="row justify-end gap-2 mt-4">
+        <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
+        <button type="submit" class="btn">Salvar</button>
+      </footer>
+    </form>
+  </div>
+</dialog>
 <dialog class="dialog" id="dlg-rend">
   <div>
     <header>
@@ -3587,10 +3638,11 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   function save() {
     if (migrando) { migrou = true; return true; } // só grava depois que todos os ajustes derem certo
     if (protegido) { toast("Nada foi salvo: seus dados estão protegidos. Veja o aviso no topo.", "error"); return false; }
-    if (nuvem.estado === "nuvem") { agendarNuvem(); return true; }
+    if (nuvem.estado === "nuvem") { agendarNuvem(); oferecerDesfazer(); return true; }
     if (nuvem.iniciado) nuvem.editouAntes = true;
     try {
       localStorage.setItem(KEY, JSON.stringify(db));
+      oferecerDesfazer();
       return true;
     } catch (e) {
       toast("Não foi possível salvar. Tente novamente.", "error");
@@ -3905,6 +3957,42 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     });
   }
   // ---------- Toast ----------
+  // ---------- Desfazer ----------
+  // A foto é tirada antes de cada toque. Se o que foi salvo excluiu ou mudou algum registro, aparece "Desfazer".
+  // Cadastro novo não conta. Desfazer só reverte aquilo: o que mudou depois fica.
+  let antesDoToque = null, avisoDesfazer = null;
+  const fotoDados = () => JSON.stringify(COLECOES.reduce((o, k) => (o[k] = db[k] || [], o), {}));
+  ["click", "submit", "change"].forEach(ev => document.addEventListener(ev, () => { antesDoToque = db ? fotoDados() : null; }, true));
+  function oferecerDesfazer() {
+    if (!antesDoToque) return;
+    const antes = JSON.parse(antesDoToque);
+    let saiu = 0, mudou = 0;
+    COLECOES.forEach(k => {
+      const agora = new Map((db[k] || []).map(x => [x.id, x]));
+      antes[k].forEach(x => { const y = agora.get(x.id); if (!y) saiu++; else if (canon(x) !== canon(y)) mudou++; });
+    });
+    if (!saiu && !mudou) return;
+    const depois = JSON.parse(fotoDados());
+    if (avisoDesfazer) avisoDesfazer.remove();
+    const box = document.querySelector(".toaster") || document.body.appendChild(el("div", "toaster"));
+    const aviso = el("div", "toast"), botao = el("button", "btn", "Desfazer");
+    aviso.id = "aviso-desfazer"; aviso.setAttribute("role", "status");
+    botao.type = "button"; botao.dataset.variant = "outline"; botao.dataset.size = "sm";
+    aviso.append(el("div", "toast-content row items-center gap-3", el("span", "", saiu ? "Exclusão salva." : "Alteração salva."), botao));
+    box.append(aviso);
+    avisoDesfazer = aviso;
+    setTimeout(() => aviso.remove(), 10000);
+    botao.addEventListener("click", () => {
+      aviso.remove();
+      antesDoToque = null;
+      const atual = COLECOES.map(k => [k, db[k]]);
+      COLECOES.forEach(k => { db[k] = JSON.parse(JSON.stringify(juntar3(depois[k], db[k] || [], antes[k]))); });
+      if (!save()) { atual.forEach(([k, v]) => { db[k] = v; }); return; }
+      renderAll();
+      toast("Desfeito.");
+    });
+  }
+
   function toast(msg, type) {
     if (window.skipUI && window.skipUI.toast) window.skipUI.toast(msg, { type: type === "error" ? "error" : "success" });
   }
@@ -4927,7 +5015,11 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const catF = $("#filtro-cat").value;
     const budgetF = $("#filtro-budget").value;
     const pagF = $("#filtro-pag").value || "todos";
+    const contaF = $("#filtro-conta").value || "todas";
+    const busca = normName($("#filtro-busca").value).split(/\s+/).filter(Boolean);
     let list = db.lancamentos.filter(l => {
+      if (contaF !== "todas" && l.contaId !== contaF) return false;
+      if (!matchBusca(l, busca)) return false;
       const cat = db.categorias.find(c => c.id === l.catId);
       if (l.tipo === "receita") {
         return (!mes || monthOf(l.data) === mes) &&
@@ -4955,7 +5047,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (!list.length) {
       empty.append(el("div", "empty-state",
         el("strong", "", "Nenhum lançamento encontrado"),
-        "Ajuste os filtros acima. Para registrar algo novo, use \"+ Nova despesa\" ou \"+ Adicionar receita\"."));
+        (mes && busca.length ? "A busca olha só o mês escolhido: limpe o \"Período (mês)\" para procurar em todos. " : "") + "Ajuste os filtros acima. Para registrar algo novo, use \"+ Nova despesa\" ou \"+ Adicionar receita\"."));
       return;
     }
     table.append(buildLancTable(list, true));
@@ -6049,7 +6141,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   // ---------- Formulário de receita (MVP 49): valor grande, atalhos, sugestão, referência, pessoa e resumo ----------
   let recManual = false, recHist = null, recRefModo = "data", recOutra = false;
   function recInit(l, preset) {
-    recManual = !!l; recHist = l ? null : montarHistorico();
+    recManual = !!l; recHist = l ? null : montarHistorico(); recRefManual = false;
     $("#rec-cat-sug").replaceChildren();
     $("#btn-save-rec-outra").hidden = !!l;
     const ym = normDateMonth($("#rec-data").value);
@@ -6090,10 +6182,14 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (!c || ![...$("#rec-cat").options].some(o => o.value === c.nome)) { box.replaceChildren(); return; }
     $("#rec-cat").value = c.nome;
     box.replaceChildren(el("span", "lanc-sug" + (r.origem === "historico" ? " hist" : ""), r.origem === "historico" ? "do seu histórico" : r.origem === "regra" ? "palavra conhecida" : "palpite"), el("span", "muted", " Pode trocar se não for essa."));
-    recFavs(); recPrev();
+    recFavs(); recRefAplicar(); recPrev();
   }
+  // Salário pago no começo do mês (dia 5) é o do mês anterior. Só sugere em receita nova; o que você escolher vale.
+  const refSalario = (catNome, data) => normName(catNome) === "salario" && data && Number(data.slice(8, 10)) <= 10 ? prevMonthOf(normDateMonth(data)) : "";
+  let recRefManual = false;
   function recRefAplicar() {
     const ym = normDateMonth($("#rec-data").value);
+    if (!editingRecId && !recRefManual) recRefModo = refSalario($("#rec-cat").value, $("#rec-data").value) ? "ant" : "data";
     if (recRefModo === "data") $("#rec-ref").value = "";
     else if (recRefModo === "ant" && ym) $("#rec-ref").value = somaMeses(ym, -1);
     else if (recRefModo === "outro" && !$("#rec-ref").value && ym) $("#rec-ref").value = ym;
@@ -6158,13 +6254,14 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   });
   $("#rec-favs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-cat]"); if (!b) return;
-    recManual = true; $("#rec-cat").value = b.dataset.cat; $("#rec-cat-sug").replaceChildren(); recFavs(); recPrev();
+    recManual = true; $("#rec-cat").value = b.dataset.cat; $("#rec-cat-sug").replaceChildren(); recFavs(); recRefAplicar(); recPrev();
   });
-  $("#rec-cat").addEventListener("change", () => { recManual = true; $("#rec-cat-sug").replaceChildren(); recFavs(); recPrev(); });
+  $("#rec-cat").addEventListener("change", () => { recManual = true; $("#rec-cat-sug").replaceChildren(); recFavs(); recRefAplicar(); recPrev(); });
   $("#rec-desc").addEventListener("input", recSugerir);
   $("#rec-data").addEventListener("change", () => { recChips(); recRefAplicar(); recPrev(); });
   $("#rec-data").addEventListener("input", () => { recChips(); recRefAplicar(); recPrev(); });
-  document.querySelectorAll("[data-rref]").forEach(b => b.addEventListener("click", () => { recRefModo = b.dataset.rref; recRefAplicar(); recPrev(); }));
+  document.querySelectorAll("[data-rref]").forEach(b => b.addEventListener("click", () => { recRefManual = true; recRefModo = b.dataset.rref; recRefAplicar(); recPrev(); }));
+  $("#rec-ref").addEventListener("input", () => { recRefManual = true; });
   ["#rec-valor", "#rec-conta", "#rec-ref", "#rec-dif", "#rec-dif-n", "#rec-dif-ini"].forEach(q => { $(q).addEventListener("input", recPrev); $(q).addEventListener("change", recPrev); });
   $("#rec-pes-on").addEventListener("change", () => {
     if ($("#rec-pes-on").checked && !(db.pessoas || []).length) {
@@ -6783,6 +6880,17 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       .concat([["debito_auto", "Débito automático"], ["nao", "Não informado"]]);
     opts.forEach(([v, t]) => { const o = el("option", "", t); o.value = v; sel.append(o); });
     sel.value = opts.some(o => o[0] === prev) ? prev : "todos";
+    const c = $("#filtro-conta"), antes = c.value || "todas";
+    c.replaceChildren();
+    [["todas", "Todas"]].concat(db.contas.map(k => [k.id, k.nome])).forEach(([v, t]) => { const o = el("option", "", t); o.value = v; c.append(o); });
+    c.value = db.contas.some(k => k.id === antes) ? antes : "todas";
+  }
+  // Busca sem acento e sem maiúsculas; todas as palavras digitadas precisam aparecer.
+  function matchBusca(l, palavras) {
+    if (!palavras.length) return true;
+    const cats = [l.catId].concat((l.partes || []).map(p => p.catId)).map(id => (db.categorias.find(c => c.id === id) || {}).nome);
+    const t = normName([l.desc, l.descBanco, l.categoria, (pessoaOf(l.pessoaId) || {}).nome].concat(cats).filter(Boolean).join(" "));
+    return palavras.every(p => t.includes(p));
   }
   function matchPagFilter(l, f) {
     if (f === "todos") return true;
@@ -6963,11 +7071,41 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   });
   $("#conta-tipo").addEventListener("change", () => { $("#conta-prev-wrap").hidden = $("#conta-tipo").value !== "previdencia"; });
   $("#conta-fora").addEventListener("change", () => { $("#conta-repasses-wrap").hidden = !$("#conta-fora").checked; });
+  function moverEExcluirConta(c, used, destinos) {
+    const sel = el("select", "input"); sel.id = "ct-dlg-v"; sel.setAttribute("aria-label", "Mover para");
+    [["", "Mover para…"]].concat(destinos.map(k => [k.id, k.nome])).forEach(([v, t]) => { const o = el("option", "", t); o.value = v; sel.append(o); });
+    const ini = Number(c.saldoInicial) || 0;
+    ctDialogo(`Excluir a conta "${c.nome}"`,
+      `Ela tem ${used} ${used === 1 ? "lançamento" : "lançamentos"}. Eles passam para a conta escolhida.` +
+      (ini ? ` O saldo inicial de ${fmtBRL(ini)} não vai junto.` : "") +
+      " O que for anterior à data do saldo inicial da conta escolhida não entra no saldo dela. Transferências entre as duas são removidas.",
+      [sel], "Mover e excluir", (alvo) => {
+        const chaves = ["contas", "lancamentos", "faturas", "transfs", "rendimentos", "pulados", "importacoes"];
+        const antes = chaves.map(k => [k, db[k]]), cfg = db.config;
+        const trocar = (x) => (x.contaId === c.id ? Object.assign({}, x, { contaId: alvo }) : x);
+        ["lancamentos", "faturas", "rendimentos", "pulados", "importacoes"].forEach(k => { db[k] = db[k].map(trocar); });
+        db.transfs = db.transfs.map(t => {
+          if (t.origem !== c.id && t.destino !== c.id) return t;
+          const n = Object.assign({}, t, { origem: t.origem === c.id ? alvo : t.origem, destino: t.destino === c.id ? alvo : t.destino });
+          return n.origem === n.destino ? null : n;
+        }).filter(Boolean);
+        db.contas = db.contas.filter(k => k.id !== c.id);
+        db.config = Object.assign({}, db.config);
+        if (db.config.ultimaContaRec === c.id) db.config.ultimaContaRec = alvo;
+        if (!save()) { antes.forEach(([k, v]) => { db[k] = v; }); db.config = cfg; return "Não foi possível salvar. Nada foi alterado."; }
+        toast("Lançamentos movidos e conta excluída."); renderAll();
+        return "";
+      });
+  }
   function confirmDeleteConta(id) {
     const c = contaOf(id);
     if (!c) return;
     const used = db.lancamentos.filter(l => l.contaId === id).length + (db.faturas || []).filter(f => f.contaId === id).length
       + db.transfs.filter(t => t.origem === id || t.destino === id).length + (db.rendimentos || []).filter(r => r.contaId === id).length;
+    // Rendimento e taxa só existem em investimento: com eles, o destino também precisa ser um.
+    const temRend = (db.rendimentos || []).some(r => r.contaId === id);
+    const destinos = db.contas.filter(k => k.id !== id && (!temRend || k.tipo === "investimento"));
+    if (used && destinos.length) { moverEExcluirConta(c, used, destinos); return; }
     if (used) {
       askConfirm("Não é possível excluir",
         `A conta "${c.nome}" tem ${used} ${used === 1 ? "lançamento" : "lançamentos"}. Troque a conta desses lançamentos ou exclua-os antes de remover a conta.`, () => {});
@@ -8270,6 +8408,18 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const dica = nu ? { nome, modo: "antes", n: 7, vencimento: Number(maisDias(fim, 7).slice(8)) } : { nome, modo: "dia", n: Number(fim.slice(8)) };
     return btnPat(`Cadastrar o cartão ${nome}`, "outline", () => openCartao(null, (k) => { fillImpDestino("cartao:" + k.id); imp.reconhecido = ""; montarLinhas(); }, dica));
   }
+  // O CSV não diz qual é a fatura: o app sugere o mês pela compra mais nova e a pessoa confirma ou troca.
+  // Com isso confere o total e põe as parcelas no mês certo, como já faz com o OFX.
+  function faturaDoCsv(cartaoId, sinalCompra) {
+    if (imp.fatura && imp.fatura.csv) imp.fatura = null;
+    const cart = cartaoId ? cartaoOf(cartaoId) : null;
+    if (imp.tipoArq !== "CSV" || !imp.ehFatura || !temCiclo(cart)) return;
+    const compras = imp.linhas.filter(x => x.cents * sinalCompra > 0);
+    const novas = compras.filter(x => { const m = String(x.desc || "").match(RE_PARC); return !m || Number(m[2]) < 2; });
+    const mf = imp.vence || (novas.length ? novas : compras).map(x => mesFatura(cart, x.data)).sort().pop();
+    if (!mf) return;
+    imp.fatura = { csv: true, mes: mf, fim: fechaDe(cart, mf), ini: fechaDe(cart, ymMais(mf, -1)), total: imp.totalBanco || null };
+  }
   function montarLinhas() {
     const { contaId, cartaoId } = impDestino();
     imp.cartaoId = cartaoId;
@@ -8283,6 +8433,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     // Na fatura, o sinal das compras muda de banco para banco: as compras são a maioria.
     const pos = imp.linhas.filter(x => x.cents > 0).length, neg = imp.linhas.length - pos;
     const sinalCompra = pos >= neg ? 1 : -1;
+    faturaDoCsv(cartaoId, sinalCompra);
     const historico = montarHistorico();
     const vistos = new Set(), usadosT = new Set(), usadosL = new Set();
     const perto = (a, b) => Math.abs(new Date(a + "T12:00:00") - new Date(b + "T12:00:00")) <= 86400000 * 3;
@@ -8706,6 +8857,20 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         info.append(el("div", "row gap-2 items-center", bt, el("span", "text-xs muted", "Manda só os nomes das lojas e a sua lista de categorias.")));
       }
     }
+    if (cart && imp.tipoArq === "CSV" && imp.ehFatura && !temCiclo(cart)) {
+      const nu = /nubank/i.test(imp.banco || "");
+      info.append(el("div", "stack gap-1", el("p", "text-sm m-0", "Informe o fechamento e o vencimento do cartão para o app saber de qual fatura é este arquivo."),
+        btnPat("Informar fechamento e vencimento", "outline", () => openCartao(cart.id, () => { montarLinhas(); }, nu ? { modo: "antes", n: 7 } : { modo: "dia" }))));
+    }
+    if (cart && imp.fatura && imp.fatura.csv) {
+      const campo = (id, rotulo, input) => el("div", "field", Object.assign(el("label", "text-sm font-medium", rotulo), { htmlFor: id }), input);
+      const mes = Object.assign(el("input", "input"), { id: "imp-vence", type: "month", value: imp.fatura.mes });
+      const tot = Object.assign(el("input", "input"), { id: "imp-total", type: "text", inputMode: "decimal", placeholder: "0,00", value: imp.totalBanco ? centsToInput(imp.totalBanco) : "" });
+      mes.addEventListener("change", () => { if (mes.value) { imp.vence = mes.value; montarLinhas(); } });
+      // O total só serve para conferir no fim: não refaz as linhas, para não perder o que já foi ajustado nelas.
+      tot.addEventListener("input", () => { imp.totalBanco = parseCents(tot.value) || null; imp.fatura.total = imp.totalBanco; });
+      info.append(el("div", "shell-grid cols-2 gap-3", campo("imp-vence", "Esta fatura vence em", mes), campo("imp-total", "Total no banco (opcional, para conferir)", tot)));
+    }
     if (cart && imp.fatura && imp.fatura.fim) {
       const fimF = imp.fatura.fim, fechDia = Number(fimF.slice(8));
       const mf = mesFatura(cart, vesperaISO(fimF));
@@ -8977,6 +9142,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         parcNovos.push(l);
       }
     });
+    let nSalario = 0;
     const novos = sel.filter(r => !ehFat(r) && !ehTr(r) && !ehAj(r) && !(cart && r.parc && (!pesDe(r.catId) || r.pc))).map((r, k) => {
       const pes = pesDe(r.catId);
       const cat = pes ? { id: "", nome: "", budgetDefault: null } : db.categorias.find(c => c.id === r.catId);
@@ -8986,7 +9152,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       if (contaId) base.contaId = contaId;
       if (r.importId) base.importId = r.importId;
       if (pes) base.pessoaId = pes;
-      if (r.tipo === "receita") { Object.assign(base, { categoria: cat.nome, catId: cat.id, budget: null }); if (r.partes) base.partes = montarPartesDe(r.partes, r.data); }
+      if (r.tipo === "receita") { Object.assign(base, { categoria: cat.nome, catId: cat.id, budget: null }); if (r.partes) base.partes = montarPartesDe(r.partes, r.data); else { const ref = refSalario(cat.nome, r.data); if (ref) { base.competencia = ref; nSalario++; } } }
       else {
         Object.assign(base, { catId: cat.id, budget: cat.budgetDefault || null });
         if (cart) Object.assign(base, { pagamento: "credito", cartaoId: cart.id });
@@ -9061,6 +9227,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     res.append(el("p", "m-0 font-semibold", `${novos.length - nExtras - parcNovos.length + nGrupos} lançamento(s) importado(s) para ${conta ? conta.nome : "a fatura " + cart.nome}.`));
     const nPcImp = sel.filter(r => r.pc && pessoaOf(r.pc.pes)).length;
     if (nPcImp) res.append(el("p", "text-sm m-0", `${nPcImp} linha(s) ficaram "por conta de" outra pessoa ou do trabalho: elas estão na aba Pessoas (as do trabalho só como histórico). O total da fatura continua o mesmo.`));
+    if (nSalario) res.append(el("p", "text-sm m-0", `${nSalario} salário(s) com data até o dia 10 entraram com o mês anterior como referência. Para mudar, edite a receita.`));
     if (imp.nSemCat) res.append(el("p", "text-sm m-0", `${imp.nSemCat} foram para "Sem categoria". Classifique quando puder: no Resumo aparece o aviso com o atalho.`));
     if (nGrupos) res.append(el("p", "text-sm m-0", `${nGrupos} compra(s) parcelada(s) criada(s), com ${parcNovos.length - nGrupos} parcela(s) prevista(s) nas próximas faturas.`));
     if (cart && imp.fatura && imp.fatura.total != null && imp.fatura.fim) {
@@ -9327,6 +9494,45 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     return det;
   }
   let rendContaId = null;
+  // Transferência, aplicação ou resgate lançados à mão. Uma das pontas pode ser uma conta não cadastrada.
+  const movTipoTexto = () => {
+    const origem = $("#mov-de").value, destino = $("#mov-para").value;
+    if ((!origem && !destino) || origem === destino) return "";
+    return "Será registrado como: " + TRANSF_LABEL[transfKind({ origem, destino })].replace(/^\S+ /, "") + ".";
+  };
+  function abrirMov() {
+    if (!db.contas.length) { toast("Cadastre uma conta primeiro.", "error"); return; }
+    ["#mov-de", "#mov-para"].forEach((s, i) => {
+      const sel = $(s); sel.replaceChildren();
+      db.contas.map(c => [c.id, c.nome]).concat([["", "Outra conta (não cadastrada)"]]).forEach(([v, t]) => { const o = el("option", "", t); o.value = v; sel.append(o); });
+      sel.value = db.contas[i] ? db.contas[i].id : "";
+    });
+    $("#mov-valor").value = ""; $("#mov-desc").value = ""; $("#mov-data").value = todayISO();
+    clearErrors(["err-mov-de", "err-mov-para", "err-mov-valor", "err-mov-data"]);
+    $("#mov-tipo").textContent = movTipoTexto();
+    $("#dlg-mov").showModal();
+    setTimeout(() => $("#mov-valor").focus(), 30);
+  }
+  $("#btn-new-mov").addEventListener("click", abrirMov);
+  ["#mov-de", "#mov-para"].forEach(s => $(s).addEventListener("change", () => { $("#mov-tipo").textContent = movTipoTexto(); }));
+  $("#form-mov").addEventListener("submit", (e) => {
+    e.preventDefault();
+    clearErrors(["err-mov-de", "err-mov-para", "err-mov-valor", "err-mov-data"]);
+    const origem = $("#mov-de").value, destino = $("#mov-para").value, data = $("#mov-data").value;
+    const cents = parseCents($("#mov-valor").value);
+    let ok = true;
+    if (!origem && !destino) { $("#err-mov-de").textContent = "Escolha uma conta sua em pelo menos um dos lados."; ok = false; }
+    else if (origem === destino) { $("#err-mov-para").textContent = "Escolha uma conta diferente da origem."; ok = false; }
+    if (!cents || cents <= 0) { $("#err-mov-valor").textContent = "Informe o valor. Exemplo: 500,00."; ok = false; }
+    if (!data) { $("#err-mov-data").textContent = "Informe a data."; ok = false; }
+    if (!ok) return;
+    const antes = db.transfs;
+    db.transfs = antes.concat({ id: novoIdPat("t"), origem, destino, cents, data, desc: $("#mov-desc").value.trim().slice(0, 80) });
+    if (!save()) { db.transfs = antes; $("#err-mov-valor").textContent = "Não foi possível salvar. Tente novamente."; return; }
+    $("#dlg-mov").close();
+    toast("Movimento lançado.");
+    renderAll();
+  });
   function abrirRend(contaId) {
     const c = contaOf(contaId);
     if (!c) return;
@@ -10340,7 +10546,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   }
   $("#semcat-ver").addEventListener("click", () => {
     const tab = document.querySelector('.nav-tab[data-view="lancamentos"]'); if (tab) tab.click();
-    $("#filtro-grupo").value = "todos"; refreshListFilters();
+    $("#filtro-grupo").value = "todos"; $("#filtro-conta").value = "todas"; $("#filtro-busca").value = ""; refreshListFilters();
     $("#filtro-mes").value = ""; $("#filtro-mes").dispatchEvent(new Event("input"));
     $("#filtro-cat").value = SEM_CAT_ID; renderLancList();
   });
@@ -10649,7 +10855,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   $("#mode-competencia").addEventListener("click", () => setSummaryMode("competencia"));
   $("#dil-on").addEventListener("click", () => setDiluir(true));
   $("#dil-off").addEventListener("click", () => setDiluir(false));
-  ["#filtro-grupo", "#filtro-cat", "#filtro-budget", "#filtro-pag"].forEach(s => $(s).addEventListener("input", renderLancList));
+  ["#filtro-grupo", "#filtro-cat", "#filtro-budget", "#filtro-pag", "#filtro-conta", "#filtro-busca"].forEach(s => $(s).addEventListener("input", renderLancList));
   $("#filtro-mes").addEventListener("input", () => {
     const v = $("#filtro-mes").value;
     if (v) setResumoMonth(v);
