@@ -3638,12 +3638,17 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     }
     const ja = new Set(nuvem.partes);
     for (const pt of partes) if (!ja.has(pt.id)) await colNuvem().doc(pt.id).set({ k: pt.k, n: pt.n, s: pt.pedaco });
-    const rev = Date.now(), savedAt = new Date().toISOString();
-    await colNuvem().doc("meta").set({ v: 1, rev, savedAt, device: nuvem.device, partes: partes.map(pt => pt.id) });
+    // Confere de novo logo antes de publicar a versão: as partes podem demorar a subir.
+    const sn = await colNuvem().doc("meta").get(), cur = sn.exists ? sn.data() : null;
+    if (cur && cur.rev !== nuvem.rev && cur.device !== nuvem.device) return cur;
+    const rev = Date.now(), savedAt = new Date().toISOString(), anterior = { rev: nuvem.rev, json: nuvem.ultimo };
+    await colNuvem().doc("meta").set({ v: 1, rev, antes: nuvem.rev, savedAt, device: nuvem.device, partes: partes.map(pt => pt.id) });
+    nuvem.anterior = anterior; nuvem.ultimo = json;
     const usados = new Set(partes.map(pt => pt.id));
     const velhas = nuvem.partes.filter(id => !usados.has(id));
     nuvem.partes = partes.map(pt => pt.id); nuvem.rev = rev; nuvem.savedAt = savedAt;
     for (const id of velhas) { try { await colNuvem().doc(id).delete(); } catch (e) { /* sobra apagada depois */ } }
+    return null;
   }
   async function lerEstado(meta) {
     const ids = Array.isArray(meta.partes) ? meta.partes : [];
@@ -3691,7 +3696,9 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   // Traz para este aparelho o que outro salvou, sem perder o que ainda não foi gravado aqui.
   async function trazerDaConta(meta) {
     const deles = await lerEstado(meta);
-    const base = lerJson(nuvem.ultimo), meu = lerJson(JSON.stringify(db));
+    // Os dois gravaram quase juntos, sem um ver o outro: compara com o estado de antes da minha gravação.
+    const cruzou = nuvem.anterior && meta.antes === nuvem.anterior.rev && meta.antes !== nuvem.rev;
+    const base = lerJson(cruzou ? nuvem.anterior.json : nuvem.ultimo), meu = lerJson(JSON.stringify(db));
     const juntos = base ? juntar3(base, meu, deles) : deles;
     const texto = JSON.stringify(juntos);
     fatDraft = null;
@@ -3720,9 +3727,14 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         await trazerDaConta(atual);
         if (protegido) return;
       }
-      json = JSON.stringify(db);
-      await escreverEstado(json);
-      nuvem.ultimo = json;
+      for (let vez = 0; ; vez++) {
+        json = JSON.stringify(db);
+        const outro = await escreverEstado(json);
+        if (!outro) break;
+        if (vez >= 3) throw new Error("A conta está sendo gravada por outro aparelho.");
+        await trazerDaConta(outro);
+        if (protegido) return;
+      }
       nuvem.erroTent = 0;
       try { localStorage.removeItem(PEND_KEY); } catch (e) { /* ignore */ }
       pillNuvem("ok");
@@ -8265,7 +8277,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         if (!compra) status = /pagamento|pagto|pgto/.test(impNorm(x.desc)) ? "pagfatura" : "estorno";
         // Se o arquivo repetir a data da compra, 1/3, 2/3 e 3/3 saem com a mesma identificação: o número da parcela separa.
         else if (importId && db.lancamentos.some(l => l.cartaoId === cartaoId && l.importId === importId && (!l.parcela || Number(l.parcela.n) === Number((limparDescricao(x.desc).match(RE_PARC) || [0, 0, l.parcela.n])[2])))) status = "importada";
-        else if (db.lancamentos.some(l => l.tipo === "despesa" && l.pagamento === "credito" && l.data === x.data && Number(l.cents) === cents)) status = "duplicada";
+        else if (db.lancamentos.some(l => l.tipo === "despesa" && l.pagamento === "credito" && (!l.cartaoId || l.cartaoId === cartaoId) && l.data === x.data && Number(l.cents) === cents)) status = "duplicada";
       }
       else if (contaId && importId && (db.lancamentos.some(l => l.contaId === contaId && l.importId === importId) || db.faturas.some(f => f.contaId === contaId && f.importId === importId)
         || db.transfs.some(t => (t.importId === importId || t.importIdPar === importId) && (t.origem === contaId || t.destino === contaId)))) status = "importada";
