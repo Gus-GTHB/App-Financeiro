@@ -8373,6 +8373,18 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const dica = nu ? { nome, modo: "antes", n: 7, vencimento: Number(maisDias(fim, 7).slice(8)) } : { nome, modo: "dia", n: Number(fim.slice(8)) };
     return btnPat(`Cadastrar o cartão ${nome}`, "outline", () => openCartao(null, (k) => { fillImpDestino("cartao:" + k.id); imp.reconhecido = ""; montarLinhas(); }, dica));
   }
+  // O CSV não diz qual é a fatura: o app sugere o mês pela compra mais nova e a pessoa confirma ou troca.
+  // Com isso confere o total e põe as parcelas no mês certo, como já faz com o OFX.
+  function faturaDoCsv(cartaoId, sinalCompra) {
+    if (imp.fatura && imp.fatura.csv) imp.fatura = null;
+    const cart = cartaoId ? cartaoOf(cartaoId) : null;
+    if (imp.tipoArq !== "CSV" || !imp.ehFatura || !temCiclo(cart)) return;
+    const compras = imp.linhas.filter(x => x.cents * sinalCompra > 0);
+    const novas = compras.filter(x => { const m = String(x.desc || "").match(RE_PARC); return !m || Number(m[2]) < 2; });
+    const mf = imp.vence || (novas.length ? novas : compras).map(x => mesFatura(cart, x.data)).sort().pop();
+    if (!mf) return;
+    imp.fatura = { csv: true, mes: mf, fim: fechaDe(cart, mf), ini: fechaDe(cart, ymMais(mf, -1)), total: imp.totalBanco || null };
+  }
   function montarLinhas() {
     const { contaId, cartaoId } = impDestino();
     imp.cartaoId = cartaoId;
@@ -8386,6 +8398,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     // Na fatura, o sinal das compras muda de banco para banco: as compras são a maioria.
     const pos = imp.linhas.filter(x => x.cents > 0).length, neg = imp.linhas.length - pos;
     const sinalCompra = pos >= neg ? 1 : -1;
+    faturaDoCsv(cartaoId, sinalCompra);
     const historico = montarHistorico();
     const vistos = new Set(), usadosT = new Set(), usadosL = new Set();
     const perto = (a, b) => Math.abs(new Date(a + "T12:00:00") - new Date(b + "T12:00:00")) <= 86400000 * 3;
@@ -8808,6 +8821,20 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         const bt = btnPat(`Pedir palpites ao Claude para as ${semCat.length} sem categoria`, "outline", () => palpitesClaude(bt));
         info.append(el("div", "row gap-2 items-center", bt, el("span", "text-xs muted", "Manda só os nomes das lojas e a sua lista de categorias.")));
       }
+    }
+    if (cart && imp.tipoArq === "CSV" && imp.ehFatura && !temCiclo(cart)) {
+      const nu = /nubank/i.test(imp.banco || "");
+      info.append(el("div", "stack gap-1", el("p", "text-sm m-0", "Informe o fechamento e o vencimento do cartão para o app saber de qual fatura é este arquivo."),
+        btnPat("Informar fechamento e vencimento", "outline", () => openCartao(cart.id, () => { montarLinhas(); }, nu ? { modo: "antes", n: 7 } : { modo: "dia" }))));
+    }
+    if (cart && imp.fatura && imp.fatura.csv) {
+      const campo = (id, rotulo, input) => el("div", "field", Object.assign(el("label", "text-sm font-medium", rotulo), { htmlFor: id }), input);
+      const mes = Object.assign(el("input", "input"), { id: "imp-vence", type: "month", value: imp.fatura.mes });
+      const tot = Object.assign(el("input", "input"), { id: "imp-total", type: "text", inputMode: "decimal", placeholder: "0,00", value: imp.totalBanco ? centsToInput(imp.totalBanco) : "" });
+      mes.addEventListener("change", () => { if (mes.value) { imp.vence = mes.value; montarLinhas(); } });
+      // O total só serve para conferir no fim: não refaz as linhas, para não perder o que já foi ajustado nelas.
+      tot.addEventListener("input", () => { imp.totalBanco = parseCents(tot.value) || null; imp.fatura.total = imp.totalBanco; });
+      info.append(el("div", "shell-grid cols-2 gap-3", campo("imp-vence", "Esta fatura vence em", mes), campo("imp-total", "Total no banco (opcional, para conferir)", tot)));
     }
     if (cart && imp.fatura && imp.fatura.fim) {
       const fimF = imp.fatura.fim, fechDia = Number(fimF.slice(8));
