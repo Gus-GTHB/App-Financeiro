@@ -3587,10 +3587,11 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   function save() {
     if (migrando) { migrou = true; return true; } // só grava depois que todos os ajustes derem certo
     if (protegido) { toast("Nada foi salvo: seus dados estão protegidos. Veja o aviso no topo.", "error"); return false; }
-    if (nuvem.estado === "nuvem") { agendarNuvem(); return true; }
+    if (nuvem.estado === "nuvem") { agendarNuvem(); oferecerDesfazer(); return true; }
     if (nuvem.iniciado) nuvem.editouAntes = true;
     try {
       localStorage.setItem(KEY, JSON.stringify(db));
+      oferecerDesfazer();
       return true;
     } catch (e) {
       toast("Não foi possível salvar. Tente novamente.", "error");
@@ -3905,6 +3906,42 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     });
   }
   // ---------- Toast ----------
+  // ---------- Desfazer ----------
+  // A foto é tirada antes de cada toque. Se o que foi salvo excluiu ou mudou algum registro, aparece "Desfazer".
+  // Cadastro novo não conta. Desfazer só reverte aquilo: o que mudou depois fica.
+  let antesDoToque = null, avisoDesfazer = null;
+  const fotoDados = () => JSON.stringify(COLECOES.reduce((o, k) => (o[k] = db[k] || [], o), {}));
+  ["click", "submit", "change"].forEach(ev => document.addEventListener(ev, () => { antesDoToque = db ? fotoDados() : null; }, true));
+  function oferecerDesfazer() {
+    if (!antesDoToque) return;
+    const antes = JSON.parse(antesDoToque);
+    let saiu = 0, mudou = 0;
+    COLECOES.forEach(k => {
+      const agora = new Map((db[k] || []).map(x => [x.id, x]));
+      antes[k].forEach(x => { const y = agora.get(x.id); if (!y) saiu++; else if (canon(x) !== canon(y)) mudou++; });
+    });
+    if (!saiu && !mudou) return;
+    const depois = JSON.parse(fotoDados());
+    if (avisoDesfazer) avisoDesfazer.remove();
+    const box = document.querySelector(".toaster") || document.body.appendChild(el("div", "toaster"));
+    const aviso = el("div", "toast"), botao = el("button", "btn", "Desfazer");
+    aviso.id = "aviso-desfazer"; aviso.setAttribute("role", "status");
+    botao.type = "button"; botao.dataset.variant = "outline"; botao.dataset.size = "sm";
+    aviso.append(el("div", "toast-content row items-center gap-3", el("span", "", saiu ? "Exclusão salva." : "Alteração salva."), botao));
+    box.append(aviso);
+    avisoDesfazer = aviso;
+    setTimeout(() => aviso.remove(), 10000);
+    botao.addEventListener("click", () => {
+      aviso.remove();
+      antesDoToque = null;
+      const atual = COLECOES.map(k => [k, db[k]]);
+      COLECOES.forEach(k => { db[k] = JSON.parse(JSON.stringify(juntar3(depois[k], db[k] || [], antes[k]))); });
+      if (!save()) { atual.forEach(([k, v]) => { db[k] = v; }); return; }
+      renderAll();
+      toast("Desfeito.");
+    });
+  }
+
   function toast(msg, type) {
     if (window.skipUI && window.skipUI.toast) window.skipUI.toast(msg, { type: type === "error" ? "error" : "success" });
   }
