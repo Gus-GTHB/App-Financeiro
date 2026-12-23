@@ -1939,6 +1939,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     </div>
 
     <div class="panel p-4 mb-4">
+      <div class="field mb-3">
+        <label for="filtro-busca" class="text-xs font-medium">Buscar</label>
+        <input class="input" type="search" id="filtro-busca" placeholder="Loja, descrição, categoria ou pessoa" autocomplete="off">
+      </div>
       <div class="shell-grid cols-5 gap-3 filtros-lanc">
         <div class="field">
           <label for="filtro-mes" class="text-xs font-medium">Período (mês)</label>
@@ -1966,6 +1970,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         <div class="field">
           <label for="filtro-pag" class="text-xs font-medium">Pagamento</label>
           <select class="input" id="filtro-pag"></select>
+        </div>
+        <div class="field">
+          <label for="filtro-conta" class="text-xs font-medium">Conta</label>
+          <select class="input" id="filtro-conta"></select>
         </div>
       </div>
     </div>
@@ -4964,7 +4972,11 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const catF = $("#filtro-cat").value;
     const budgetF = $("#filtro-budget").value;
     const pagF = $("#filtro-pag").value || "todos";
+    const contaF = $("#filtro-conta").value || "todas";
+    const busca = normName($("#filtro-busca").value).split(/\s+/).filter(Boolean);
     let list = db.lancamentos.filter(l => {
+      if (contaF !== "todas" && l.contaId !== contaF) return false;
+      if (!matchBusca(l, busca)) return false;
       const cat = db.categorias.find(c => c.id === l.catId);
       if (l.tipo === "receita") {
         return (!mes || monthOf(l.data) === mes) &&
@@ -4992,7 +5004,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (!list.length) {
       empty.append(el("div", "empty-state",
         el("strong", "", "Nenhum lançamento encontrado"),
-        "Ajuste os filtros acima. Para registrar algo novo, use \"+ Nova despesa\" ou \"+ Adicionar receita\"."));
+        (mes && busca.length ? "A busca olha só o mês escolhido: limpe o \"Período (mês)\" para procurar em todos. " : "") + "Ajuste os filtros acima. Para registrar algo novo, use \"+ Nova despesa\" ou \"+ Adicionar receita\"."));
       return;
     }
     table.append(buildLancTable(list, true));
@@ -6820,6 +6832,17 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       .concat([["debito_auto", "Débito automático"], ["nao", "Não informado"]]);
     opts.forEach(([v, t]) => { const o = el("option", "", t); o.value = v; sel.append(o); });
     sel.value = opts.some(o => o[0] === prev) ? prev : "todos";
+    const c = $("#filtro-conta"), antes = c.value || "todas";
+    c.replaceChildren();
+    [["todas", "Todas"]].concat(db.contas.map(k => [k.id, k.nome])).forEach(([v, t]) => { const o = el("option", "", t); o.value = v; c.append(o); });
+    c.value = db.contas.some(k => k.id === antes) ? antes : "todas";
+  }
+  // Busca sem acento e sem maiúsculas; todas as palavras digitadas precisam aparecer.
+  function matchBusca(l, palavras) {
+    if (!palavras.length) return true;
+    const cats = [l.catId].concat((l.partes || []).map(p => p.catId)).map(id => (db.categorias.find(c => c.id === id) || {}).nome);
+    const t = normName([l.desc, l.descBanco, l.categoria, (pessoaOf(l.pessoaId) || {}).nome].concat(cats).filter(Boolean).join(" "));
+    return palavras.every(p => t.includes(p));
   }
   function matchPagFilter(l, f) {
     if (f === "todos") return true;
@@ -10377,7 +10400,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   }
   $("#semcat-ver").addEventListener("click", () => {
     const tab = document.querySelector('.nav-tab[data-view="lancamentos"]'); if (tab) tab.click();
-    $("#filtro-grupo").value = "todos"; refreshListFilters();
+    $("#filtro-grupo").value = "todos"; $("#filtro-conta").value = "todas"; $("#filtro-busca").value = ""; refreshListFilters();
     $("#filtro-mes").value = ""; $("#filtro-mes").dispatchEvent(new Event("input"));
     $("#filtro-cat").value = SEM_CAT_ID; renderLancList();
   });
@@ -10686,7 +10709,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   $("#mode-competencia").addEventListener("click", () => setSummaryMode("competencia"));
   $("#dil-on").addEventListener("click", () => setDiluir(true));
   $("#dil-off").addEventListener("click", () => setDiluir(false));
-  ["#filtro-grupo", "#filtro-cat", "#filtro-budget", "#filtro-pag"].forEach(s => $(s).addEventListener("input", renderLancList));
+  ["#filtro-grupo", "#filtro-cat", "#filtro-budget", "#filtro-pag", "#filtro-conta", "#filtro-busca"].forEach(s => $(s).addEventListener("input", renderLancList));
   $("#filtro-mes").addEventListener("input", () => {
     const v = $("#filtro-mes").value;
     if (v) setResumoMonth(v);
