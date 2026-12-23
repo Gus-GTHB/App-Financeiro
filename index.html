@@ -10848,29 +10848,31 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       if (b.contagens && typeof b.contagens[c] === "number" && b.contagens[c] !== col[c].length)
         throw new Error("O backup parece corrompido (as contagens não batem).");
     });
-    // Backups antigos não têm cartões: nesse caso os cartões atuais ficam como estão.
     ["cartoes", "contas", "faturas", "importacoes", "pulados", "transfs", "bens", "dividas", "pessoas", "rendimentos"].forEach(k => {
       if (col[k] !== undefined && (!Array.isArray(col[k]) || !col[k].every(it => it && typeof it === "object" && !Array.isArray(it))))
         throw new Error(`O backup tem itens inválidos em "${k}".`);
     });
     const dados = { grupos: col.grupos, categorias: col.categorias, lancamentos: col.lancamentos };
-    if (Array.isArray(col.cartoes)) dados.cartoes = col.cartoes;
-    if (Array.isArray(col.contas)) dados.contas = col.contas;
-    if (Array.isArray(col.faturas)) dados.faturas = col.faturas;
-    if (Array.isArray(col.importacoes)) dados.importacoes = col.importacoes;
-    if (Array.isArray(col.pulados)) dados.pulados = col.pulados;
-    if (Array.isArray(col.transfs)) dados.transfs = col.transfs;
-    if (Array.isArray(col.bens)) dados.bens = col.bens;
-    if (Array.isArray(col.dividas)) dados.dividas = col.dividas;
-    if (Array.isArray(col.pessoas)) dados.pessoas = col.pessoas;
-    if (Array.isArray(col.rendimentos)) dados.rendimentos = col.rendimentos;
+    // Restaurar substitui tudo: a lista que o backup antigo não tem volta vazia, sem misturar com a atual.
+    COLECOES.forEach(k => { if (!(k in dados)) dados[k] = Array.isArray(col[k]) ? col[k] : []; });
+    const ausentes = COLECOES.filter(k => !Array.isArray(col[k]));
     const ehObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
     if (ehObj(b.config)) {
       dados.config = b.config;
       if (ehObj(b.migracoes)) dados.migracoes = b.migracoes;
-    } else if (b.cores && typeof b.cores === "object") dados.config = Object.assign({}, db.config, { cores: b.cores });
-    return { backup: b, dados };
+    } else {
+      if (b.cores && typeof b.cores === "object") dados.config = Object.assign({}, db.config, { cores: b.cores });
+      // Sem configurações = dados antigos: os ajustes que só completam o que falta rodam de novo.
+      dados.migracoes = Object.assign({}, db.migracoes, { classeRec: false, proventos: false, avulsas: false, semcat: false });
+    }
+    return { backup: b, dados, ausentes };
   }
+  const NOMES_LISTA = {
+    cartoes: ["cartão", "cartões"], contas: ["conta", "contas"], faturas: ["pagamento de fatura", "pagamentos de fatura"],
+    importacoes: ["importação de extrato", "importações de extrato"], pulados: ["linha não importada", "linhas não importadas"],
+    transfs: ["transferência ou aplicação", "transferências ou aplicações"], bens: ["bem", "bens"], dividas: ["dívida", "dívidas"],
+    pessoas: ["pessoa", "pessoas"], rendimentos: ["rendimento ou taxa", "rendimentos ou taxas"]
+  };
   function importBackupFile(file) {
     const status = $("#backup-status");
     status.textContent = "";
@@ -10895,12 +10897,15 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       let quando = "";
       const dt = parsed.backup.exportadoEm ? new Date(parsed.backup.exportadoEm) : null;
       if (dt && !isNaN(dt)) quando = ` exportado em ${dt.toLocaleString("pt-BR")}`;
+      const removidos = protegido ? [] : parsed.ausentes.filter(k => NOMES_LISTA[k] && db[k].length)
+        .map(k => `${db[k].length} ${NOMES_LISTA[k][db[k].length === 1 ? 0 : 1]}`);
       const msg = `Backup${quando}.\n\n` +
         `Ele contém ${d.lancamentos.length} lançamento(s), ${d.categorias.length} categoria(s) e ${d.grupos.length} grupo(s).\n\n` +
         (protegido
           ? "Os dados que não abriram ficam guardados à parte neste navegador, e o app volta a salvar normalmente com o backup."
           : `Os dados atuais do app (${db.lancamentos.length} lançamento(s)) serão SUBSTITUÍDOS. ` +
-            `Se quiser guardar os dados atuais, cancele e use "Exportar backup" antes.`);
+            `Se quiser guardar os dados atuais, cancele e use "Exportar backup" antes.`) +
+        (removidos.length ? `\n\nEste backup é de uma versão antiga e não inclui estes dados, que serão removidos: ${removidos.join(", ")}.` : "");
       askConfirm("Restaurar backup?", msg, () => {
         const anterior = db, prot = protegido;
         if (prot && !guardarOriginal()) {
