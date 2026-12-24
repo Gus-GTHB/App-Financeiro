@@ -1,0 +1,6 @@
+ok   diz o tipo
+ok   sem valor não salva
+ok   salva aplicação
+ok   mesma conta não salva
+ok   outra conta não cadastrada
+errs []

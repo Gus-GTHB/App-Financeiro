@@ -26,3 +26,20 @@ Tudo está no `index.html`: estilos, HTML das telas e um script dividido em seç
 - As migrações em `migrar()` ficam: um backup antigo restaurado ainda passa por elas.
 - Nada de `confirm()`, `alert()` ou `download` direto: dentro do Claude são bloqueados. Use `askConfirm` e `saveFile`.
 - Não coloque extratos nem dados reais no repositório.
+
+## Testes
+
+A pasta `testes/` abre o app num navegador de verdade, sozinho, e confere os cálculos, a importação e as telas. Quem só usa o app não precisa dela.
+
+```
+cd testes
+npm install && npx playwright install chromium   # só na primeira vez
+node rodar.js                 # todos, em cerca de 1 minuto
+node rodar.js fatura 64       # só os que têm "fatura" ou "64" no nome
+node rodar.js --aceitar 45    # guarda o resultado atual do 45 como o esperado
+```
+
+- Cada teste é um arquivo `NN-assunto.js`. Ele passa quando termina sem erro, sem linha `FAIL` e com o mesmo texto guardado em `esperado/`.
+- Quando um texto ou valor muda de propósito, confira a diferença que o `rodar.js` mostra antes de usar `--aceitar`.
+- Os arquivos de `dados/` são inventados. Extrato, fatura ou backup de verdade nunca entram ali.
+- O relógio dos testes começa sempre em 24/12/2026, para o resultado não depender do dia.

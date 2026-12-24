@@ -1,0 +1,18 @@
+MIGROU acerto r1: anterior
+BADGE Pessoas1
+TOT TE DEVEMR$ 80,00AnaVOCÊ DEVER$ 0,00NinguémSALDO COM TODO MUNDOR$ 80,00Parcelas futuras ainda não contam.
+GERAL 1 movimento(s) para confirmar com Ana. O app nunca abate sozinho: ele avisa e você decide.
+LISTA Ana1Ana te deveR$ 80,00JoãoTudo acertadoR$ 0,00EmpresaxTrabalhoSó histórico, não cobraR$ 0,00gasto no mês
+FICHA AnaAna te deve R$ 80,00Para confirmar: entrou R$ 40,00 de Ana em 03/12/2026 (Extrato BB: "Pix recebido Ana Souza"). Nada foi abatido. Ana já tem débito com você de R$ 120,00. Essa movimentação quita o débito anterior ou é algo novo?Quita o débito anteriorÉ algo novo (fico devendo a Ana)Não é com AnaDataMovimentoOrigemA seu favorA favor de AnaSaldo08/11/2026JantarCompra de R$ 240,00 dividida: sua parte R$ 120,00Fatura NubankR$ 120,00R$ 120,0003/12/2026Pix recebido Ana SouzaPara confirmarExtrato BBR$ 40,00R$ 80,00Recebi de AnaPaguei a AnaAna pagou algo por mimEditar pessoaExcluir
+POS AnaAna te deve R$ 80,00DataMovimentoOrigemA seu favorA favor de AnaSaldo08/11/2026JantarCompra de R$ 240,00 dividida: sua parte R$ 120,00Fatura NubankR$ 120,00R$ 120,0003/12/2026Pix recebido Ana SouzaPagamento de débito anterior · parcial, faltam R$ 80,00 · parte do jantarExtrato BBR$ 40,00R$ 80,00Recebi de AnaPaguei a AnaAna pagou algo por mimEditar pessoaExcluir
+BADGE2 Pessoas0
+JOAO JoãoVocê deve a João R$ 180,00DataMovimentoOrigemA seu favorA favor de JoãoSaldo24/12/2026João pagou: Ingresso showPagou por você · sua parte em AluguelPagou por vocêR$ 180,00− R$ 180,00Recebi de JoãoPaguei a JoãoJoão pagou algo por mimEditar pessoaExcluir
+TOT2 TE DEVEMR$ 80,00AnaVOCÊ DEVER$ 180,00JoãoSALDO COM TODO MUNDOR$ 100,00Você deve mais do que tem a receber. Parcelas futuras ainda não contam.
+JOAO2 JoãoTudo acertadoPara confirmar: saiu R$ 180,00 para João em 24/12/2026 (BB: "Pix para João"). Nada foi abatido. Você já tem débito com João de R$ 180,00. Essa movimentação quita o débito anterior ou é algo novo?Quita o débito anteriorÉ algo novo (João passa a me dever)Não é com JoãoDataMovimentoOrigemA seu favorA favor de JoãoSaldo24/12/2026João pagou: Ingresso showPagou por você · sua parte em AluguelPagou por vocêR$ 180,00− R$ 180,0024/12/2026Pix para JoãoPara confirmarBBR$ 180,00R$ 0,00Recebi de JoãoPaguei a JoãoJoão pagou algo por mimEditar pessoaExcluir
+JOAO3 JoãoTudo acertadoDataMovimentoOrigemA seu favorA favor de JoãoSaldo24/12/2026João pagou: Ingresso showPagou por você · sua parte em AluguelPagou por vocêR$ 180,00− R$ 180,0024/12/2026Pix para JoãoPagamento de débito anterior · quitou tudoBBR$ 180,00R$ 0,00Recebi de JoãoPaguei a JoãoJoão pagou algo por mimEditar pessoaExcluir
+TRAB Empresax Trabalho · não cobraFora dos totais. Os gastos saem das suas despesas e os repasses não são receita. Gasto em dezembro de 2026: R$ 0,00 · total: R$ 150,00.DataMovimentoOrigemPago por vocêPassou e voltou05/11/2026Entrada da conta BB TrabalhoExtrato BB+ R$ 2.000,0006/11/2026Devolvido para a conta BB TrabalhoExtrato BB− R$ 2.000,0010/11/2026PostoFatura NubankR$ 150,00TotalR$ 150,00R$ 0,00EditarExcluir
+ABRIU true Editar despesa
+CONF Excluir lançamento? O lançamento "Ingresso show" de R$ 180,00 em 24/12/2026 será removido. Foi pago por outra pessoa: a despesa e a dívida ligadas (João, R$ 180,00) saem juntas. Cancelar Excluir
+RESTA 0
+CONTAS sem painel 0
+ERRS []

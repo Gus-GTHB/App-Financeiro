@@ -1,0 +1,28 @@
+HIST Extratos e faturas importadosPara controle: o que foi importado, de quando a quando e quantos lançamentos ainda estão no app. O arquivo em si não fica guardado.Importado emParaArquivoPeríodoLançamentosValores24/12/2026 14:00Fatura · NubankCSV · Nubank20/11/2026 a 25/02/20278 (+2 fora)− R$ 645,10VerDesfazer24/12/2026 14:00BBOFX · Banco do Brasil03/12/2026 a 04/12/20262− R$ 1.284,56VerDesfazer
+destinos conta:BB / cartao:Fatura · Nubank sel conta:a<id> 2026-12
+2026-12-03 | NU PAGAMENTOS SA · Pagamento de Boleto | −1234,56 | Pagamento de fatura · Nubank
+2026-12-04 | FULANO TESTE · Pix - Enviado | −50,00 | Avulsas
+Entradas R$ 0,00 · Saídas R$ 1.284,56
+ERR
+2026-12-03 | NU PAGAMENTOS SA · Pagamento de Boleto | −1200,00 | Pagamento de fatura · Nubank
+2026-12-04 | FULANO TESTE · Pix - Enviado | −50,00 | Avulsas
+2026-12-24 | Venda de algo | +300,00 | Salário
+Entradas R$ 300,00 · Saídas R$ 1.250,00
+CONTA BBR$ 4.050,00Saldo hojeInicial · 01/12R$ 5.000,00→Hoje · 24/12R$ 4.050,00+ R$ 300,00− R$ 1.250,00PrevistoR$ 4.050,00Edit
+ver -> cartao:k<id> 2026-11
+confirm:
+
+
+      Desfazer esta importação?
+      8 lançamento(s) que vieram desta importação (Fatura · Nubank, 20/11/2026 a 25/02/2027) serão excluídos, mesmo os que você editou depois, junto com as linhas que ficaram de fora. Os lançamentos feitos à mão não mudam.
+
+
+
+      Cancelar
+      Desfazer importação
+
+
+
+HIST2 Extratos e faturas importadosPara controle: o que foi importado, de quando a quando e quantos lançamentos ainda estão no app. O arquivo em si não fica guardado.Importado emParaArquivoPeríodoLançamentosValores24/12/2026 14:00BBOFX · Banco do Brasil03/12/2026 a 04/12/20262− R$ 1.284,56VerDesfazer
+lancs 2 faturas 1 imps 1 credito restantes 0
+[]

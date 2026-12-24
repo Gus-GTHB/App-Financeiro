@@ -1,0 +1,16 @@
+ok   nome não aparece em claro
+ok   volta config.virada
+ok   volta config.meuNome
+ok   volta config.pcLoja
+ok   volta config.ultimoPag
+ok   volta config.ultimaContaRec
+ok   volta config.cores
+ok   tudo igual ao original
+ok   igual depois de reabrir
+    virada: 2 de 5 itens concluídos
+
+ok   antigo: restaura e mantém config
+    recusado antes de confbiar
+ok   ruim: dados atuais intactos
+    aviso: O backup tem itens inválidos em "lancamentos". Nada foi alterado.
+ERRS []

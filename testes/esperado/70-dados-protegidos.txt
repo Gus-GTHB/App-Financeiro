@@ -1,0 +1,28 @@
+ok   local: original intacto
+ok   local: aviso
+ok   local: gravar bloqueado
+ok   copia baixada igual
+ok   reabrir: intacto e aviso
+ok   restaurou
+ok   original à parte
+ok   volta a salvar
+ok   reabre normal
+ok   json cortado intacto
+ok   null intacto
+ok   lista trocada intacto
+ok   sem cópia não substitui
+ok   depois de baixar, restaura
+ok   vazio começa novo
+ok   ajuste pendente grava
+ok   nuvem ruim: aviso, sem gravar
+ok   nuvem ruim: intacta
+ok   nuvem: backup restaurado lá
+ok   nuvem boa vence local ruim
+ok   sem cópia à parte, local fica
+ok   ajuste vai para a nuvem
+ok   primeira cópia: intacto
+ok   outro aparelho ruim: aviso
+ok   outro aparelho: intacto
+ok   volta quando chegam bons
+ok   390 sem rolagem
+ERRS []

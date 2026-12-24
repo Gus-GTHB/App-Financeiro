@@ -1,0 +1,7 @@
+antes rgb(190, 18, 60) rgb(29, 78, 216)
+inputs 8
+depois rgb(255, 136, 0) rgb(0, 170, 170)
+reload rgb(255, 136, 0) rgb(0, 170, 170)
+dark rgb(253, 164, 175)
+padrao rgb(253, 164, 175) rgb(147, 197, 253)
+[]

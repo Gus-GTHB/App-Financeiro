@@ -1,0 +1,35 @@
+ok   valores visíveis no início
+ok   ocultou resumo
+ok   rótulo
+ok   volta idêntico
+ok   aba lancamentos (38 ocultos)
+ok   nada solto em lancamentos
+ok   aba contas (10 ocultos)
+ok   nada solto em contas
+ok   aba pessoas (7 ocultos)
+ok   nada solto em pessoas
+ok   aba patrimonio (23 ocultos)
+ok   nada solto em patrimonio
+ok   aba categorias (19 ocultos)
+ok   nada solto em categorias
+ok   aba metas (17 ocultos)
+ok   nada solto em metas
+ok   aba virada (1 ocultos)
+ok   nada solto em virada
+ok   aba resumo (49 ocultos)
+ok   nada solto em resumo
+ok   analise oculta
+ok   olho da análise mostra
+ok   drill oculto
+ok   campo do form borrado
+ok   form tem o valor
+ok   valor salvo intacto
+ok   sem máscara nos dados
+ok   lista segue oculta
+ok   meta borrada rgba(0, 0, 0, 0)
+ok   import oculto
+ok   import mostra
+ok   lembra ao reabrir
+ok   lembra mostrar
+ok   sem rolagem lateral
+ERRS []

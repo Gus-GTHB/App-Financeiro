@@ -1,0 +1,7 @@
+PREV Vai ficar assimCompra em 10/10/2026 · Crédito · Nubank. 3x de R$ 100,00 · total R$ 300,00, da fatura de novembro de 2026 até janeiro de 2027.
+DATAS ["2026-10-10","2026-10-25","2026-11-24"]
+DATAS2 ["2026-10-10","2026-11-03","2026-12-03"]
+VIRADA [
+  'Fatura Nubank de dezembro importada e revisada 2 compra(s) na fatura que vence em dezembro (25/10/2026 a 23/11/2026). Revisar fatura Fatura Outro de dezembro importada e revisada 1 compra(s) na fatura que vence em dezembro (03/11/2026 a 02/12/2026). Revisar fatura Linhas "Não importados" revisadas Nenhuma linha em Não importados'
+]
+ERRS []

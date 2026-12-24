@@ -1,0 +1,16 @@
+CATS StreamingR$ 112,70 • 53% ›SupermercadoR$ 100,00 • 47% ›
+SUB dezembro de 2026 · R$ 112,70 · Caixa, como no Resumo.
+BODY Comparar comnovembro de 2026outubro de 2026setembro de 2026agosto de 2026julho de 2026junho de 2026maio de 2026abril de 2026março de 2026fevereiro de 2026janeiro de 2026dezembro de 2025novembro de 2025outubro de 2025setembro de 2025agosto de 2025julho de 2025junho de 2025maio de 2025abril de 2025março de 2025fevereiro de 2025janeiro de 2025dezembro de 2024: R$ 102,70 → R$ 112,70 ▲ R$ 10,00Loja ou descriçãoVezesdezembro de 2026novembro de 2026VariaçãoNetflix.Com ›1R$ 55,90R$ 55,90igualAmazon Prime Canais ›1R$ 34,90R$ 0,00▲ R$ 34,90Spotify Premium ›1R$ 21,90R$ 21,90igualGloboplay ›0R$ 0,00R$ 24,
+LOJA Netflix.Com · dezembro de 2026 · R$ 55,90
+LB ‹ Voltar para StreamingÚltimos 12 mesesjanfevmarabrmaijunjulagosetoutnovdezR$ 559,00 em 12 meses · aparece em 10 de 12 meses.Cobrança todo mês desde março de 2026: média de R$ 55,90 por mês, cerca de R$ 670,80 por ano.Em dezembro de 2026 · R$ 55,90DataDescriçãoComo pagouValor05/12/2026Netflix.ComPixR$ 55,90RevisarEditarEm novembro de 2026 · R$ 55,90DataDescriçãoComo pagouValor05/11/2026Netflix.ComPixR$ 55,90RevisarEditarEm Editar você troca a categoria, o valor ou a data. "Revisar" deixa uma mar
+REV true
+COMP Comparar comnovembro de 2026outubro de 2026setembro de 2026agosto de 2026julho de 2026junho de 2026maio de 2026abril de 2026março de 2026fevereiro de 2026janeiro de 2026dezembro de 2025novembro de 2025outubro de 2025setembro de 2025agosto de 2025julho de 2025junho de 2025maio de 2025abril de 2025mar
+EDIT open true
+GRUPO Grupo Assinaturas Comparar comnovembro de 2026outubro de 2026setembro de 2026agosto de 2026julho de 2026junho de 2026maio de 2026abril de 2026março de 2026fevereiro de 2026janeiro de 2026dezembro de 2025novembro de 202
+PARC [
+  'Compra parcelada: parcela 3 de 3.',
+  index: 127,
+  input: '‹ Voltar para SupermercadoÚltimos 12 mesesjanfevmarabrmaijunjulagosetoutnovdezR$ 300,00 em 12 meses · aparece em 3 de 12 meses.Compra parcelada: parcela 3 de 3. Não é assinatura: termina sozinha.Em dezembro de 2026 · R$ 100,00DataDescriçãoComo pagouValor02/12/2026Mercado Bom (parcela 3/3)PixR$ 100,00RevisarEditarEm novembro de 2026 · R$ 100,00DataDescriçãoComo pagouValor02/11/2026Mercado Bom (parcela 2/3)PixR$ 100,00RevisarEditarEm Editar você troca a categoria, o valor ou a data. "Revisar" deixa uma marca para você olhar depois (aparece também na aba Lançamentos).',
+  groups: undefined
+]
+ERRS []

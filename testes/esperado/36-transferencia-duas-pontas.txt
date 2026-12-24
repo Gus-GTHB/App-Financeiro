@@ -1,0 +1,37 @@
+BB prévia:
+[x] ⇄ Transferência | FULANO DE TESTE · Pix - Enviado | − R$ 500,00 | ⇄ Transferência entre minhas contas (outra conta)
+[x] Nova | TED BANCO INTER · Transferencia enviada | − R$ 1.000,00 | Escolha a categoria…
+[x] Nova | LOJA X · Compra com cartao | − R$ 80,00 | Escolha a categoria…
+BB res: 2 lançamento(s) importado(s) para BB.1 movimento(s) de investimento ou transferência registrado(s). ERR
+saldos 1: BB R$ 3.420,00 | Inter R$ 0,00 | Carteira R$ 0,00
+Inter prévia:
+[ ] Já registrada como transferência · veio de BB | Pix recebido: Fulano de Teste | + R$ 500,00 | ⇄ Transferência entre minhas contas (outra conta)
+[x] ⇄ Transferência · junta com o lançamento de BB | TED recebida | + R$ 1.000,00 | ⇄ Transferência de BB
+[x] Nova | Pix recebido: Ciclano | + R$ 80,00 | Outras Receitas
+Inter res: 1 lançamento(s) importado(s) para Inter.1 transferência(s) entre suas contas juntada(s) com o lançamento da outra conta: saíram das receitas e despesas e viraram um movimento só.1 transferência(s) já registrada(s) pela outra conta: completei com esta conta, sem lançar de novo.1 movimento(s) de investimento ou transferência registrado(s). ERR
+saldos 2: BB R$ 3.420,00 | Inter R$ 1.580,00 | Carteira R$ 0,00
+transfs [
+  '500 a<id>->a<id> par=ofx:I1:2026-12-10:50000',
+  '1000 a<id>->a<id> par=ofx:B2:2026-12-11:-100000'
+] lancs [
+  'despesa 80 LOJA X · Compra com cartao',
+  'receita 80 Pix recebido: Ciclano'
+]
+Inter de novo:
+[ ] Já importada | Pix recebido: Fulano de Teste | + R$ 500,00 | ⇄ Transferência entre minhas contas (outra conta)
+[ ] Já importada | TED recebida | + R$ 1.000,00 | Outras Receitas
+[ ] Já importada | Pix recebido: Ciclano | + R$ 80,00 | Outras Receitas
+BB de novo:
+[ ] Já importada | FULANO DE TESTE · Pix - Enviado | − R$ 500,00 | ⇄ Transferência entre minhas contas (outra conta)
+[ ] Já importada | TED BANCO INTER · Transferencia enviada | − R$ 1.000,00 | Escolha a categoria…
+[ ] Já importada | LOJA X · Compra com cartao | − R$ 80,00 | Avulsas
+após desfazer Inter: [ '500 a<id>->? par=' ] [
+  'despesa 80 LOJA X · Compra com cartao',
+  'despesa 1000 TED BANCO INTER · Transferencia enviada'
+] | saldos BB R$ 3.420,00 | Inter R$ 0,00 | Carteira R$ 0,00
+Inter outra vez:
+[ ] Já registrada como transferência · veio de BB | Pix recebido: Fulano de Teste | + R$ 500,00 | ⇄ Transferência entre minhas contas (outra conta)
+[x] ⇄ Transferência · junta com o lançamento de BB | TED recebida | + R$ 1.000,00 | ⇄ Transferência de BB
+[x] Nova | Pix recebido: Ciclano | + R$ 80,00 | Outras Receitas
+após desfazer BB: [ '500 ?->a<id> par=', '1000 ?->a<id> par=' ] [ 'receita 80 Pix recebido: Ciclano' ] | saldos BB R$ 5.000,00 | Inter R$ 1.580,00 | Carteira R$ 0,00
+ERRS []

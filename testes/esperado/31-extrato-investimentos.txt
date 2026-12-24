@@ -1,0 +1,22 @@
+OFX do Banco Inter: 9 transação(ões) de 03/12/2026 a 14/12/2026.Categorias: sugeri 0 de 1 despesa(s). 1 ficaram sem sugestão: entram em "Sem categoria" para você classificar quando puder (o total continua batendo). Confira antes de importar, principalmente os palpites. Quando você troca a categoria de uma linha, as da mesma loja mudam junto, e da próxima vez o app já sabe.4 linha(s) são aplicação, resgate ou transferência entre suas contas. Elas entram como movimento de investimento (↓ azul aplicado, ↑ roxo resgatado) ou transferência: mudam o saldo das contas, mas não contam como receita nem despesa. Se não for, troque a categoria.
+[x] Nova | Rendimento ABCD11 | + R$ 12,50 | Rendimentos - FII
+[x] Nova | JCP WXYZ4 | + R$ 8,00 | JCP
+[x] Nova | Dividendos WXYZ4 | + R$ 3,00 | Dividendos
+[x] Nova | Juros LCI · Banco Teste | + R$ 20,00 | Rendimentos - Renda fixa
+[x] ↓ Aplicação | Aplicação CDB · Banco Teste | − R$ 1.000,00 | ↓ Aplicação · nova conta de investimentos
+[x] ↑ Resgate | Resgate CDB · Banco Teste | + R$ 500,00 | ↑ Resgate · nova conta de investimentos
+[x] ↑ Resgate | Vencimento LCI · Banco Teste | + R$ 2.000,00 | ↑ Resgate · nova conta de investimentos
+[x] ⇄ Transferência | Pix enviado: Fulano de Teste | − R$ 300,00 | ⇄ Transferência para BB
+[x] Nova | Pix enviado: Loja Exemplo | − R$ 80,00 | Escolha a categoria…
+fillopts 75
+after rc-rendimentosfii,rc-jcp,rc-dividendos,rc-rendimentosrendafixa,apl:novo,res:novo,res:novo,trf:a<id>,cadicional-avulsas-gadicional-outros
+RES 5 lançamento(s) importado(s) para Inter.4 movimento(s) de investimento ou transferência registrado(s). Criei a conta "Investimentos Inter"; ajuste o saldo inicial dela na aba Contas com o valor que estava aplicado.Saldo conferido: o banco e o app mostram R$ 2.163,50 em 14/12/2026. ERR
+BB: [ ] Já registrada como transferência · veio de Inter | FULANO DE TESTE · Pix - Recebido | + R$ 300,00 | ⇄ Transferência de Inter
+TOTAL Disponível hoje (contas correntes)R$ 3.463,50Investido: − R$ 1.500,00 em 1 conta(s) de investimento2 conta(s) corrente(s) · previsto com lançamentos futuros: R$ 3.463,50
+CARDS BBR$ 1.300,00Saldo hojeInicial · 01/12R$ 1.000,00→Hoje · 24/12R$ 1.300,00+ R$ 300,00− R$ 0,00PrevistoR$ 1.300,00EditarImportar extratoExcluirInterR$ 2.163,50Saldo hojeInicial · 01/12R$ 1.000,00→Hoje · 24/12R$ 2.163,50+ R$ 2.543,50− R$ 1.380,00PrevistoR$ 2.163,50EditarImportar extratoExcluirInvestimentos InterInvestimentos− R$ 1.500,00Saldo aplicado (pelo que entrou e saiu, sem rendimento)Use Atualizar saldo com o valor do app da instituição, importe o extrato ou lance o rendimento para ver quanto rendeu.↓ Aplicado em dezembro de 2026R$ 1.000,00↑ Resgatado em dezembro de 2026R$ 2.500,00Previsto− R$ 1.500,00Saldo inicialR$ 0,00 em 06/12/2026Atualizar saldoLançar rendimentoEditarImportar extratoExcluir
+EDIT Rendimentos - FII / JCP / Dividendos / Rendimentos - Renda fixa / ↓ Aplicado · Investimentos Inter / ↑ Resgatado · Investimentos Inter / ↑ Resgatado · Investimentos Inter / ⇄ Transferência · BB / Avulsas
+Entradas R$ 43,50 · Saídas R$ 80,00 · Investimentos, bens e transferências: 4
+KPI − R$ 1.500,00 ↓ Aplicado R$ 1.000,00 · ↑ Resgatado R$ 2.500,00 · resgatou mais do que aplicou
+BARS EntrouR$ 43,50SaiuR$ 80,00InvestiuR$ 1.000,00ResgatouR$ 2.500,00
+ANAL Investimentos R$ 1.000,00 Dinheiro que saiu da conta para investir. Não conta como despesa. Investimentos Inter R$ 1.000,00 • 100% › Despesas por classificação orçamentária Fixa, Variável, Extra e Adicional são
+[]

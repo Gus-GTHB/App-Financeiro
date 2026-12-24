@@ -1,0 +1,13 @@
+local tem BB true
+E pill 🔒 Dados salvos na sua conta do Claude (privados) writes 0 store keys 0 ls null
+A pill 🔒 Dados salvos na sua conta do Claude (privados) ls KEY null store 16 writes 16
+A contas BBR$ 123,45Saldo hojeInicial ·
+B contas BBR$ 123,45Saldo hojeInicial ·
+B salvou true pill 🔒 Dados salvos na sua conta do Claude (privados) partes 15 docs 16
+C contas BBR$ 123,45Saldo hojeInicial · 24/12R$ 123,45→Hoje · 24/12R$ 123,45+ R$ 0,00− R$ antigo true KEY null
+C após visibility contas true meta ainda tem Inter?  true
+D formato financas-pessoais-backup-cripto tem Inter em claro? false
+D errada: Senha incorreta, ou o arquivo foi alterado. Nada foi alterado.
+D certa confirm:  Restaurar backup? Backup exportado em 24/12/2026, 14:00. Ele contém 0 lançam
+D status Backup restaurado: 0 lançamento(s).
+old confirm aberto true

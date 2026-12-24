@@ -1,0 +1,7 @@
+ok   abrir não oferece desfazer
+ok   excluir oferece desfazer
+ok   desfazer devolve na mesma ordem
+ok   editar oferece desfazer
+ok   desfazer a edição mantém o lançamento novo
+ok   lançamento novo não oferece desfazer
+errs []

@@ -1,0 +1,31 @@
+A1 criar Tudo 100      | Ana deve 100 | minha 0 | 100@Ana
+   abre: valor=100,00 on=true pessoa=pa modo=tudo parte= cat=
+A2 editar p/ 150       | Ana deve 150 | minha 0 | 150@Ana
+A3 Tudo->Metade        | Ana deve 75 | minha 75 | 75~ 75@Ana~
+   abre pela Ana: valor=150,00 on=true pessoa=pa modo=metade parte=75,00 cat=cfixa-aluguel-gfixa-moradia
+A4 Metade->Tudo        | Ana deve 150 | minha 0 | 150@Ana
+   ERRO FORM [
+  'Selecione uma categoria.',
+  'A parte da pessoa precisa ser maior que zero e menor que o total. Para a despesa inteira, escolha Tudo.'
+]
+A5 Outro=total (erro?) | Ana deve 150 | minha 0 | 150@Ana
+A6 desmarcar (tudo meu) | Ana deve 0 | minha 150 | 150
+A7 marcar Tudo de novo | Ana deve 150 | minha 0 | 150@Ana
+A8 excluir             | Ana deve 0 | minha 0 |
+B1 parcelado Tudo 300  | Ana deve 300 | minha 0 | 100@Ana#1 100@Ana#2 100@Ana#3
+   abre: valor=300,00 on=true pessoa=pa modo=tudo parte= cat=
+B2 editar p/ 360       | Ana deve 360 | minha 0 | 120@Ana#1 120@Ana#2 120@Ana#3
+B3 Tudo->Metade        | Ana deve 180 | minha 180 | 60~#1 60~#2 60~#3 60@Ana~#1e 60@Ana~#2e 60@Ana~#3e
+   abre pela Ana: valor=360,00 on=true pessoa=pa modo=metade parte=180,00 cat=cfixa-aluguel-gfixa-moradia
+B4 Metade->Tudo        | Ana deve 360 | minha 0 | 120@Ana#1 120@Ana#2 120@Ana#3
+B5 excluir 1 parcela   | Ana deve 240 | minha 0 | 120@Ana#1 120@Ana#3
+B6 excluir compra      | Ana deve 0 | minha 0 |
+C1 import Tudo         | Ana deve 370 | minha 0 | 100@Ana 90@Ana#1 90@Ana#2 90@Ana#3
+   abre posto: valor=100,00 on=true pessoa=pa modo=tudo parte= cat=
+C2 posto Tudo->Metade  | Ana deve 320 | minha 50 | 50~ 90@Ana#1 90@Ana#2 90@Ana#3 50@Ana~
+   ids: meu:ofx:a4:2026-11-15:-10000:lote Ana:sem importId:lote
+   abre loja par: valor=270,00 on=true pessoa=pa modo=tudo parte= cat=
+C3 parcelada Tudo->Metade | Ana deve 135 | minha 135 | 45~#1 45~#2 45~#3 45@Ana~#1e 45@Ana~#2e 45@Ana~#3e
+C4 excluir parte Ana   | Ana deve 0 | minha 0 |
+PAINEL
+ERRS []

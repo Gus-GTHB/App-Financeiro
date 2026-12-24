@@ -1,0 +1,9 @@
+TOTAL0 Total: R$ 200,00
+CHIP ↔ Bia R$ 60,00
+ERR Informe quanto é da pessoa (maior que zero e menor que o valor) em "Padaria Boa".
+ERR2  | TOTAL Total: R$ 200,00
+LANCS Mercado Bom|6000|cat|-|div ; Padaria Boa|6000|cat|-|div ; Mercado Bom|6000|-|pe1|div ; Padaria Boa|2000|-|pe1|div
+LINHAS 2026-12-05,Mercado Bom,60,00 ↔ dividida com Bia R$ 60,00 || 2026-12-05,Mercado Bom,60,00  || 2026-12-06,Padaria Boa,60,00 ↔ dividida com Bia R$ 20,00 || 2026-12-06,Padaria Boa,20,00
+SUG ↔ Bia · sugestão: loja lembrada | cat pes:pe1
+BULK pes:pe1
+ERRS []

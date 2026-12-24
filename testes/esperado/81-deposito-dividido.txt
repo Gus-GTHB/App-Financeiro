@@ -1,0 +1,14 @@
+ok   não salva se não fecha
+ok   um lançamento com duas partes
+ok   lista mostra as partes
+ok   reabre com as partes
+ok   remove parte
+   SalárioR$ 8.300,00 • 58% ›13º salárioR$ 2.550,00 • 18% ›AdiantamentoR$ 2.200,00 • 15% ›Venda de usadosR$ 900,00 • 6% ›DividendosR$ 189,00 • 1% ›Rendimentos - FIIR$ 182,90 • 1% ›
+ok   caixa: cada parte na categoria
+ok   detalhe mostra só a parte
+ok   desfaz a divisão
+ok   com pessoa não divide
+ok   importação barra soma errada
+ok   importado dividido
+ok   um só crédito
+ERRS [] falhas 0

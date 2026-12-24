@@ -1,0 +1,8 @@
+ok   sugere o mês pela compra nova
+   [ '05/12/2026', '06/12/2026', '24/11/2026' ]
+ok   troca de mês mantém o campo
+   3 lançamento(s) importado(s) para a fatura Nubank.3 foram para "Sem categoria". Classifique quando puder: no Resumo aparece o aviso com o atalho.1 compra(s) parcelada(s) criada(s), com 1 parcela(s) prevista(s) nas próximas faturas.Fatura conferida: o banco e o app mostram R$ 150,00 na fatura que vence em janeiro de 2027.
+ok   confere o total
+   [ '3:2026-11-24', '4:2026-12-25' ]
+ok   parcela 3 cai na fatura de janeiro
+errs []

@@ -1,0 +1,5 @@
+VOLTOU igual? false desfeito false
+KPI R$ 1.122,90
+JUNTOU 0 lançamento(s) de "Pets" foram para "Avulsas". "Pets" deixou de existir.Desfazer
+REC ›Fixasentram todo mês, valor previsível · 0 gruposR$ 6.500,00Sem grupoR$ 6.500,00⠿Salário1 lanç.R$ 6.500,00⋯⠿Adiantamentosem lançamentos—⋯⠿Aluguel a Recebersem lançamentos—⋯⠿Pensãosem lançamentos—⋯+ grupo em Fixas›Variáveistodo mês, mas o valor muda · 0 gruposR$ 139,20Sem grupoR$ 139,20⠿Horas extrassem lançamentos—⋯⠿Rendimentos1 lanç.R$ 1,20⋯⠿Rendimentos - FII1 lanç.R$ 88,00⋯⠿Dividendossem lançamentos—⋯⠿JCPsem lançamentos—⋯⠿Rendimentos - Renda fixasem lançamentos—⋯⠿Rendimentos - Açõessem lançamentos—⋯⠿Rendimentos - Isentossem lançamentos—⋯⠿Reembolso1 lanç.R$ 50,00⋯⠿Outras Receitassem lançamentos—⋯+ grupo em Variáveis›Extrasde vez em quando · 0 gruposR$ 1.000,00Sem grupoR$ 1.000,00⠿13º salári
+ERRS []

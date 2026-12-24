@@ -1,0 +1,7 @@
+   [ 'c1', true ]
+ok   escolhe a minha
+   [ '', false ]
+ok   duas minhas: não adivinha
+   [ 'c0', false ]
+ok   uma só do banco: como antes
+ERRS []

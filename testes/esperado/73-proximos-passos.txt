@@ -1,0 +1,28 @@
+    1 despesa(s) sem categoriaSomam R$ 2.200,00.Classificar
+    Importar a fatura Nubank de dezembro de 2026Fechou em 24/11/2026 e vence em 01/12/2026.Importar
+    Importar o extrato BBO último importado vai até 04/11/2026.Importar
+    1 lançamento(s) marcado(s) para revisarO mais antigo é de agosto de 2026.Ver
+    Receber de AnaAna: R$ 123,45.Abrir
+    Pagar BiaBia: R$ 50,00.Abrir
+    Virada do ano 2026: falta(m) 8 de 8 itensO passo a passo para começar o ano com tudo conferido.Abrir
+    7 pendências
+ok   sem categoria
+ok   fatura vence dez
+ok   extrato
+ok   revisar
+ok   receber/pagar
+ok   virada
+ok   abre classificar
+ok   abre importar fatura
+ok   abre importar extrato
+ok   abre Bia
+ok   abre lançamentos
+ok   abre virada
+ok   virada abre Pessoas
+ok   olho esconde a lista
+ok   390
+ok   fatura e extrato importados não aparecem
+ok   à mão não cobra importação
+ok   em dia
+    Nada pendente. Está tudo em dia.
+ERRS []

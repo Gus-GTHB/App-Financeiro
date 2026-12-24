@@ -1,0 +1,10 @@
+ok  começa com um lote 200
+ok  rolando chega ao fim 950
+ok  sem repetir nem pular
+ok  excluir lá embaixo não pula para o topo (96401 -> 96401)
+ok  busca acha em tudo 19
+ok  desfazer noutra aba aparece em Contas (R$ 994.543,30 -> R$ 994.542,25)
+ok  gravou na nuvem em 15 partes
+ok  lê as partes da nuvem ao mesmo tempo, não uma a uma
+ok  dados da nuvem na tela
+errs []

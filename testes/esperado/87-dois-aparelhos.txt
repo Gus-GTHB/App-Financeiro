@@ -1,0 +1,16 @@
+ok   B abre com o que A salvou
+   Base:1000 DoA:2000 DoB:3000
+ok   os dois lançamentos ficam
+ok   B passa a mostrar o de A
+ok   A recebe o de B
+   DoA:2000 DoB2:4000 DoB:3000
+ok   excluído continua excluído
+   DoA:2200 DoB2:4000 DoB:3000
+ok   sem duplicar
+   Depois:6000 DoA:2200 DoB2:4000 DoB:3000 SemRede:5000
+ok   pendente e novo ficam os dois
+   Depois:6000 DoA:2200 DoB2:4000 DoB:3000 Lento:7000 Meio:8000 SemRede:5000
+ok   grava no meio do envio do outro: ficam os dois
+   Cruz1:9000 Cruz2:9100 Depois:6000 DoA:2200 DoB2:4000 DoB:3000 Lento:7000 Meio:8000 SemRede:5000
+ok   publicação cruzada se recupera
+ERRS [] falhas 0

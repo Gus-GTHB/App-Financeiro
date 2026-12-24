@@ -1,0 +1,3 @@
+ok   1200 cabeçalho alinhado com o valor 943,943
+ok   390 cabeçalho alinhado com o valor 493,493
+ERRS []

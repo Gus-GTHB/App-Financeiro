@@ -1,0 +1,8 @@
+ok   despesa de categoria apagada vai para Sem categoria
+   O cartão "Cartao Pago" está em 1 pagamento de fatura. Exclua os pagamentos de fatura em Contas antes de excluir o cartão.
+ok   cartão com pagamento de fatura não sai
+   O cartão "Cartao Vazio" será removido. Também saem, guardados só nele: 1 linha não importada e 1 registro de importação.
+ok   cartão vazio sai e leva as linhas não importadas
+   A conta "Conta Vazia" será removida. Também saem, guardados só nele: 1 linha não importada e 1 registro de importação.
+ok   conta vazia sai e não deixa sobras
+errs []

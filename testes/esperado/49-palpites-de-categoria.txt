@@ -1,0 +1,5 @@
+ROWS Loja Abc=Escolha a categoria… | Loja Abc=Escolha a categoria… | Mercadolivre*Vendedor=Compras online [palpite] | Posto Exemplo=Combustível | Ifd*Lanche Bom=Bares e Restaurantes [palpite]
+INFO Categorias: sugeri 3 de 5 despesa(s) (1 por palavras certeiras, como posto e iFood, 2 palpite(s), marcados em amarelo). 2 ficaram sem sugestão: entram em "Sem categoria" para você classificar quando puder (o total continua batendo). Confira antes de importar, principalmente os palpites. Quando você troca a categoria de uma linha, as da mesma loja mudam junto, e da próxima vez o app já sabe.Pedir p
+ROWS2 Loja Abc=Presentes [palpite do Claude] | Loja Abc=Presentes [palpite do Claude] | Mercadolivre*Vendedor=Compras online [palpite] | Posto Exemplo=Combustível | Ifd*Lanche Bom=Bares e Restaurantes [palpite]
+PROMPT ok true
+ERRS []

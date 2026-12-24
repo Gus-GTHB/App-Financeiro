@@ -1,0 +1,7 @@
+ok   salário dia 5 vai para o mês anterior
+ok   adiantamento fica no mês
+ok   salário no fim do mês fica no mês
+ok   escolha à mão vale
+   Salário 2026-10
+ok   importado também
+errs []

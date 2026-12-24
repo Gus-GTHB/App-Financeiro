@@ -1,0 +1,19 @@
+    SalárioR$ 5.100,00 • 59% ›AdiantamentoR$ 2.200,00 • 26% ›Venda de usadosR$ 900,00 • 10% ›DividendosR$ 189,00 • 2% ›Rendimentos - FIIR$ 182,90 • 2% ›
+    Rendimentos - FII Fechar dezembro de 2026 · R$ 182,90 · Caixa, como no Resumo. Comparar comnovembro de 2026outubro de 2026setembro de 2026agosto de 2026julho de 2026junho de 2026maio de 2026abril de 2026março de 2026fevereiro de 2026janeiro de 2026dezembro de 2025novembro de 2025outubro de 2025setembro de 2025agosto de 2025julho de 2025junho de 2025maio de 2025abril de 2025março de 2025fevereiro de 2025janeiro de 2025dezembro de 2024: R$ 179,10 → R$ 182,90 ▲ R$ 3,80De onde veioVezesdezembro de 2026novembro de 2026VariaçãoFundo Alfa11 ›1R$ 98,50R$ 97,00▲ R$ 1,50Fundo Beta11 ›1R$ 51,20R$ 49,10▲ R$ 2,10Fundo Gama11 ›1R$ 33,20R$ 33,00▲ R$ 0,20Clique numa linha para ver os lançamentos, o histórico de 12 meses e se entra todo mês. A variação é em relação ao mês escolhido acima.
+ok   sobe em verde
+    Rendimentos - FII Fechar Fundo Alfa11 · dezembro de 2026 · R$ 98,50 ‹ Voltar para Rendimentos - FIIÚltimos 12 mesesjanfevmarabrmaijunjulagosetoutnovdezR$ 1.083,00 em 12 meses · aparece em 12 de 12 meses.Entra todo mês desde janeiro de 2026 (ou antes): média de R$ 90,25 por mês, cerca de R$ 1.083,00 por ano.Em dezembro de 2026 · R$ 98,50DataDescriçãoEntrou emValor14/12/2026Fundo Alfa11InterR$ 98,50RevisarEditarEm novembro de 2026 · R$ 97,00DataDescriçãoEntrou emValor14/11/2026Fundo Alfa11InterR$ 97,00RevisarEditarEm Editar você troca a categoria, o valor ou a data. "Revisar" deixa uma marca para você olhar depois (aparece também na aba Lançamentos).
+ok   entra todo mês
+ok   edita a receita
+ok   detalhe atualiza
+ok   revisar marca
+ok   referência
+    Receitas: Extra Fechar dezembro de 2026 · R$ 900,00 · Caixa, como no Resumo. Comparar comnovembro de 2026outubro de 2026setembro de 2026agosto de 2026julho de 2026junho de 2026maio de 2026abril de 2026março de 2026fevereiro de 2026janeiro de 2026dezembro de 2025novembro de 2025outubro de 2025setembro de 2025agosto de 2025julho de 2025junho de 2025maio de 2025abril de 2025março de 2025fevereiro de 2025janeiro de 2025dezembro de 2024: R$ 650,00 → R$ 900,00 ▲ R$ 250,00De onde veioVezesdezembro de 2026novembro de 2026VariaçãoVenda da bicicleta ›1R$ 900,00R$ 0,00▲ R$ 900,00Venda do monitor ›0R$ 0,00R$ 650,00▼ R$ 650,00Clique numa linha para ver os lançamentos, o histórico de 12 meses e se entra todo mês. A variação é em relação ao mês escolhido acima.
+ok   extra compara
+ok   despesa segue igual
+ok   competência
+ok   janela cabe no celular
+ok   lançamentos cabem no celular
+ok   390
+ok   antiga sem id; meses juntos
+ok   categoria que não existe mais
+ERRS []

@@ -1,0 +1,12 @@
+ABRE 120,00 true pa true
+EDIT1 m1:7500:-:v1::L1 g1:10000:-:v2:pG/1: g1e:5000:pa:v2:pGe/1: g2:10000:-:v2:pG/2: g2e:5000:pa:v2:pGe/2: g3:10000:-:v2:pG/3: g3e:5000:pa:v2:pGe/3: m1e:7500:pa:v1::L1
+EDIT2 m1:11000:-:v1::L1 g1:10000:-:v2:pG/1: g1e:5000:pa:v2:pGe/1: g2:10000:-:v2:pG/2: g2e:5000:pa:v2:pGe/2: g3:10000:-:v2:pG/3: g3e:5000:pa:v2:pGe/3: m1e:4000:pa:v1::L1
+PEND
+GRUPO Editar compra parcelada 450,00 true 150,00 true
+EDIT3 m1:11000:-:v1::L1 m1e:4000:pa:v1::L1 g1:10000:-:v2:pG/1: g2:10000:-:v2:pG/2: g3:10000:-:v2:pG/3: g1e:10000:pa:v2:pGe/1: g2e:10000:pa:v2:pGe/2: g3e:10000:pa:v2:pGe/3:
+MSG  não exclui nada. A compra está dividida: a parte ligada (sua parte, R$ 100,00) sai junto.
+DEL1 m1:11000:-:v1::L1 m1e:4000:pa:v1::L1 g1:10000:-:v2:pG/1: g3:10000:-:v2:pG/3: g1e:10000:pa:v2:pGe/1: g3e:10000:pa:v2:pGe/3:
+CONF  Excluir lançamento? O lançamento "Jantar" de R$ 110,00 em 10/12/2026 será removido. Ele está dividido: a parte ligada (Ana, R$ 40,00) também será excluída. Cancelar Excluir
+DEL2 g1:10000:-:v2:pG/1: g3:10000:-:v2:pG/3: g1e:10000:pa:v2:pGe/1: g3e:10000:pa:v2:pGe/3:
+DEL3
+ERRS []

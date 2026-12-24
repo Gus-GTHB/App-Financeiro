@@ -1,0 +1,7 @@
+ok   sem filtro
+ok   busca sem acento
+ok   todos os meses
+ok   filtro por conta
+ok   vazio mostra aviso
+ok   volta tudo
+errs []

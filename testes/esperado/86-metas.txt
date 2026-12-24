@@ -1,0 +1,7 @@
+ok   vazio explica o filtro
+   3 71 categoria(s) sem meta nem gasto recente estão escondidas.
+ok   só meta, gasto do mês e histórico
+ok   mostra todas
+ok   lembra a escolha
+ok   volta a enxugar
+ERRS []

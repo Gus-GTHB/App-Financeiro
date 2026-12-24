@@ -1,0 +1,21 @@
+ok   já importado encurta e guarda original
+ok   editado à mão fica
+ok   não importado encurta
+    Rendimento ABCD11 | Rendimentos - FII | Nova
+    JCP WXYZ4 | JCP | Nova
+    JCP EFGH4 | JCP | Nova
+    Dividendos WXYZ4 | Dividendos | Nova
+    Amortização ABCD11 | Outras Receitas | Nova
+    Frações WXYZ3 | Dividendos | Nova
+    Credito Evento B3: * PROV * COISA NOVA 10 WXYZ4 | JCP | Nova
+    Venda de algo WXYZ4 | Outras Receitas | Nova
+ok   textos
+ok   desconhecido fica inteiro
+ok   categorias
+ok   importou com original
+ok   reimportar reconhece
+    No extrato: credito de evento b3: prov. juros s/ cap 355 efgh4
+ok   edição respeitada ao reabrir
+    JCPR$ 22,10 • 47% ›Rendimentos - FIIR$ 12,50 • 27% ›Outras ReceitasR$ 8,20 • 18% ›DividendosR$ 3,90 • 8% ›
+    De onde veioVezesdezembro de 2026novembro de 2026VariaçãoJCP da Efgh ›1R$ 9,10R$ 0,00▲ R$ 9,10JCP WXYZ4 ›1R$ 8,00R$ 8,00igualCredito Evento B3: * PROV * COISA NOVA 10 WXYZ4 ›1R$ 5,00R$ 0,00▲ R$ 5,00Meu JCP do banco ›0R$ 0,00R$ 7,00▼ R$ 7,00Credito Evento B3: * PROV * JUROS S/CAPITAL 50 WXYZ4 reinvestido ›0R$ 0,00R$ 6,00▼ R$ 6,00
+ERRS []

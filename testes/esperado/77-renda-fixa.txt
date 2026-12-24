@@ -1,0 +1,15 @@
+ok   já importado encurta
+ok   escrito à mão fica
+    Resgate CDB · Banco Teste | ↑ Resgate · Reserva | ↑ Resgate
+    Vencimento LCI · Banco Exemplo | ↑ Resgate · Reserva | ↑ Resgate
+    Aplicação CDB · Banco Teste | ↓ Aplicação · Reserva | ↓ Aplicação
+    Juros LCI · Banco Teste | Rendimentos - Renda fixa | Nova
+    Resgate Tesouro Selic 2029 | ↑ Resgate · Reserva | ↑ Resgate
+    Resgate CDB · BTG | ↑ Resgate · Reserva | ↑ Resgate
+    Resgate: COISA DIFERENTE XYZ | ↑ Resgate · Reserva | ↑ Resgate
+ok   textos
+ok   viraram movimentos com original
+ok   reimportar reconhece
+    Já importada / Já importada / Já importada / Já importada / Já importada / Já importada / Já importada
+    MovimentoVezesdezembro de 2026No anoResgate CDB · Banco Teste ›1R$ 900,00R$ 930,00Vencimento LCI · Banco Exemplo ›1R$ 500,00R$ 500,00Resgate Tesouro Selic 2029 ›1R$ 80,00R$ 80,00Resgate CDB · BTG ›1R$ 40,00R$ 40,00Resgate: COISA DIFERENTE XYZ ›1R$ 33,00R$ 33,00Resgate CDB para a viagem ›0R$ 0,00R$ 10,00
+ERRS []

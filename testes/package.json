@@ -1,0 +1,11 @@
+{
+  "name": "testes-financas-pessoais",
+  "private": true,
+  "description": "Testes do app; o app em si não precisa de nada disto.",
+  "scripts": {
+    "test": "node rodar.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}

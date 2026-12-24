@@ -1,0 +1,166 @@
+=== 2026-11
+Novembro fechou R$ 5.672,90 de despesas
+
+Isso é R$ 2.497,00 acima do seu normal (média dos 3 meses antes: R$ 3.175,90). O que mais pesou: Seguro da casa (+R$ 2.312,00 sobre a média).
+
+R$ 2.003,00 foram gastos pontuais que talvez não se repitam (Hotel Viagem Resort). Sem eles, o mês ficaria R$ 494,00 acima do normal.
+
+Sobra do mês: R$ 5.327,10 (normal: R$ 7.824,10). Você começou 1 compra(s) parcelada(s) nova(s), que já tiram R$ 210,00 por mês dos próximos meses.
+
+Receitas
+R$ 11.000,00
+igual ao normal
+Despesas
+R$ 5.672,90
++R$ 2.497,00 vs. média
+Sobra
+R$ 5.327,10
+normal: R$ 7.824,10
+Fora do seu normal
+
+Barra = este mês; risco = média dos meses anteriores.
+
+Seguro da casa
++R$ 2.312,00 (novo)
+Sem categoria
++R$ 125,00 (novo)
+De onde veio a diferença
+pontualHotel Viagem Resort
+R$ 2.003,00
+loja novaZyqx comercio
+R$ 125,00
+loja novaLoja Nova Coisa
+R$ 99,00
+parcela novaMoto Peças 1/6 · 6x
+R$ 210,00/mês
+Comprometido × escolha
+
+98% do mês já estava preso antes de ele começar.
+
+Fixas R$ 5.547,90
+Parcelas de compras antigas R$ 0,00
+Decisões do mês R$ 125,00
+Parcelas que já estão nos próximos meses
+
+Quanto do seu cartão já está comprometido, mês a mês.
+
+dez
+R$ 210,00
+jan
+R$ 210,00
+fev
+R$ 210,00
+mar
+R$ 210,00
+abr
+R$ 210,00
+mai
+R$ 0,00
+Assinaturas e cobranças recorrentes
+
+2 cobrança(s) parecida(s) em meses seguidos, R$ 2.245,90 por mês (R$ 26.950,80 por ano).
+
+Aluguel casa
+R$ 2.200,00
+Netflix Streaming
+R$ 45,90
+Pendências
+Em "Sem categoria": 1 despesa(s)
+R$ 125,00
+Bia te deve
+R$ 350,00
+Previsão para dezembro
+
+Receitas e gastos do dia a dia pela média dos últimos meses; fixas e parcelas já lançadas.
+
+Receitas previstas (média)
+R$ 11.000,00
+Fixas e parcelas já lançadas
+R$ 5.757,90
+Gastos do dia a dia (sua média)
+R$ 41,67
+Deve sobrar
+R$ 5.200,43
+Pedir análise ao Claude
+Só funciona com o app aberto dentro do Claude.
+
+=== 2026-12
+Até dia 24: no ritmo atual, dezembro deve fechar R$ 3.593,23
+
+Isso é R$ 425,00 abaixo do seu normal (média dos 3 meses antes: R$ 4.018,23). O que mais pesou: Seguro da casa (−R$ 560,67 sobre a média).
+
+Sobra prevista: R$ 7.406,77 (normal: R$ 6.981,77).
+
+Receitas
+R$ 11.000,00
+igual ao normal
+Despesas (projeção)
+R$ 3.593,23
+−R$ 425,00 vs. média
+Sobra prevista
+R$ 7.406,77
+normal: R$ 6.981,77
+Gasto até dia 24
+R$ 3.569,90
+77% do mês passou
+Fora do seu normal
+
+Barra = projeção do mês; risco = média dos meses anteriores.
+
+Seguro da casa
+−R$ 560,67 (−73%)
+De onde veio a diferença
+loja novaOutro lugar
+R$ 80,00
+Comprometido × escolha
+
+97% do mês já estava preso antes de ele começar.
+
+Fixas R$ 3.489,90
+Parcelas de compras antigas R$ 0,00
+Decisões do mês R$ 103,33
+Parcelas que já estão nos próximos meses
+
+Quanto do seu cartão já está comprometido, mês a mês.
+
+jan
+R$ 210,00
+fev
+R$ 210,00
+mar
+R$ 210,00
+abr
+R$ 210,00
+mai
+R$ 0,00
+jun
+R$ 0,00
+Assinaturas e cobranças recorrentes
+
+2 cobrança(s) parecida(s) em meses seguidos, R$ 2.259,90 por mês (R$ 27.118,80 por ano).
+
+Aluguel casa
+R$ 2.200,00
+Netflix Streaming subiu de R$ 45,90
+R$ 59,90
+Pendências
+Em "Sem categoria": 1 despesa(s)
+R$ 80,00
+Bia te deve
+R$ 350,00
+Previsão para janeiro
+
+Receitas e gastos do dia a dia pela média dos últimos meses; fixas e parcelas já lançadas.
+
+Receitas previstas (média)
+R$ 11.000,00
+Fixas e parcelas já lançadas
+R$ 3.699,90
+Gastos do dia a dia (sua média)
+R$ 41,67
+Deve sobrar
+R$ 7.258,43
+Pedir análise ao Claude
+Só funciona com o app aberto dentro do Claude.
+
+errs []

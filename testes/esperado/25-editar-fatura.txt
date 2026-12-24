@@ -1,0 +1,24 @@
+panel hidden? false
+mes 2026-11
+2026-11-20 | Supermercado Exemplo | 152,30 | Supermercado
+2026-11-21 | Uber *Trip | 23,90 | Uber e Táxi
+2026-11-21 | Uber *Trip | 23,90 | Uber e Táxi
+25/11/2026 | Loja Teste (parcela 2/5) | − R$ 100,00 | Condomínio
+28/11/2026 | Pagamento recebido | + R$ 1.234,56 | Pagamento da fatura
+29/11/2026 | Estorno de compra | + R$ 10,00 | Estorno ou crédito
+Total: R$ 300,10
+Total: R$ 292,40 · alterações não salvas
+ERR Escolha a categoria de "Cafezinho".
+ERR Escolha a categoria de "Cafezinho".
+2026-11-20 | Supermercado Exemplo | 160,00 | Supermercado
+2026-11-21 | Uber *Trip | 23,90 | Uber e Táxi
+2026-11-21 | Uber *Trip | 23,90 | Uber e Táxi
+25/11/2026 | Loja Teste (parcela 2/5) | − R$ 100,00 | Condomínio
+2026-11-01 | Cafezinho | 8,50 | Avulsas
+28/11/2026 | Pagamento recebido | + R$ 1.234,56 | Pagamento da fatura
+29/11/2026 | Estorno de compra | + R$ 10,00 | Estorno ou crédito
+Total: R$ 292,40 · alterações não salvas
+dez:
+2026-12-01 | Ifood *Restaurante | 45,00 | Bares e Restaurantes
+25/12/2026 | Loja Teste (parcela 3/5) | − R$ 100,00 | Condomínio
+[]

@@ -1,0 +1,1808 @@
+{
+  "grupos": [
+    {
+      "id": "gfixa-moradia",
+      "nome": "Moradia",
+      "classif": "fixa"
+    },
+    {
+      "id": "gfixa-veiculos",
+      "nome": "Veículos",
+      "classif": "fixa"
+    },
+    {
+      "id": "gfixa-assinaturas",
+      "nome": "Assinaturas",
+      "classif": "fixa"
+    },
+    {
+      "id": "gfixa-saude",
+      "nome": "Saúde",
+      "classif": "fixa"
+    },
+    {
+      "id": "gfixa-educacao",
+      "nome": "Educação",
+      "classif": "fixa"
+    },
+    {
+      "id": "gfixa-impostosedividas",
+      "nome": "Impostos e dívidas",
+      "classif": "fixa"
+    },
+    {
+      "id": "gvariavel-moradia",
+      "nome": "Moradia",
+      "classif": "variavel"
+    },
+    {
+      "id": "gvariavel-alimentacao",
+      "nome": "Alimentação",
+      "classif": "variavel"
+    },
+    {
+      "id": "gvariavel-transporte",
+      "nome": "Transporte",
+      "classif": "variavel"
+    },
+    {
+      "id": "gvariavel-saude",
+      "nome": "Saúde",
+      "classif": "variavel"
+    },
+    {
+      "id": "gvariavel-cuidadospessoais",
+      "nome": "Cuidados pessoais",
+      "classif": "variavel"
+    },
+    {
+      "id": "gvariavel-outros",
+      "nome": "Outros",
+      "classif": "variavel"
+    },
+    {
+      "id": "gextra-saude",
+      "nome": "Saúde",
+      "classif": "extra"
+    },
+    {
+      "id": "gextra-veiculos",
+      "nome": "Veículos",
+      "classif": "extra"
+    },
+    {
+      "id": "gextra-casa",
+      "nome": "Casa",
+      "classif": "extra"
+    },
+    {
+      "id": "gextra-educacao",
+      "nome": "Educação",
+      "classif": "extra"
+    },
+    {
+      "id": "gadicional-veiculos",
+      "nome": "Veículos",
+      "classif": "adicional"
+    },
+    {
+      "id": "gadicional-saude",
+      "nome": "Saúde",
+      "classif": "adicional"
+    },
+    {
+      "id": "gadicional-lazer",
+      "nome": "Lazer",
+      "classif": "adicional"
+    },
+    {
+      "id": "gadicional-viagens",
+      "nome": "Viagens",
+      "classif": "adicional"
+    },
+    {
+      "id": "gadicional-compras",
+      "nome": "Compras",
+      "classif": "adicional"
+    },
+    {
+      "id": "gadicional-outros",
+      "nome": "Outros",
+      "classif": "adicional"
+    }
+  ],
+  "categorias": [
+    {
+      "id": "cfixa-aluguel-gfixa-moradia",
+      "nome": "Aluguel",
+      "tipo": "despesa",
+      "grupoId": "gfixa-moradia",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-condominio-gfixa-moradia",
+      "nome": "Condomínio",
+      "tipo": "despesa",
+      "grupoId": "gfixa-moradia",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-prestacaodacasa-gfixa-moradia",
+      "nome": "Prestação da casa",
+      "tipo": "despesa",
+      "grupoId": "gfixa-moradia",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-segurodacasa-gfixa-moradia",
+      "nome": "Seguro da casa",
+      "tipo": "despesa",
+      "grupoId": "gfixa-moradia",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-iptu-gfixa-moradia",
+      "nome": "IPTU",
+      "tipo": "despesa",
+      "grupoId": "gfixa-moradia",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-diarista-gfixa-moradia",
+      "nome": "Diarista",
+      "tipo": "despesa",
+      "grupoId": "gfixa-moradia",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-mensalista-gfixa-moradia",
+      "nome": "Mensalista",
+      "tipo": "despesa",
+      "grupoId": "gfixa-moradia",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-prestacaodocarro-gfixa-veiculos",
+      "nome": "Prestação do carro",
+      "tipo": "despesa",
+      "grupoId": "gfixa-veiculos",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-segurodocarro-gfixa-veiculos",
+      "nome": "Seguro do carro",
+      "tipo": "despesa",
+      "grupoId": "gfixa-veiculos",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-segurodamoto-gfixa-veiculos",
+      "nome": "Seguro da moto",
+      "tipo": "despesa",
+      "grupoId": "gfixa-veiculos",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-ipva-gfixa-veiculos",
+      "nome": "IPVA",
+      "tipo": "despesa",
+      "grupoId": "gfixa-veiculos",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-streaming-gfixa-assinaturas",
+      "nome": "Streaming",
+      "tipo": "despesa",
+      "grupoId": "gfixa-assinaturas",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-appseclubes-gfixa-assinaturas",
+      "nome": "Apps e clubes",
+      "tipo": "despesa",
+      "grupoId": "gfixa-assinaturas",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-planodesaude-gfixa-saude",
+      "nome": "Plano de saúde",
+      "tipo": "despesa",
+      "grupoId": "gfixa-saude",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-colegio-gfixa-educacao",
+      "nome": "Colégio",
+      "tipo": "despesa",
+      "grupoId": "gfixa-educacao",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-faculdade-gfixa-educacao",
+      "nome": "Faculdade",
+      "tipo": "despesa",
+      "grupoId": "gfixa-educacao",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-curso-gfixa-educacao",
+      "nome": "Curso",
+      "tipo": "despesa",
+      "grupoId": "gfixa-educacao",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-darf-gfixa-impostosedividas",
+      "nome": "DARF",
+      "tipo": "despesa",
+      "grupoId": "gfixa-impostosedividas",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-emprestimos-gfixa-impostosedividas",
+      "nome": "Empréstimos",
+      "tipo": "despesa",
+      "grupoId": "gfixa-impostosedividas",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-segurodevida-gfixa-impostosedividas",
+      "nome": "Seguro de vida",
+      "tipo": "despesa",
+      "grupoId": "gfixa-impostosedividas",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cvariavel-luz-gvariavel-moradia",
+      "nome": "Luz",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-moradia",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-agua-gvariavel-moradia",
+      "nome": "Água",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-moradia",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-gas-gvariavel-moradia",
+      "nome": "Gás",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-moradia",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-internet-gvariavel-moradia",
+      "nome": "Internet",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-moradia",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-celular-gvariavel-moradia",
+      "nome": "Celular",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-moradia",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-supermercado-gvariavel-alimentacao",
+      "nome": "Supermercado",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-alimentacao",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-feira-gvariavel-alimentacao",
+      "nome": "Feira",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-alimentacao",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-padaria-gvariavel-alimentacao",
+      "nome": "Padaria",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-alimentacao",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-delivery-gvariavel-alimentacao",
+      "nome": "Delivery",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-alimentacao",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-combustivel-gvariavel-transporte",
+      "nome": "Combustível",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-transporte",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-uberetaxi-gvariavel-transporte",
+      "nome": "Uber e Táxi",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-transporte",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-estacionamento-gvariavel-transporte",
+      "nome": "Estacionamento",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-transporte",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-metro-gvariavel-transporte",
+      "nome": "Metrô",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-transporte",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-onibus-gvariavel-transporte",
+      "nome": "Ônibus",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-transporte",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-farmacia-gvariavel-saude",
+      "nome": "Farmácia",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-saude",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-cabeleireiro-gvariavel-cuidadospessoais",
+      "nome": "Cabeleireiro",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-cuidadospessoais",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-manicure-gvariavel-cuidadospessoais",
+      "nome": "Manicure",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-cuidadospessoais",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-esteticista-gvariavel-cuidadospessoais",
+      "nome": "Esteticista",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-cuidadospessoais",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-academia-gvariavel-cuidadospessoais",
+      "nome": "Academia",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-cuidadospessoais",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-nutricionista-gvariavel-cuidadospessoais",
+      "nome": "Nutricionista",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-cuidadospessoais",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-clube-gvariavel-cuidadospessoais",
+      "nome": "Clube",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-cuidadospessoais",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-lavanderia-gvariavel-cuidadospessoais",
+      "nome": "Lavanderia",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-cuidadospessoais",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-esqueci-gvariavel-outros",
+      "nome": "Esqueci",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-outros",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cextra-medico-gextra-saude",
+      "nome": "Médico",
+      "tipo": "despesa",
+      "grupoId": "gextra-saude",
+      "budgetDefault": "extra"
+    },
+    {
+      "id": "cextra-psicologo-gextra-saude",
+      "nome": "Psicólogo",
+      "tipo": "despesa",
+      "grupoId": "gextra-saude",
+      "budgetDefault": "extra"
+    },
+    {
+      "id": "cextra-dentista-gextra-saude",
+      "nome": "Dentista",
+      "tipo": "despesa",
+      "grupoId": "gextra-saude",
+      "budgetDefault": "extra"
+    },
+    {
+      "id": "cextra-exames-gextra-saude",
+      "nome": "Exames",
+      "tipo": "despesa",
+      "grupoId": "gextra-saude",
+      "budgetDefault": "extra"
+    },
+    {
+      "id": "cextra-hospital-gextra-saude",
+      "nome": "Hospital",
+      "tipo": "despesa",
+      "grupoId": "gextra-saude",
+      "budgetDefault": "extra"
+    },
+    {
+      "id": "cextra-manutencaodocarro-gextra-veiculos",
+      "nome": "Manutenção do carro",
+      "tipo": "despesa",
+      "grupoId": "gextra-veiculos",
+      "budgetDefault": "extra"
+    },
+    {
+      "id": "cextra-manutencaodamoto-gextra-veiculos",
+      "nome": "Manutenção da moto",
+      "tipo": "despesa",
+      "grupoId": "gextra-veiculos",
+      "budgetDefault": "extra"
+    },
+    {
+      "id": "cextra-vistoriaedocumentos-gextra-veiculos",
+      "nome": "Vistoria e documentos",
+      "tipo": "despesa",
+      "grupoId": "gextra-veiculos",
+      "budgetDefault": "extra"
+    },
+    {
+      "id": "cextra-manutencaodacasa-gextra-casa",
+      "nome": "Manutenção da casa",
+      "tipo": "despesa",
+      "grupoId": "gextra-casa",
+      "budgetDefault": "extra"
+    },
+    {
+      "id": "cextra-moveis-gextra-casa",
+      "nome": "Móveis",
+      "tipo": "despesa",
+      "grupoId": "gextra-casa",
+      "budgetDefault": "extra"
+    },
+    {
+      "id": "cextra-materialescolar-gextra-educacao",
+      "nome": "Material escolar",
+      "tipo": "despesa",
+      "grupoId": "gextra-educacao",
+      "budgetDefault": "extra"
+    },
+    {
+      "id": "cextra-uniforme-gextra-educacao",
+      "nome": "Uniforme",
+      "tipo": "despesa",
+      "grupoId": "gextra-educacao",
+      "budgetDefault": "extra"
+    },
+    {
+      "id": "cadicional-esteticaautomotiva-gadicional-veiculos",
+      "nome": "Estética automotiva",
+      "tipo": "despesa",
+      "grupoId": "gadicional-veiculos",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-tratamentos-gadicional-saude",
+      "nome": "Tratamentos",
+      "tipo": "despesa",
+      "grupoId": "gadicional-saude",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-bareserestaurantes-gadicional-lazer",
+      "nome": "Bares e Restaurantes",
+      "tipo": "despesa",
+      "grupoId": "gadicional-lazer",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-cinema-gadicional-lazer",
+      "nome": "Cinema",
+      "tipo": "despesa",
+      "grupoId": "gadicional-lazer",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-roledosbrodi-gadicional-lazer",
+      "nome": "Rolê dos Brodi",
+      "tipo": "despesa",
+      "grupoId": "gadicional-lazer",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-shows-gadicional-lazer",
+      "nome": "Shows",
+      "tipo": "despesa",
+      "grupoId": "gadicional-lazer",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-games-gadicional-lazer",
+      "nome": "Games",
+      "tipo": "despesa",
+      "grupoId": "gadicional-lazer",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-outroslazer-gadicional-lazer",
+      "nome": "Outros (lazer)",
+      "tipo": "despesa",
+      "grupoId": "gadicional-lazer",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-hospedagemetransporte-gadicional-viagens",
+      "nome": "Hospedagem e transporte",
+      "tipo": "despesa",
+      "grupoId": "gadicional-viagens",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-comprasnaviagem-gadicional-viagens",
+      "nome": "Compras na viagem",
+      "tipo": "despesa",
+      "grupoId": "gadicional-viagens",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-vistoedocumentos-gadicional-viagens",
+      "nome": "Visto e documentos",
+      "tipo": "despesa",
+      "grupoId": "gadicional-viagens",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-iofexterior-gadicional-viagens",
+      "nome": "IOF exterior",
+      "tipo": "despesa",
+      "grupoId": "gadicional-viagens",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-comprasonline-gadicional-compras",
+      "nome": "Compras online",
+      "tipo": "despesa",
+      "grupoId": "gadicional-compras",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-lojasfisicas-gadicional-compras",
+      "nome": "Lojas físicas",
+      "tipo": "despesa",
+      "grupoId": "gadicional-compras",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-roupasecalcados-gadicional-compras",
+      "nome": "Roupas e Calçados",
+      "tipo": "despesa",
+      "grupoId": "gadicional-compras",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-acessorios-gadicional-compras",
+      "nome": "Acessórios",
+      "tipo": "despesa",
+      "grupoId": "gadicional-compras",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-avulsas-gadicional-outros",
+      "nome": "Avulsas",
+      "tipo": "despesa",
+      "grupoId": "gadicional-outros",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-presentes-gadicional-outros",
+      "nome": "Presentes",
+      "tipo": "despesa",
+      "grupoId": "gadicional-outros",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-jurosemultas-gadicional-outros",
+      "nome": "Juros e Multas",
+      "tipo": "despesa",
+      "grupoId": "gadicional-outros",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "rc-salario",
+      "nome": "Salário",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "fixa"
+    },
+    {
+      "id": "rc-adiantamento",
+      "nome": "Adiantamento",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "fixa"
+    },
+    {
+      "id": "rc-aluguelareceber",
+      "nome": "Aluguel a Receber",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "fixa"
+    },
+    {
+      "id": "rc-pensao",
+      "nome": "Pensão",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "fixa"
+    },
+    {
+      "id": "rc-horasextras",
+      "nome": "Horas extras",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "variavel"
+    },
+    {
+      "id": "rc-13salario",
+      "nome": "13º salário",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "extra"
+    },
+    {
+      "id": "rc-ferias",
+      "nome": "Férias",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "extra"
+    },
+    {
+      "id": "rc-bonusplr",
+      "nome": "Bônus/PLR",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "extra"
+    },
+    {
+      "id": "rc-plr",
+      "nome": "PLR",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "extra"
+    },
+    {
+      "id": "rc-rendimentos",
+      "nome": "Rendimentos",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "variavel"
+    },
+    {
+      "id": "rc-rendimentosfii",
+      "nome": "Rendimentos - FII",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "variavel"
+    },
+    {
+      "id": "rc-dividendos",
+      "nome": "Dividendos",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "variavel"
+    },
+    {
+      "id": "rc-jcp",
+      "nome": "JCP",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "variavel"
+    },
+    {
+      "id": "rc-rendimentosrendafixa",
+      "nome": "Rendimentos - Renda fixa",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "variavel"
+    },
+    {
+      "id": "rc-rendimentosacoes",
+      "nome": "Rendimentos - Ações",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "variavel"
+    },
+    {
+      "id": "rc-rendimentosisentos",
+      "nome": "Rendimentos - Isentos",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "variavel"
+    },
+    {
+      "id": "rc-reembolso",
+      "nome": "Reembolso",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "variavel"
+    },
+    {
+      "id": "rc-outrasreceitas",
+      "nome": "Outras Receitas",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "variavel"
+    },
+    {
+      "id": "rc-resgate",
+      "nome": "Resgate de investimento",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "movimentacaoCapital": true
+    },
+    {
+      "id": "rc-prev-19",
+      "nome": "Venda de usados",
+      "tipo": "receita",
+      "grupoId": null,
+      "budgetDefault": null,
+      "classeRec": "extra"
+    }
+  ],
+  "lancamentos": [
+    {
+      "id": "al0",
+      "tipo": "despesa",
+      "cents": 220000,
+      "data": "2026-08-06",
+      "catId": "cfixa-aluguel-gfixa-moradia",
+      "desc": "Aluguel",
+      "budget": null
+    },
+    {
+      "id": "nf0",
+      "tipo": "despesa",
+      "cents": 4590,
+      "data": "2026-08-10",
+      "catId": "cfixa-streaming-gfixa-assinaturas",
+      "desc": "Netflix",
+      "budget": null
+    },
+    {
+      "id": "mk0",
+      "tipo": "despesa",
+      "cents": 82000,
+      "data": "2026-08-12",
+      "catId": "cvariavel-supermercado-gvariavel-alimentacao",
+      "desc": "Mercado Bom Preço",
+      "budget": null
+    },
+    {
+      "id": "cb0",
+      "tipo": "despesa",
+      "cents": 48000,
+      "data": "2026-08-15",
+      "catId": "cvariavel-combustivel-gvariavel-transporte",
+      "desc": "Posto Shell",
+      "budget": null
+    },
+    {
+      "id": "br0",
+      "tipo": "despesa",
+      "cents": 35000,
+      "data": "2026-08-18",
+      "catId": "cadicional-bareserestaurantes-gadicional-lazer",
+      "desc": "Restaurante Villa",
+      "budget": null
+    },
+    {
+      "id": "al1",
+      "tipo": "despesa",
+      "cents": 220000,
+      "data": "2026-09-06",
+      "catId": "cfixa-aluguel-gfixa-moradia",
+      "desc": "Aluguel",
+      "budget": null
+    },
+    {
+      "id": "nf1",
+      "tipo": "despesa",
+      "cents": 4590,
+      "data": "2026-09-10",
+      "catId": "cfixa-streaming-gfixa-assinaturas",
+      "desc": "Netflix",
+      "budget": null
+    },
+    {
+      "id": "mk1",
+      "tipo": "despesa",
+      "cents": 85000,
+      "data": "2026-09-12",
+      "catId": "cvariavel-supermercado-gvariavel-alimentacao",
+      "desc": "Mercado Bom Preço",
+      "budget": null
+    },
+    {
+      "id": "cb1",
+      "tipo": "despesa",
+      "cents": 50000,
+      "data": "2026-09-15",
+      "catId": "cvariavel-combustivel-gvariavel-transporte",
+      "desc": "Posto Shell",
+      "budget": null
+    },
+    {
+      "id": "br1",
+      "tipo": "despesa",
+      "cents": 35000,
+      "data": "2026-09-18",
+      "catId": "cadicional-bareserestaurantes-gadicional-lazer",
+      "desc": "Restaurante Villa",
+      "budget": null
+    },
+    {
+      "id": "al2",
+      "tipo": "despesa",
+      "cents": 220000,
+      "data": "2026-10-06",
+      "catId": "cfixa-aluguel-gfixa-moradia",
+      "desc": "Aluguel",
+      "budget": null
+    },
+    {
+      "id": "nf2",
+      "tipo": "despesa",
+      "cents": 4590,
+      "data": "2026-10-10",
+      "catId": "cfixa-streaming-gfixa-assinaturas",
+      "desc": "Netflix",
+      "budget": null
+    },
+    {
+      "id": "mk2",
+      "tipo": "despesa",
+      "cents": 88000,
+      "data": "2026-10-12",
+      "catId": "cvariavel-supermercado-gvariavel-alimentacao",
+      "desc": "Mercado Bom Preço",
+      "budget": null
+    },
+    {
+      "id": "cb2",
+      "tipo": "despesa",
+      "cents": 52000,
+      "data": "2026-10-15",
+      "catId": "cvariavel-combustivel-gvariavel-transporte",
+      "desc": "Posto Shell",
+      "budget": null
+    },
+    {
+      "id": "br2",
+      "tipo": "despesa",
+      "cents": 35000,
+      "data": "2026-10-18",
+      "catId": "cadicional-bareserestaurantes-gadicional-lazer",
+      "desc": "Restaurante Villa",
+      "budget": null
+    },
+    {
+      "id": "al3",
+      "tipo": "despesa",
+      "cents": 220000,
+      "data": "2026-11-06",
+      "catId": "cfixa-aluguel-gfixa-moradia",
+      "desc": "Aluguel",
+      "budget": null
+    },
+    {
+      "id": "nf3",
+      "tipo": "despesa",
+      "cents": 4590,
+      "data": "2026-11-10",
+      "catId": "cfixa-streaming-gfixa-assinaturas",
+      "desc": "Netflix",
+      "budget": null
+    },
+    {
+      "id": "mk3",
+      "tipo": "despesa",
+      "cents": 91000,
+      "data": "2026-11-12",
+      "catId": "cvariavel-supermercado-gvariavel-alimentacao",
+      "desc": "Mercado Bom Preço",
+      "budget": null
+    },
+    {
+      "id": "cb3",
+      "tipo": "despesa",
+      "cents": 54000,
+      "data": "2026-11-15",
+      "catId": "cvariavel-combustivel-gvariavel-transporte",
+      "desc": "Posto Shell",
+      "budget": null
+    },
+    {
+      "id": "br3",
+      "tipo": "despesa",
+      "cents": 125000,
+      "data": "2026-11-18",
+      "catId": "cadicional-bareserestaurantes-gadicional-lazer",
+      "desc": "Restaurante Villa",
+      "budget": null
+    },
+    {
+      "id": "al4",
+      "tipo": "despesa",
+      "cents": 220000,
+      "data": "2026-12-06",
+      "catId": "cfixa-aluguel-gfixa-moradia",
+      "desc": "Aluguel",
+      "budget": null
+    },
+    {
+      "id": "nf4",
+      "tipo": "despesa",
+      "cents": 5990,
+      "data": "2026-12-10",
+      "catId": "cfixa-streaming-gfixa-assinaturas",
+      "desc": "Netflix",
+      "budget": null
+    },
+    {
+      "id": "mk4",
+      "tipo": "despesa",
+      "cents": 94000,
+      "data": "2026-12-12",
+      "catId": "cvariavel-supermercado-gvariavel-alimentacao",
+      "desc": "Mercado Bom Preço",
+      "budget": null
+    },
+    {
+      "id": "cb4",
+      "tipo": "despesa",
+      "cents": 56000,
+      "data": "2026-12-15",
+      "catId": "cvariavel-combustivel-gvariavel-transporte",
+      "desc": "Posto Shell",
+      "budget": null
+    },
+    {
+      "id": "br4",
+      "tipo": "despesa",
+      "cents": 35000,
+      "data": "2026-12-18",
+      "catId": "cadicional-bareserestaurantes-gadicional-lazer",
+      "desc": "Restaurante Villa",
+      "budget": null
+    },
+    {
+      "id": "fa",
+      "tipo": "despesa",
+      "cents": 41000,
+      "data": "2026-12-09",
+      "catId": "cvariavel-farmacia-gvariavel-saude",
+      "desc": "Drogasil",
+      "budget": null
+    },
+    {
+      "id": "pp0",
+      "tipo": "despesa",
+      "cents": 21000,
+      "data": "2026-11-15",
+      "catId": "cadicional-comprasonline-gadicional-compras",
+      "desc": "Kabum",
+      "budget": null,
+      "parcela": {
+        "grupo": "gg",
+        "n": 1,
+        "total": 6,
+        "valorTotal": 126000,
+        "dataCompra": "2026-11-15"
+      }
+    },
+    {
+      "id": "pp1",
+      "tipo": "despesa",
+      "cents": 21000,
+      "data": "2026-12-15",
+      "catId": "cadicional-comprasonline-gadicional-compras",
+      "desc": "Kabum",
+      "budget": null,
+      "parcela": {
+        "grupo": "gg",
+        "n": 2,
+        "total": 6,
+        "valorTotal": 126000,
+        "dataCompra": "2026-11-15"
+      }
+    },
+    {
+      "id": "pp2",
+      "tipo": "despesa",
+      "cents": 21000,
+      "data": "2027-01-15",
+      "catId": "cadicional-comprasonline-gadicional-compras",
+      "desc": "Kabum",
+      "budget": null,
+      "parcela": {
+        "grupo": "gg",
+        "n": 3,
+        "total": 6,
+        "valorTotal": 126000,
+        "dataCompra": "2026-11-15"
+      }
+    },
+    {
+      "id": "pp3",
+      "tipo": "despesa",
+      "cents": 21000,
+      "data": "2027-02-15",
+      "catId": "cadicional-comprasonline-gadicional-compras",
+      "desc": "Kabum",
+      "budget": null,
+      "parcela": {
+        "grupo": "gg",
+        "n": 4,
+        "total": 6,
+        "valorTotal": 126000,
+        "dataCompra": "2026-11-15"
+      }
+    },
+    {
+      "id": "pp4",
+      "tipo": "despesa",
+      "cents": 21000,
+      "data": "2027-03-15",
+      "catId": "cadicional-comprasonline-gadicional-compras",
+      "desc": "Kabum",
+      "budget": null,
+      "parcela": {
+        "grupo": "gg",
+        "n": 5,
+        "total": 6,
+        "valorTotal": 126000,
+        "dataCompra": "2026-11-15"
+      }
+    },
+    {
+      "id": "pp5",
+      "tipo": "despesa",
+      "cents": 21000,
+      "data": "2027-04-15",
+      "catId": "cadicional-comprasonline-gadicional-compras",
+      "desc": "Kabum",
+      "budget": null,
+      "parcela": {
+        "grupo": "gg",
+        "n": 6,
+        "total": 6,
+        "valorTotal": 126000,
+        "dataCompra": "2026-11-15"
+      }
+    },
+    {
+      "id": "rp1",
+      "tipo": "receita",
+      "cents": 480000,
+      "data": "2026-01-05",
+      "categoria": "Salário",
+      "catId": "rc-salario",
+      "desc": "Salário Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1",
+      "competencia": "2025-12"
+    },
+    {
+      "id": "rp2",
+      "tipo": "receita",
+      "cents": 220000,
+      "data": "2026-01-20",
+      "categoria": "Adiantamento",
+      "catId": "rc-adiantamento",
+      "desc": "Adiantamento Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1"
+    },
+    {
+      "id": "rp3",
+      "tipo": "receita",
+      "cents": 8200,
+      "data": "2026-01-14",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Alfa11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp4",
+      "tipo": "receita",
+      "cents": 4700,
+      "data": "2026-01-15",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Beta11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp5",
+      "tipo": "receita",
+      "cents": 480000,
+      "data": "2026-02-05",
+      "categoria": "Salário",
+      "catId": "rc-salario",
+      "desc": "Salário Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1",
+      "competencia": "2026-01"
+    },
+    {
+      "id": "rp6",
+      "tipo": "receita",
+      "cents": 220000,
+      "data": "2026-02-20",
+      "categoria": "Adiantamento",
+      "catId": "rc-adiantamento",
+      "desc": "Adiantamento Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1"
+    },
+    {
+      "id": "rp7",
+      "tipo": "receita",
+      "cents": 8350,
+      "data": "2026-02-14",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Alfa11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp8",
+      "tipo": "receita",
+      "cents": 4910,
+      "data": "2026-02-15",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Beta11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp9",
+      "tipo": "receita",
+      "cents": 480000,
+      "data": "2026-03-05",
+      "categoria": "Salário",
+      "catId": "rc-salario",
+      "desc": "Salário Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1",
+      "competencia": "2026-02"
+    },
+    {
+      "id": "rp10",
+      "tipo": "receita",
+      "cents": 220000,
+      "data": "2026-03-20",
+      "categoria": "Adiantamento",
+      "catId": "rc-adiantamento",
+      "desc": "Adiantamento Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1"
+    },
+    {
+      "id": "rp11",
+      "tipo": "receita",
+      "cents": 8500,
+      "data": "2026-03-14",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Alfa11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp12",
+      "tipo": "receita",
+      "cents": 5120,
+      "data": "2026-03-15",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Beta11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp13",
+      "tipo": "receita",
+      "cents": 16200,
+      "data": "2026-03-18",
+      "categoria": "Dividendos",
+      "catId": "rc-dividendos",
+      "desc": "Dividendos Banco Exemplo",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp14",
+      "tipo": "receita",
+      "cents": 480000,
+      "data": "2026-04-05",
+      "categoria": "Salário",
+      "catId": "rc-salario",
+      "desc": "Salário Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1",
+      "competencia": "2026-03"
+    },
+    {
+      "id": "rp15",
+      "tipo": "receita",
+      "cents": 220000,
+      "data": "2026-04-20",
+      "categoria": "Adiantamento",
+      "catId": "rc-adiantamento",
+      "desc": "Adiantamento Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1"
+    },
+    {
+      "id": "rp16",
+      "tipo": "receita",
+      "cents": 8650,
+      "data": "2026-04-14",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Alfa11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp17",
+      "tipo": "receita",
+      "cents": 4700,
+      "data": "2026-04-15",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Beta11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp18",
+      "tipo": "receita",
+      "cents": 480000,
+      "data": "2026-05-05",
+      "categoria": "Salário",
+      "catId": "rc-salario",
+      "desc": "Salário Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1",
+      "competencia": "2026-04"
+    },
+    {
+      "id": "rp19",
+      "tipo": "receita",
+      "cents": 220000,
+      "data": "2026-05-20",
+      "categoria": "Adiantamento",
+      "catId": "rc-adiantamento",
+      "desc": "Adiantamento Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1"
+    },
+    {
+      "id": "rp20",
+      "tipo": "receita",
+      "cents": 8800,
+      "data": "2026-05-14",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Alfa11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp21",
+      "tipo": "receita",
+      "cents": 4910,
+      "data": "2026-05-15",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Beta11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp22",
+      "tipo": "receita",
+      "cents": 480000,
+      "data": "2026-06-05",
+      "categoria": "Salário",
+      "catId": "rc-salario",
+      "desc": "Salário Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1",
+      "competencia": "2026-05"
+    },
+    {
+      "id": "rp23",
+      "tipo": "receita",
+      "cents": 220000,
+      "data": "2026-06-20",
+      "categoria": "Adiantamento",
+      "catId": "rc-adiantamento",
+      "desc": "Adiantamento Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1"
+    },
+    {
+      "id": "rp24",
+      "tipo": "receita",
+      "cents": 8950,
+      "data": "2026-06-14",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Alfa11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp25",
+      "tipo": "receita",
+      "cents": 5120,
+      "data": "2026-06-15",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Beta11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp26",
+      "tipo": "receita",
+      "cents": 17100,
+      "data": "2026-06-18",
+      "categoria": "Dividendos",
+      "catId": "rc-dividendos",
+      "desc": "Dividendos Banco Exemplo",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp27",
+      "tipo": "receita",
+      "cents": 510000,
+      "data": "2026-07-05",
+      "categoria": "Salário",
+      "catId": "rc-salario",
+      "desc": "Salário Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1",
+      "competencia": "2026-06"
+    },
+    {
+      "id": "rp28",
+      "tipo": "receita",
+      "cents": 220000,
+      "data": "2026-07-20",
+      "categoria": "Adiantamento",
+      "catId": "rc-adiantamento",
+      "desc": "Adiantamento Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1"
+    },
+    {
+      "id": "rp29",
+      "tipo": "receita",
+      "cents": 9100,
+      "data": "2026-07-14",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Alfa11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp30",
+      "tipo": "receita",
+      "cents": 4700,
+      "data": "2026-07-15",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Beta11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp31",
+      "tipo": "receita",
+      "cents": 510000,
+      "data": "2026-08-05",
+      "categoria": "Salário",
+      "catId": "rc-salario",
+      "desc": "Salário Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1",
+      "competencia": "2026-07"
+    },
+    {
+      "id": "rp32",
+      "tipo": "receita",
+      "cents": 220000,
+      "data": "2026-08-20",
+      "categoria": "Adiantamento",
+      "catId": "rc-adiantamento",
+      "desc": "Adiantamento Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1"
+    },
+    {
+      "id": "rp33",
+      "tipo": "receita",
+      "cents": 9250,
+      "data": "2026-08-14",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Alfa11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp34",
+      "tipo": "receita",
+      "cents": 4910,
+      "data": "2026-08-15",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Beta11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp35",
+      "tipo": "receita",
+      "cents": 510000,
+      "data": "2026-09-05",
+      "categoria": "Salário",
+      "catId": "rc-salario",
+      "desc": "Salário Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1",
+      "competencia": "2026-08"
+    },
+    {
+      "id": "rp36",
+      "tipo": "receita",
+      "cents": 220000,
+      "data": "2026-09-20",
+      "categoria": "Adiantamento",
+      "catId": "rc-adiantamento",
+      "desc": "Adiantamento Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1"
+    },
+    {
+      "id": "rp37",
+      "tipo": "receita",
+      "cents": 9400,
+      "data": "2026-09-14",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Alfa11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp38",
+      "tipo": "receita",
+      "cents": 5120,
+      "data": "2026-09-15",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Beta11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp39",
+      "tipo": "receita",
+      "cents": 3260,
+      "data": "2026-09-16",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Gama11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp40",
+      "tipo": "receita",
+      "cents": 18000,
+      "data": "2026-09-18",
+      "categoria": "Dividendos",
+      "catId": "rc-dividendos",
+      "desc": "Dividendos Banco Exemplo",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp41",
+      "tipo": "receita",
+      "cents": 510000,
+      "data": "2026-10-05",
+      "categoria": "Salário",
+      "catId": "rc-salario",
+      "desc": "Salário Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1",
+      "competencia": "2026-09"
+    },
+    {
+      "id": "rp42",
+      "tipo": "receita",
+      "cents": 220000,
+      "data": "2026-10-20",
+      "categoria": "Adiantamento",
+      "catId": "rc-adiantamento",
+      "desc": "Adiantamento Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1"
+    },
+    {
+      "id": "rp43",
+      "tipo": "receita",
+      "cents": 9550,
+      "data": "2026-10-14",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Alfa11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp44",
+      "tipo": "receita",
+      "cents": 4700,
+      "data": "2026-10-15",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Beta11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp45",
+      "tipo": "receita",
+      "cents": 3280,
+      "data": "2026-10-16",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Gama11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp46",
+      "tipo": "receita",
+      "cents": 510000,
+      "data": "2026-11-05",
+      "categoria": "Salário",
+      "catId": "rc-salario",
+      "desc": "Salário Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1",
+      "competencia": "2026-10"
+    },
+    {
+      "id": "rp47",
+      "tipo": "receita",
+      "cents": 220000,
+      "data": "2026-11-20",
+      "categoria": "Adiantamento",
+      "catId": "rc-adiantamento",
+      "desc": "Adiantamento Empresa Exemplo",
+      "budget": null,
+      "contaId": "c1"
+    },
+    {
+      "id": "rp48",
+      "tipo": "receita",
+      "cents": 9700,
+      "data": "2026-11-14",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Alfa11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp49",
+      "tipo": "receita",
+      "cents": 4910,
+      "data": "2026-11-15",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Beta11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp50",
+      "tipo": "receita",
+      "cents": 3300,
+      "data": "2026-11-16",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Gama11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp53",
+      "tipo": "receita",
+      "cents": 9850,
+      "data": "2026-12-14",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Alfa11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp54",
+      "tipo": "receita",
+      "cents": 5120,
+      "data": "2026-12-15",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Beta11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp55",
+      "tipo": "receita",
+      "cents": 3320,
+      "data": "2026-12-16",
+      "categoria": "Rendimentos - FII",
+      "catId": "rc-rendimentosfii",
+      "desc": "Fundo Gama11",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp56",
+      "tipo": "receita",
+      "cents": 18900,
+      "data": "2026-12-18",
+      "categoria": "Dividendos",
+      "catId": "rc-dividendos",
+      "desc": "Dividendos Banco Exemplo",
+      "budget": null,
+      "contaId": "c2"
+    },
+    {
+      "id": "rp57",
+      "tipo": "receita",
+      "cents": 65000,
+      "data": "2026-11-22",
+      "categoria": "Venda de usados",
+      "catId": "rc-prev-19",
+      "desc": "Venda do monitor",
+      "budget": null,
+      "contaId": "c1"
+    },
+    {
+      "id": "rp58",
+      "tipo": "receita",
+      "cents": 90000,
+      "data": "2026-12-12",
+      "categoria": "Venda de usados",
+      "catId": "rc-prev-19",
+      "desc": "Venda da bicicleta",
+      "budget": null,
+      "contaId": "c1"
+    },
+    {
+      "tipo": "receita",
+      "budget": null,
+      "contaId": "c1",
+      "id": "sp1",
+      "cents": 830000,
+      "data": "2026-12-05",
+      "desc": "Depósito Empresa Exemplo (folha)",
+      "categoria": "Salário",
+      "catId": "rc-salario"
+    },
+    {
+      "tipo": "receita",
+      "budget": null,
+      "contaId": "c1",
+      "id": "sp2",
+      "cents": 475000,
+      "data": "2026-12-20",
+      "desc": "Depósito Empresa Exemplo (misturado)",
+      "categoria": "Adiantamento",
+      "catId": "rc-adiantamento"
+    }
+  ],
+  "cartoes": [],
+  "contas": [
+    {
+      "id": "c1",
+      "nome": "Banco do Brasil",
+      "saldoInicial": 200000,
+      "dataSaldo": "2025-12-01",
+      "tipo": "corrente"
+    },
+    {
+      "id": "c2",
+      "nome": "Inter",
+      "saldoInicial": 50000,
+      "dataSaldo": "2025-12-01",
+      "tipo": "corrente"
+    }
+  ],
+  "faturas": [],
+  "importacoes": [],
+  "pulados": [],
+  "transfs": [],
+  "bens": [],
+  "dividas": [],
+  "pessoas": [],
+  "rendimentos": [],
+  "config": {},
+  "migracoes": {
+    "avulsas": true,
+    "classeRec": true,
+    "estrutura3": "novo",
+    "proventos": true,
+    "semcat": true
+  }
+}

@@ -1,0 +1,16 @@
+    curso 11 de 2 a 12 importId 1
+    nota: As mudanças valem para todas as 11 parcela(s) desta compra. As parcelas são refeitas a partir da data da compra. Esta compra está no app a partir da parcela 2; as anteriores não são criadas.
+ok   mudou a descrição
+ok   mesmas parcelas, datas, valores e vínculo
+ok   Desfazer remove a compra editada
+ok   6 parcelas de 100
+    reimportar: Já importada / Já importada / IOF devolvido (um anula o outro) / IOF devolvido (um anula o outro) / Já importada / Já importada / Já importada / Pagamento da fatura
+ok   reimportar reconhece tudo
+ok   Desfazer com 6
+ok   diminuiu para 8, começa na 2
+ok   Desfazer com 8
+ok   dividiu em pares
+ok   editar de novo não duplica
+ok   Desfazer com divisão
+    fatura seguinte: Mp *Loja Roupa - Parcela 2/4=Parcela já prevista no app / Curso Exemplo - Parcela 3/12=Parcela já prevista no app / Farmacia Exemplo=Nova / Pagamento recebido=Pagamento da fatura
+ERRS []

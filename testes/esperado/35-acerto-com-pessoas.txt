@@ -1,0 +1,20 @@
+0 kpis { rec: 'R$ 0,00', desp: 'R$ 200,00' }
+1 dlg pessoa aberto true
+2 rec-cat pes:h<id> rec aberto true
+3 opts [
+  'pes:h<id>=↔ Por conta de · Mãe',
+  'pes:novo=↔ Cadastrar pessoa…'
+]
+auto GrupoAcerto com pessoas Classificação orçamentáriaNão é sua despesa
+4 lanc fechou true
+5 aviso: R$ 1.100,00 do seu saldo é de terceiros (Mãe R$ 1.100,00). Esse dinheiro está nas suas contas, mas ainda vai ser usado para pagar o que é deles.
+6 pessoas: Mãe1Você deve a MãeR$ 1.100,00PaiPai te deveR$ 80,00
+7 kpis { rec: 'R$ 0,00', desp: 'R$ 200,00' }
+8 pat: Patrimônio líquido hojeR$ 4.880,00▼ R$ 120,00 desde o fim de novembro de 2026Dinheiro em contasR$ 6.000,00InvestimentosR$ 0,00BensR$ 0,00A receber de pessoasR$ 80,00O que você temR$ 6.080,00DívidasR$ 0,00Cartão (fatura do mês e parcelas futuras)− R$ 1.200,00O que você deve− R$ 1.200,00
+9 lista: DataDescriçãoGrupo / CategoriaClassificaçãoValorAções24/12/2026seguro da mãeConta: BBAcerto com pessoaAcerto com pessoasRecebido de MãeNão se aplica+ R$ 1.200,00EditarExcluir24/12/2026seguro · 1/12Crédito · NuAcerto com pessoaAcerto com pessoasPor conta de Mãe—− R$ 100,00EditarExcluir02/12/2026mercadoPixConta: BBDespesaCasaSeguroFixa− R$ 200,00EditarExcluir
+10 pai depois do editor: Mãe1Você deve a MãeR$ 1.100,00PaiPai te deveR$ 80,00
+11 fatura: DataDescriçãoValor (R$)Categoria24/12/2026seguro (parcela 1/12)− R$ 100,00↔ Por conta de · MãeEditar compra
+12 kpis { rec: 'R$ 0,00', desp: 'R$ 200,00' }
+13 pessoas salvas 2 com pessoaId 13
+14 rec-cat ao editar
+ERRS []

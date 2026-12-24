@@ -1,0 +1,7 @@
+ERR
+TOTAL Saldo total hojeR$ 3.420,001 conta(s) corrente(s) · previsto com lançamentos futuros: R$ 3.420,001 conta(s) fora dos totais (ex.: trabalho) não entram nestes valores.
+CARDS BBR$ 3.420,00Saldo hojeInicial · 01/12R$ 5.000,00→Hoje · 24/12R$ 3.420,00+ R$ 0,00− R$ 1.580,00PrevistoR$ 3.420,00EditarImportar extratoExcluirTrabalhoFora dos totaisR$ 1.000,00Saldo hojeEntradas em dezembro de 2026R$ 0,00Saídas em dezembro de 2026R$ 0,00PrevistoR$ 1.000,00Saldo inicialR$ 0,00 em 01
+EDIT DataDescriçãoValor (R$)Categoria− Escolha a categoria…AluguelCondomínioPrestação da casaSeguro da casaIPTUDiaristaMensalistaPrestação do carroSeguro do carroSeguro da motoIPVAStreamingApps e clubesPlano de saúdeColégioFaculdadeCursoDARFEmpréstimosSeguro de vidaLuzÁguaGásInternetCelularSupermercadoFe
+desp R$ 580,00
+PAT Patrimônio líquido hojeR$ 3.420,00Dinheiro em contasR$ 3.420,00InvestimentosR$ 0,00BensR$ 0,00O que você temR$ 3.420,00DívidasR$ 0,00Cartão (fatura do mês e par
+ERRS []
