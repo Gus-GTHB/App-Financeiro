@@ -1,0 +1,7 @@
+BTN Guardar 2 linha(s) em "Não importados" false
+RES 0 lançamento(s) importado(s) para BB.2 linha(s) que ficaram de fora foram guardadas em "Não importados", no quadro Editar extrato ou fatura da aba Contas.
+BTN2 Importar selecionados true
+TAB Não importados (2)Linhas do arquivo que ficaram de fora e não contam nos saldos. Clique em Adicionar, escolha a categoria e salve.DataDescriçãoValorMotivo02/12/2026BB Rende Fácil− R$ 500,00Aplicação/resgate automáticoAdicionar05/12/2026BB RF Teste · Resgate Fundo+ R$ 200,00Aplicação/resgate automáticoAdicionar
+HIST 24/12/2026 14:00BBOFX · Banco do Brasil02/12/2026 a 05/12/20260 (+2 fora)VerDesfazer
+[ 'BB' ]
+[]

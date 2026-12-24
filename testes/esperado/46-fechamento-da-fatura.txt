@@ -1,0 +1,36 @@
+INFO1 OFX (fatura Nubank): 8 transação(ões) de 25/10/2026 a 22/11/2026.Categorias: sugeri 4 de 5 despesa(s) (1 por palavras certeiras, como posto e iFood, 3 palpite(s), marcados em amarelo). 1 ficaram sem sugestão: entram em "Sem categoria" para você classificar quando puder (o total continua batendo). Confira antes de importar, principalmente os palpites. Quando você troca a categoria de uma linha, as da mesma loja mudam junto, e da próxima vez o app já sabe.Fatura com compras de 25/10/2026 a 24/11/2026 · total no banco R$ 450,12.Pelo arquivo, esta fatura fechou em 24/11/2026. Informe o fechamento e o vencimento para o app separar as faturas como o banco.Informar fechamento e vencimento3 compra(s) parcelada(s): cada uma vira uma compra parcelada no app, com as próximas parcelas já previstas nas faturas seguintes. 2 linha(s) de IOF devolvido se anulam e ficaram de fora.As compras entram como despesas no crédito deste cartão, na data da compra. 1 linha(s) de pagamento da fatura ou estorno ficaram desmarcadas: o pagamento já aparece no extrato da conta.
+22/11/2026 | Restaurante Exemplo | − R$ 192,00 | true | Nova
+16/11/2026 | Wl *Loja Jogos | − R$ 22,51 | true | Nova
+16/11/2026 | IOF de Wl *Loja Jogos | − R$ 0,78 | false | IOF devolvido (um anula o outro)
+15/11/2026 | IOF de volta de Wl *Loja Jogos | + R$ 0,78 | false | IOF devolvido (um anula o outro)
+19/11/2026 | Mp *Loja Roupa - Parcela 1/4 | − R$ 52,49 | true | Compra em 4x: as outras 3 parcelas ficam previstas
+25/10/2026 | Curso Exemplo - Parcela 2/12 | − R$ 99,00 | true | Parcela 2/12: as parcelas 3 a 12 ficam previstas
+25/10/2026 | App *Seguro - Parcela 6/6 | − R$ 84,12 | true | Última parcela (6/6)
+03/11/2026 | Pagamento recebido | + R$ 500,00 | false | Pagamento da fatura
+dlg fech dia 24
+INFO1b OFX (fatura Nubank): 8 transação(ões) de 25/10/2026 a 22/11/2026.Categorias: sugeri 4 de 5 despesa(s) (1 por palavras certeiras, como posto e iFood, 3 palpite(s
+RES1 5 lançamento(s) importado(s) para a fatura Nubank.3 compra(s) parcelada(s) criada(s), com 13 parcela(s) prevista(s) nas próximas faturas.Fatura conferida: o banco e o app mostram R$ 450,12 na fatura que vence em dezembro de 2026.1 linha(s) que ficaram de fora foram guardadas em "Não importados", no quadro Editar extrato ou fatura da aba Contas.
+25/11/2026 | Mp *Loja Roupa - Parcela 2/4 | − R$ 52,49 | false | Parcela já prevista no app
+25/11/2026 | Curso Exemplo - Parcela 3/12 | − R$ 99,00 | false | Parcela já prevista no app
+03/12/2026 | Farmacia Exemplo | − R$ 60,00 | true | Nova
+02/12/2026 | Pagamento recebido | + R$ 450,12 | false | Pagamento da fatura
+RES2 1 lançamento(s) importado(s) para a fatura Nubank.Fatura conferida: o banco e o app mostram R$ 211,49 na fatura que vence em janeiro de 2027.1 linha(s) que ficaram de fora foram guardadas em "Não importados", no quadro Editar extrato ou fatura da aba Contas.
+PAINEL Fatura que vence em | Compras de 24/10/2026 a 23/11/2026 · fecha em 24/11/2026 · vence em 01/12/2026. | Total: R$ 450,12
+PAINEL linhas DataDescriçãoValor (R$)Categoria25/10/2026Curso Exemplo (parcela 2/12)− R$ 99,00CursoEditar compra25/10/2026App *Seguro (parcela 6/6)− R$ 84,12Seguro do carroEditar compra− Escolha a categoria…AluguelCondomínioPrestação da casaSeguro da casaIPTUDiaristaMensalistaPrestação do carroSeguro do carroSeguro da motoIPVAStreamingApps e clubesPlano de saúdeColégioFaculdadeCursoDARFEmpréstimosSeguro de vida
+MAR27 Total: R$ 151,49 DataDescriçãoValor (R$)Categoria24/01/2027Mp *Loja Roupa (parcela 4/4)− R$ 52,49Roupas e CalçadosEditar compra24/01/2027Curso Exemplo (parcela 5/12)− R$ 99,00CursoEditar compra
+caixa 2026-11 R$ 0,00
+caixa 2026-12 R$ 450,12
+caixa 2027-01 R$ 211,49
+caixa 2027-02 R$ 151,49
+NOTE Caixa: parcelas somadas no mês em que vencem; compras no cartão com fechamento informado contam no mês em que a fatura vence. Receitas contam no mês em que foram recebidas.
+comp 2026-11 R$ 424,47
+comp 2026-12 R$ 60,00
+PAT [
+  'Cartão (fatura do mês e parcelas futuras)− R$ 1.207,47',
+  index: 170,
+  input: 'Patrimônio líquido hoje− R$ 1.207,47▲ R$ 390,12 desde o fim de novembro de 2026Dinheiro em contasR$ 0,00InvestimentosR$ 0,00BensR$ 0,00O que você temR$ 0,00DívidasR$ 0,00Cartão (fatura do mês e parcelas futuras)− R$ 1.207,47O que você deve− R$ 1.207,47',
+  groups: undefined
+]
+CART Nubank19 despesas usam este cartãoFecha dia 24 · vence dia 1EditarExcluir
+JAN após desfazer fat2 Total: R$ 151,49
+ERRS []

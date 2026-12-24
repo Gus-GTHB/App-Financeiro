@@ -1,0 +1,9 @@
+Extrato Conta Corrente 
+Conta ;12345678
+Período ;01/12/2026 a 18/12/2026
+Saldo ;5.000,00
+
+Data Lançamento;Histórico;Descrição;Valor;Saldo
+17/12/2026;Pix enviado ;"Cp :00360305-FULANO DE TAL";-1.250,00;3.750,00
+16/12/2026;Compra no debito ;IFOOD *RESTAURANTE;-45,90;5.000,00
+15/12/2026;Pix recebido ;"Cp :12345678-EMPRESA X";5.045,90;5.045,90

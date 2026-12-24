@@ -1,0 +1,20 @@
+const { chromium, APP, temp } = require("./apoio");
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 1100, height: 900 } });
+  const errs = [];
+  p.on("pageerror", (e) => errs.push(e.message));
+  await p.goto(APP);
+  await p.waitForTimeout(500);
+  await p.click("[data-view=categorias]");
+  await p.waitForTimeout(150);
+  await p.evaluate(() => document.querySelector("#ct-panel").scrollIntoView());
+  await p.screenshot({ path: temp("e1.png") });
+  await p.click("#cat-seg-receita");
+  await p.mouse.move(0, 0);
+  await p.waitForTimeout(150);
+  await p.evaluate(() => document.querySelector("#ct-panel").scrollIntoView());
+  await p.screenshot({ path: temp("e2.png") });
+  console.log("ERRS", errs);
+  await b.close();
+})();

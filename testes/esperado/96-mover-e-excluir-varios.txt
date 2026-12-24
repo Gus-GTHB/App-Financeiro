@@ -1,0 +1,5 @@
+   Ela tem 3 lançamentos. Eles passam para a conta escolhida. O saldo inicial de R$ 5,00 não vai junto. O que for anterior à data do saldo inicial da conta escolhida não entra no saldo dela. Transferências entre as duas são removidas.
+ok   pede o destino
+ok   move e exclui
+ok   desfazer volta tudo
+errs []

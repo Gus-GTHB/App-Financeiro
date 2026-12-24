@@ -1,0 +1,16 @@
+MIGROU c-sem-categoria 1
+INFO OFX do Nubank (fatura Nubank): 4 transação(ões) de 02/11/2026 a 15/11/2026.Categorias: sugeri 1 de 4 despesa(s) (1 por palavras certeiras, como posto e iFood). 3 ficaram sem sugestão: entram em "Sem categoria" para você classificar quando puder (o total continua batendo). Confira antes de importar, principalmente os palpites. Qu
+ERR  | RES 4 lançamento(s) importado(s) para a fatura Nubank.3 foram para "Sem categoria". Classifique quando puder: no Resumo aparece o aviso com o atalho.Fatura conferida: o banco e o app mostram R$ 225,00 na fatura que vence em dezembro de 2026.
+SEMCAT [
+  'Antiga sem cat:1500',
+  'Zyqx Comercio Ltda:4000',
+  'Zyqx Comercio Ltda:6000',
+  'Qwvb Servicos:2500'
+]
+AVISO true 4 despesa(s) em "Sem categoria" (R$ 140,00, de 3 loja(s), somando todos os meses). Elas já contam nos totais; dê um destino quando puder. | KPI R$ 225,00
+BYCAT Sem categoriaR$ 125,00 • 56% ›CombustívelR$ 100,00 • 44% ›
+LISTA []
+CONFIRM true Há mais 1 despesa(s) da mesma loja em "Sem categoria". Quer colocar todas em Supermercado?
+DEPOIS [ true, true ] semcat restantes 2
+METAS tem semcat? false
+ERRS []

@@ -1,0 +1,11 @@
+repasses visível true
+repasses visível true
+[x] Repasse do trabalho (BB trabalho): não é receita | 05/12 EMPRESAX LTDA · Pix - Recebido | + R$ 1.500,00 | ⇄ Transferência de BB trabalho
+[x] Devolve o repasse de 05/12/2026 (BB trabalho): não é despesa | 06/12 FULANO DE TESTE · Pix - Enviado | − R$ 1.500,00 | ⇄ Transferência para BB trabalho
+[x] Pix seu: escolha de qual conta veio | 07/12 FULANO DE TESTE · Pix - Recebido | + R$ 300,00 | Escolha a categoria…
+[x] Nova | LOJA X · Compra com cartao | − R$ 80,00 | Escolha a categoria…
+ERR sem escolher: 1 linha(s) marcada(s) estão sem categoria. Escolha a categoria ou desmarque essas linhas.
+ERR
+TOTAL Saldo total hojeR$ 5.220,001 conta(s) corrente(s) · previsto
+rec R$ 0,00 desp R$ 80,00
+ERRS []

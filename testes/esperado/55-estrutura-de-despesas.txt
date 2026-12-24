@@ -1,0 +1,28 @@
+Apple.com/bill             fixa/Assinaturas/Apps e clubes fixa
+IOF de compra              adicional/Viagens/IOF exterior adicional
+Loja qualquer              adicional/Outros/Avulsas adicional
+Localiza aluguel           adicional/Viagens/Hospedagem e transporte adicional
+Hotel x                    adicional/Viagens/Hospedagem e transporte adicional
+Steam                      adicional/Lazer/Games adicional
+Outra coisa                adicional/Lazer/Outros (lazer) adicional
+Ifd*Ifood Club             fixa/Assinaturas/Apps e clubes fixa
+Ifd*Burger                 variavel/Alimentação/Delivery variavel
+zap                        variavel/Alimentação/Delivery variavel
+Vistoria veicular          extra/Veículos/Vistoria e documentos extra
+Oficina x                  extra/Veículos/Manutenção do carro extra
+Havan                      adicional/Compras/Lojas físicas adicional
+Amazon Prime               fixa/Assinaturas/Streaming fixa
+est                        variavel/Transporte/Estacionamento variavel
+est2                       variavel/Transporte/Estacionamento variavel
+c                          adicional/Compras/Roupas e Calçados adicional
+t                          variavel/Moradia/Celular variavel
+ss                         fixa/Saúde/Plano de saúde fixa
+IOF de x                   adicional/Viagens/IOF exterior adicional
+movidos 7 metaDelivery 30000
+GRUPOS f:Moradia | v:Moradia | e:Saúde | a:Veículos | f:Veículos | v:Alimentação | a:Saúde | e:Veículos | v:Transporte | a:Lazer | f:Assinaturas | e:Casa | f:Saúde | v:Saúde | e:Educação | a:Viagens | f:Educação | v:Cuidados pessoais | a:Compras | f:Impostos e dívidas | v:Outros | a:Outros
+CATS sem grupo/dup 0 true
+aviso visivel true Arrumei as categorias de despesa pela planilha que você aprovou e passei 7 lançamentos para a categoria certa. Fixas, Variáveis, Extras e Adicionais continuam iguais. Se não gostar, volta tudo como estava.
+vis2 true
+DESFEZ igual? true desfeito false
+reabrir nao reaplica desfeito
+ERRS []

@@ -1,0 +1,19 @@
+1 total: Patrimônio líquido hojeR$ 99.700,00▼ R$ 300,00 desde o fim de novembro de 2026Dinheiro em contasR$ 100.000,00InvestimentosR$ 0,00BensR$ 0,00O que você temR$ 100.000,00DívidasR$ 0,00Cartão (fatura do mês e parcelas futuras)− R$ 300,00O que você deve− R$ 300,00
+2 fipe: Fiat Argo 1.0 2022: R$ 48.000,00 (FIPE de dezembro de 2026). Valor atual preenchido. | nome Argo 1.0 | atual 48000,00 | cod 001234-5
+3 dlg aberto? false | cards: CarroVeículoR$ 48.000,00FIPE de dezembro de 2026, consultada em 24/12/2026Fiat Argo 1.0 2022 · código FIPE 001234-5Comprado em 10/03/2026R$ 50.000,00Desde a compra− R$ 2.000,00 (-4%)Custo em dezembro de 2026R$ 0,00Custo médio por mêsR$ 0,00Atualizar valorAtualizar pela FIPEFichaEditarExcluir
+fipe escondido p/ imóvel true
+4 dividas: Cartão de créditoR$ 300,00Automático: compras no crédito deste mês e parcelas futuras já lançadas.Financiamento · CarroR$ 28.000,00Saldo informado em 01/10/2026 · estimado pela parcela · parcela R$ 1.000,00 · termina por volta de abril de 2029Atualizar saldoEditarExcluir
+5 total: Patrimônio líquido hojeR$ 429.678,47▲ R$ 760,09 desde o fim de novembro de 2026Dinheiro em contasR$ 80.000,00InvestimentosR$ 0,00BensR$ 377.978,47O que você temR$ 457.978,47Dívidas− R$ 28.000,00Cartão (fatura do mês e parcelas futuras)− R$ 300,00O que você deve− R$ 28.300,00
+6 grafico cols 12 Patrimônio líquido no fim de cada mês: JAN/26 R$ 372.989,57; FEV/26 R$ 375.211,46; MAR/26 R$ 407.690,42; ABR/26 R$ 410.108,58; MAI/26 R$ 412.627,31; JUN/26 R$ 415.084,28; JUL/26 R$ 417.643,42; AGO/26 R$ 420.223,36; SET/26 R$ 422.740,01; OUT/26 R$ 425.361,34; NOV/26 R$ 428.918,38; DEZ/26 R$ 429.678,47
+7 campo bem visivel true [ 'Nenhum', 'Carro', 'Apto' ]
+8 ficha: Ficha: CarroDespesas marcadas com este bem (campo Bem na despesa), até o mês escolhido no Resumo.FecharCusto em dezembro de 2026R$ 2.000,00Custo em 2026 (até dezembro de 2026)R$ 2.000,00Últimos 12 mesesR$ 2.000,00Custo médio por mêsR$ 2.000,00Por mêsJAN/26R$ 0,00FEV/26R$ 0,00MAR/26R$ 0,00ABR/26R$ 0,00MAI/26R$ 0,00JUN/26R$ 0,00JUL/26R$ 0,00AGO/26R$ 0,00SET/26R$ 0,00OUT/26R$ 0,00NOV/26R$ 0,00DEZ/26R$ 2.000,00Por categoria (últimos 12 meses)IPVAR$ 2.000,00Compra e venda (não são despesa nem receita
+9 após FIPE: CarroVeículoR$ 47.500,00FIPE de dezembro de 2026, consultada em 24/12/2026Fiat Argo 1.0 2022 · código FIPE 001234-5Comprado em 10/03/2026R$ 50.000,00Desde a com
+10 bloqueada abre manual? true Não consegui acessar a tabela FIPE daqui. Dentro do Claude, o app não pode consultar sites de fora. Consulte em veiculos.fipe.org.br e informe o valor.
+11 manual: CarroVeículoR$ 46.000,00Valor informado em 24/12/2026Fiat Argo 1.0 2022 · código FIPE 001234-5Comprado em 10/03/2026R$ 5
+12 conta BB: BBR$ 78.000,00Saldo hojeInicial · 01/12R$ 80.000,00→Hoje · 24/12R$ 78.000,00+ R$
+fat-cartao [ 'conta:a1=BB', 'cartao:k1=Fatura · Nu' ]
+13 extrato mar: DataDescriçãoValor (R$)Categoria− ◆ Compra de bem · CarroExcluir
+14 opções bem: [ '◆ Compra de bem · Carro', '◆ Compra de bem · Apto' ]
+15 salvo bens 2 dividas 1 transfs [ 'bem:b<id>' ]
+largura 390
+ERRS []

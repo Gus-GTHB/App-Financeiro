@@ -1,0 +1,12 @@
+Salário:fixa, Adiantamento:fixa, Aluguel a Receber:fixa, Pensão:fixa, Horas extras:variavel, 13º salário:extra, Férias:extra, Bônus/PLR:extra, PLR:extra, Rendimentos:variavel, Rendimentos - FII:variavel, Dividendos:variavel, JCP:variavel, Rendimentos - Renda fixa:variavel, Rendimentos - Ações:variavel, Rendimentos - Isentos:variavel, Reembolso:variavel, Outras Receitas:variavel, Resgate de investimento:-
+RESUMO FixaR$ 5.000,00 • 79% ›VariávelR$ 300,00 • 5% ›ExtraR$ 1.000,00 • 16% ›
+DLG grupo Sem grupo classe hidden false
+LIST ›Fixasentram todo mês, valor previsível · 0 gruposR$ 5.000,00Sem grupoR$ 5.000,00⠿Salário1 lanç.R$ 5.000,00⋯⠿Adiantamentosem lançamentos—⋯⠿Aluguel a Recebersem lançamentos—⋯⠿Pensãosem lançamentos—⋯+ grupo em Fixas›Variáveistodo mês, mas o valor muda · 0 gruposR$ 0,00Sem grupo⠿Horas extrassem lançame
+RESUMO2 FixaR$ 5.000,00 • 79% ›ExtraR$ 1.300,00 • 21% ›
+ANAL Receitas por classificação
+
+Fixa entra todo mês, Variável muda de mês para mês, Extra é eventual. Defina na aba Categorias.
+
+Fixa
+R$ 5.000,00 • 79
+[]

@@ -1,0 +1,4 @@
+ROWS 3
+MARCADAS 2
+DB x1
+ERRS []

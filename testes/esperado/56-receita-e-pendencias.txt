@@ -1,0 +1,23 @@
+PEND
+PREV-D Vai ficar assimCompra em 24/12/2026. À vista: R$ 200,00.Sua despesa: R$ 100,00 · Bia te deve: R$ 100,00.
+DIV [ [ 10000, '-', 'cat', true ], [ 10000, 'bia', 'sem', true ] ]
+TUDO [ [ 3000, 'bia', '' ] ] ERRCAT
+PREV-P Vai ficar assimCompra em 24/12/2026. 3x de R$ 100,00 · total R$ 300,00, de dezembro de 2026 até fevereiro de 2027.Sua despesa: R$ 210,00 · Bia te deve: R$ 90,00.
+PARC [
+  [ 7000, 'eu', 'grupo 0' ],
+  [ 7000, 'eu', 'grupo 0' ],
+  [ 7000, 'eu', 'grupo 0' ],
+  [ 3000, 'ela', 'grupo 1' ],
+  [ 3000, 'ela', 'grupo 1' ],
+  [ 3000, 'ela', 'grupo 1' ]
+]
+ERRS-1 0
+REC favs SalárioAdiantamentoRendimentos - FIIDividendos
+REC sug do seu histórico Pode trocar se não for essa. | cat Salário
+REC ref 2026-11 | PREV-R Vai ficar assimEntra em 24/12/2026: + R$ 6.500,00. Soma em fixas › Salário: Competência em novembro de 2026, Caixa em dezembro de 2026.
+REC salvo [ [ 650000, 'Salário', '2026-11', 'cc1' ] ] ultima conta cc1
+REC reaberto true conta lembrada cc1
+PEND-REC 27/10/2026 · Tag Exemplo · falta R$ 150,0026/11/2026 · Tag Exemplo · falta R$ 400,0024/12/2026 · Lanches Exemplo · falta R$ 100,0024/12/2026 · Tag Exemplo dez · falta R$ 30,0024/12/2026 · Mercado Livre · falta R$ 30,00
+PREV-R2 Vai ficar assimEntra na conta BB em 24/12/2026: + R$ 150,00. Não soma nas suas receitas: abate R$ 150,00 do que Bia te deve.
+PEND2
+ERRS []

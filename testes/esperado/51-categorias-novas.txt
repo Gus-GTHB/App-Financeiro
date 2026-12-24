@@ -1,0 +1,13 @@
+grupo Variáveis › Investimentos classe hidden true budget hidden true
+nova variavel gr-<id>
+grupoD Adicionais › Lazer budget hidden true
+novaD adicional
+REC opts [
+  'Receitas fixas:4',
+  'Receitas variáveis:11',
+  'Receitas extras:4',
+  'Não é receita (não soma no mês):1',
+  'Não é sua receita (acerto com pessoas):1'
+]
+BUSCA ›Variáveistodo mês, dá para reduzir · 1 grupoR$ 0,00Alimentação⠿Deliverysem lançamentos—⋯
+ERRS []

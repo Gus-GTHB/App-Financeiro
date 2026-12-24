@@ -1,0 +1,28 @@
+INFO CSV: 4 transação(ões) de 30/11/2026 a 18/12/2026.Extrato de investimento: entradas são aportes e saídas são resgates (escolha a conta corrente de onde veio ou para onde foi). 3 linha(s) de rendimento, taxa ou IR mudam só o valor do investimento, sem ser receita nem despesa. Aportes que já vieram pelo extrato do banco aparecem como já registrados.
+30/11/2026 | true | ＋ Rendimento | Rendimento
+10/12/2026 | false | ⇄ Transferência de BB | Já registrada como transferência · veio de BB
+15/12/2026 | true | − Taxa (administração, carregamento) | Taxa
+18/12/2026 | true | ＋ Rendimento | Rendimento
+map saldo 3
+RES 0 lançamento(s) importado(s) para Previdência Exemplo.1 transferência(s) já registrada(s) pela outra conta: completei com esta conta, sem lançar de novo.3 rendimento(s), taxa(s) ou IR registrado(s): R$ 360,00 no valor do investimento.Saldo conferido: o extrato e o app mostram R$ 21.360,00 em 18/12/2026.
+CARD Previdência ExemploPrevidência · VGBLR$ 21.000,00Saldo aplicado (pelo que entrou e saiu, sem rendimento)Valor hoje (aplicado + rendimentos lançados)R$ 21.360,00Rendimento total (valor − aplicado)R$ 360,00Rendimento em dezembro de 2026R$ 210,00 (0,99%)Já descontados: taxas − R$ 20,00Rendimento em 2026R$ 360,00 (1,71%)Já descontados: taxas − R$ 20,00↓ Aplicado em dezembro de 2026R$ 1.000,00PrevistoR$ 21.000,00Saldo inicialR$ 20.000,00 em 01/11/2026Atualizar saldoLançar rendimentoRendimentos, taxas e IR lançados (3)18/12/2026 · Rendimento · RendimentoR$ 230,00Excluir15/12/2026 · Taxa · Taxa de administração− R$ 20,00Excluir30/11/2026 · Rendimento · Rentabilidade do períodoR$ 150,00ExcluirAporte
+REIMP Já importada / Já importada / Já importada / Já importada
+APOS TAXA [
+  'Valor hoje (aplicado + rendimentos lançados)R$ 21.355,00',
+  'Rendimento em dezembro de 2026R$ 205,00 (0,97%)',
+  'Já descontados: taxas − R$ 25,00',
+  'Já descontados: taxas − R$ 25,00↓ Aplicado em dezembro de 2026'
+]
+ERR Informe o valor. Exemplo: 152,30 (use − para rendimento negativo).
+PAT Patrimônio líquido hojeR$ 25.355,00▲ R$ 205,00 desde o fim de novembro de 2026Dinheiro em contasR$ 4.000,00InvestimentosR$ 0,00Previdência (longo prazo)R$ 21.355,00BensR$ 0,00O que você temR$ 25.355,0
+HIST [
+  '24/12/2026 14:00Previdência ExemploCSV30/11/2026 a 18/12/20263Rendimento R$ 360,00VerDesfazer',
+  '24/12/2026 14:00BBOFX · Banco do Brasil10/12/2026 a 10/12/20261↓ R$ 1.000,00VerDesfazer'
+]
+DEPOIS DESFAZER [
+  'Valor hoje (aplicado + rendimentos lançados)R$ 20.995,00',
+  'Rendimentos, taxas e IR lançados (1)'
+]
+BB BBR$ 4.000,00Saldo hojeInicial · 01/12R$ 5.000,00→Hoje · 24/12R$ 4.000,00+ R$ 0,00− R$ 1.000,00PrevistoR$ 4.000,00Editar
+RELOAD [ 'Rendimentos, taxas e IR lançados (1)' ]
+ERRS []

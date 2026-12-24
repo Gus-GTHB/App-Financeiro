@@ -1,0 +1,23 @@
+const { chromium, APP, dado } = require("./apoio");
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage();
+  const errs = [];
+  p.on("pageerror", (e) => errs.push(e.message));
+  await p.goto(APP);
+  await p.waitForTimeout(300);
+  await p.click("[data-view=contas]");
+  await p.click("#btn-new-conta");
+  await p.waitForTimeout(80);
+  await p.fill("#conta-nome", "BB");
+  await p.fill("#conta-saldo", "10");
+  await p.fill("#conta-data", "2026-12-01");
+  await p.click("#form-conta button[type=submit]");
+  await p.waitForTimeout(100);
+  await p.click("#btn-import-extrato");
+  await p.setInputFiles("#imp-foto", dado("extratos/extrato.pdf"));
+  await p.waitForTimeout(1500);
+  console.log("STATUS", await p.textContent("#imp-foto-status"));
+  console.log("ERRS", errs);
+  await b.close();
+})();

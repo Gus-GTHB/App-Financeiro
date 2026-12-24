@@ -1,0 +1,9 @@
+opts [
+  'Pagamento de fatura · Nubank',
+  'Pagamento de fatura · outro cartão'
+]
+ERR Escolha a categoria de "NU PAGAMENTOS SA · Pagamento de Boleto".
+TAB [ 'Pagamento de fatura · Nubank', 'Avulsas' ]
+lancs 2 faturas []
+SALDO BBR$ 3.715,44Saldo h
+[]

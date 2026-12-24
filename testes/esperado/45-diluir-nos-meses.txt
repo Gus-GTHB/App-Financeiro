@@ -1,0 +1,28 @@
+PREV 12 parte(s) de cerca de R$ 100,00, de janeiro de 2027 a dezembro de 2027.
+parcelado esconde true
+volta true false
+ini 2027-01
+2026-12 {"desp":"R$ 0,00","rec":"R$ 200,00"}
+2027-01 {"desp":"R$ 100,00","rec":"R$ 0,00"}
+2027-02 {"desp":"R$ 400,00","rec":"R$ 0,00"}
+2027-12 {"desp":"R$ 100,00","rec":"R$ 0,00"}
+2028-01 {"desp":"R$ 0,00","rec":"R$ 0,00"}
+NOTE Caixa: parcelas somadas no mês em que vencem. Receitas contam no mês em que foram recebidas. Diluir ligado: nenhuma parte diluída neste mês.
+LISTA DataDescriçãoGrupo / CategoriaClassificaçãoValor05/02/2027mercadoDespesaCarroMercadoVariável− R$ 300,0010/01/2027Sem descriçãoParte 2 de 12 de R$ 1.200,00 (diluído)DespesaVeículosIPVAFixa− R$ 100,00
+competência 2027-02 {"desp":"R$ 400,00","rec":"R$ 0,00"}
+sem diluir 2027-01 {"desp":"R$ 1.200,00","rec":"R$ 0,00"} 2027-02 {"desp":"R$ 300,00","rec":"R$ 0,00"} 2026-12 {"desp":"R$ 0,00","rec":"R$ 2.400,00"}
+NOTE off Competência: compras parceladas somadas uma vez, no mês da compra. Receitas contam no mês de referência, quando informado. Diluir desligado: lançamentos marcados para diluir contam inteiros, no mês deles.
+METAS [
+  'IPVAFixaR$ 100,00 de R$ 150,0067% da meta · restam R$ 50,00Sugestão: R$ 100,00Usar s',
+  index: 515,
+  input: 'Metas de orçamento Defina quanto quer gastar por mês em cada categoria. O app sugere um valor pela média dos últimos 3 meses. Usar todas as sugestões Metas de março de 2027R$ 100,00 de R$ 150,001 categoria(s) com meta · 0 passaram do limite · 0 perto do limite. Categorias de despesa — março de 2027 Mostrar só categorias com meta ou gasto recente Digite o valor e saia do campo para salvar. Deixe vazio para ficar sem meta. O gasto segue o mês e o modo (Caixa ou Competência) escolhidos no Resumo. Fixas › VeículosIPVAFixaR$ 100,00 de R$ 150,0067% da meta · restam R$ 50,00Sugestão: R$ 100,00Usar sugestãoFixas › CarroMercadoVariávelGasto no mês: R$ 0,00Sugestão: R$ 150,00Usar sugestão19 categoria(s) sem meta nem gasto recente estão escondidas. Desmarque o filtro para ver todas.',
+  groups: undefined
+]
+EDIT true 12 2027-01
+sem dif 2027-02 {"desp":"R$ 300,00","rec":"R$ 0,00"}
+DB [
+  'mercado 30000 null',
+  ' 120000 null',
+  'Salário 240000 {"meses":12,"inicio":"2026-01"}'
+]
+ERRS []

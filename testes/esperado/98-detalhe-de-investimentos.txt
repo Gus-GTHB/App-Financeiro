@@ -1,0 +1,6 @@
+ok   sem comparação nem setas
+ok   total do ano até o mês
+ok   movimento só do ano aparece
+ok   dentro também sem comparação
+ok   despesa continua comparando
+errs []

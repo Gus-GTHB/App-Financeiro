@@ -1,0 +1,34 @@
+const { chromium, APP, temp } = require("./apoio");
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 900, height: 1900 } });
+  await p.goto(APP);
+  await p.waitForTimeout(500);
+  await p.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem("financas-mvp-v2"));
+    db.contas = [{ id: "cc1", nome: "BB", saldoInicial: 0, dataSaldo: "2026-01-01" }];
+    db.pessoas = [{ id: "bia", nome: "Bia", saldoInicial: 0, dataSaldo: "2026-01-01" }];
+    db.lancamentos.push({ id: "p1", tipo: "despesa", cents: 20000, data: "2026-09-28", pessoaId: "bia", desc: "Tag Exemplo", catId: "" });
+    localStorage.setItem("financas-mvp-v2", JSON.stringify(db));
+  });
+  await p.reload();
+  await p.waitForTimeout(300);
+  await p.click("[data-view=lancamentos]");
+  await p.click("#btn-new-rec");
+  await p.waitForTimeout(80);
+  await p.fill("#rec-valor", "6500");
+  await p.fill("#rec-desc", "Pagamento salário");
+  await p.click("[data-rref=ant]");
+  await p.check("#rec-pes-on");
+  await p.waitForTimeout(150);
+  await p.screenshot({ path: temp("h.png") });
+  await p.keyboard.press("Escape");
+  await p.click("#btn-new-lanc");
+  await p.waitForTimeout(80);
+  await p.fill("#lanc-valor", "200");
+  await p.check("#lanc-pes-on");
+  await p.click("[data-lpp=metade]");
+  await p.waitForTimeout(150);
+  await p.screenshot({ path: temp("i.png") });
+  await b.close();
+})();

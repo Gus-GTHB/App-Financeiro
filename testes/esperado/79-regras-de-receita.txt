@@ -1,0 +1,6 @@
+ok   sem histórico
+ok   histórico de Salário não engole os outros
+ok   escolha fora do trabalho é mantida
+    13º salárioR$ 418,00 • 30% ›AdiantamentoR$ 314,00 • 23% ›FériasR$ 215,00 • 16% ›SalárioR$ 210,00 • 15% ›Outras ReceitasR$ 112,00 • 8% ›PLRR$ 109,00 • 8% ›
+ok   separados no Resumo
+ERRS []

@@ -1,0 +1,5 @@
+   [ 'Nova', 'Possível duplicada', 'Possível duplicada' ]
+ok   outro cartão não conta como repetida
+ok   lançada à mão sem cartão ainda avisa
+ok   mesmo cartão avisa
+ERRS []

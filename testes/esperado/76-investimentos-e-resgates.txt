@@ -1,0 +1,15 @@
+EntrouR$ 8.571,90SaiuR$ 6.994,64InvestiuR$ 2.130,00ResgatouR$ 1.280,00 | ↓ Aplicado R$ 2.130,00 · ↑ Resgatado R$ 1.280,00 · 10% da receita
+Corretora ExemploR$ 1.230,00 • 58% ›Previdência ExemploR$ 500,00 • 23% ›Reserva (CDB)R$ 400,00 • 19% ›Aplicação automático do banco, não somado: R$ 1.200,00.
+Reserva (CDB)R$ 900,00 • 70% ›Corretora ExemploR$ 380,00 • 30% ›Resgate automático do banco, não somado: R$ 1.150,00.
+Clique para expandir: mais 8 categorias, R$ 776,70
+ok   sem automático no total
+ok   10 + resto
+ok   resto inerte
+ok   expande
+ok   impressão mostra tudo
+Investido em Corretora Exemplo Fechar dezembro de 2026 · R$ 1.230,00 · pela data do movimento. Investido em 2026, até dezembro: R$ 11.070,00MovimentoVezesdezembro de 2026No anoCompra Fundo Alfa11 ›1R$ 780,00R$ 8.370,00Compra ações Banco Exemplo ›1R$ 450,00R$ 2.700,00Clique numa linha para ver cada movimento, o histórico de 12 meses e se acontece todo mês.
+Investido em Corretora Exemplo Fechar Compra Fundo Alfa11 · dezembro de 2026 · R$ 780,00 ‹ Voltar para Investido em Corretora ExemploInvestido em 2026, até dezembro: R$ 8.370,00Últimos 12 mesesjanfevmarabrmaijunjulagosetoutnovdezR$ 8.370,00 em 12 meses · aparece em 12 de 12 meses.Investe todo mês desde janeiro de 2026 (ou antes): média de R$ 697,50 por mês, cerca de R$ 8.370,00 por ano.Em dezembro
+ok   vai ao extrato
+Resgatado de Reserva (CDB) Fechar dezembro de 2026 · R$ 900,00 · pela data do movimento. Resgatado em 2026, até dezembro: R$ 3.000,00MovimentoVezesdezembro de 2026No anoResgate CDB ›1R$ 900,00R$ 3.000,00Clique numa linha para ver cada movimento, o histórico de 12 meses e se acontece todo mês.
+ok   sem estouro no celular
+ERRS []

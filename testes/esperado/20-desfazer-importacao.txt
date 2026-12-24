@@ -1,0 +1,3 @@
+5 lançamento(s) importado(s) para Itaú. 1 salário(s) com data até o dia 10 entraram com o mês anterior como referência. Para mudar, edite a receita. O banco informa saldo de R$ 5.444,60 em 18/12/2026, e o app calcula R$ 5.344,60 (diferença de R$ 100,00). Isso costuma acontecer quando o saldo inicial ou algum lançamento da conta não confere. Ajustar saldo inicial
+5 lançamento(s) importado(s) para Itaú. 1 salário(s) com data até o dia 10 entraram com o mês anterior como referência. Para mudar, edite a receita. O banco informa saldo de R$ 5.444,60 em 18/12/2026, e o app calcula R$ 5.344,60 (diferença de R$ 100,00). Isso costuma acontecer quando o saldo inicial ou algum lançamento da conta não confere. Saldo inicial ajustado. Agora o app bate com o banco.
+100000 []

@@ -1,0 +1,6 @@
+    NOV/26,DEZ/26 rgb(4, 120, 87)
+ok   começa na primeira conta
+ok   barra verde, não rosa
+ok   negativo de verdade continua aparecendo
+ok   sem conta nem bem mostra o que há
+ERRS []

@@ -1,0 +1,9 @@
+   [ 'DEZ/26', '2026-12', '' ]
+   [ 'JAN/27', '2027-01', '' ]
+ok   voltar ao app no mês novo mostra janeiro
+ok   lista de lançamentos acompanha
+ok   app parado na tela vira sozinho
+ok   mês escolhido à mão continua
+ok   com formulário aberto não redesenha por baixo
+ok   fechou o formulário, vira
+errs []

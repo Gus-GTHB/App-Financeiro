@@ -1,0 +1,19 @@
+   844 390 {"h":41,"w":844,"b":29}
+ok   844 barra numa linha
+ok   844 botões menores
+ok   844 sem rolagem lateral
+   667 375 {"h":41,"w":667,"b":29}
+ok   667 barra numa linha
+ok   667 botões menores
+ok   667 sem rolagem lateral
+   932 430 {"h":41,"w":932,"b":29}
+ok   932 barra numa linha
+ok   932 botões menores
+ok   932 sem rolagem lateral
+   390 780 {"h":128,"w":390,"b":40}
+ok   390 não mudou
+ok   390 sem rolagem lateral
+   1200 800 {"h":205,"w":1200,"b":40}
+ok   1200 não mudou
+ok   1200 sem rolagem lateral
+ERRS []

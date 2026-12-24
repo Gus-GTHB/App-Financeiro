@@ -1,0 +1,1071 @@
+{
+  "grupos": [
+    { "id": "gfixa-habitacao", "nome": "Moradia", "classif": "fixa" },
+    { "id": "gfixa-transporte", "nome": "Veículos", "classif": "fixa" },
+    { "id": "gfixa-saude", "nome": "Saúde", "classif": "fixa" },
+    { "id": "gfixa-educacao", "nome": "Educação", "classif": "fixa" },
+    { "id": "gfixa-impostos", "nome": "Impostos e dívidas", "classif": "fixa" },
+    { "id": "gvariavel-habitacao", "nome": "Moradia", "classif": "variavel" },
+    { "id": "gvariavel-transporte", "nome": "Transporte", "classif": "variavel" },
+    { "id": "gvariavel-alimentacao", "nome": "Alimentação", "classif": "variavel" },
+    { "id": "gvariavel-saude", "nome": "Saúde", "classif": "variavel" },
+    { "id": "gvariavel-cuidadospessoais", "nome": "Cuidados pessoais", "classif": "variavel" },
+    { "id": "gvariavel-aleatorias", "nome": "Outros", "classif": "variavel" },
+    { "id": "gextra-saude", "nome": "Saúde", "classif": "extra" },
+    { "id": "gextra-manutencaoprevencao", "nome": "Casa", "classif": "extra" },
+    { "id": "gadicional-carro", "nome": "Veículos", "classif": "adicional" },
+    { "id": "gadicional-lazer", "nome": "Lazer", "classif": "adicional" },
+    { "id": "gadicional-vestuario", "nome": "Compras", "classif": "adicional" },
+    { "id": "gadicional-outros", "nome": "Outros", "classif": "adicional" },
+    { "id": "g-my1v5tyo8rrx", "nome": "Assinaturas", "classif": "fixa" },
+    { "id": "g-my1v5tys6gc0", "nome": "Veículos", "classif": "extra" },
+    { "id": "g-my1v5tys4aaj", "nome": "Viagens", "classif": "adicional" },
+    { "id": "gr-my1v5tytasgx", "nome": "Trabalho", "classif": "fixa", "tipo": "receita" },
+    { "id": "gr-my1v5tytedks", "nome": "Imóveis", "classif": "fixa", "tipo": "receita" },
+    { "id": "gr-my1v5tytl0cr", "nome": "Investimentos", "classif": "variavel", "tipo": "receita" },
+    { "id": "gr-my1v5tyt90w2", "nome": "Trabalho", "classif": "variavel", "tipo": "receita" },
+    { "id": "gr-my1v5tyt1k49", "nome": "Trabalho", "classif": "extra", "tipo": "receita" },
+    { "id": "gr-my1v5tythbd1", "nome": "Outras", "classif": "extra", "tipo": "receita" },
+    { "id": "gr-my1v5tytaj3b", "nome": "Dinheiro voltando", "classif": "fora", "tipo": "receita" }
+  ],
+  "categorias": [
+    { "id": "cfixa-aluguel-gfixa-habitacao", "nome": "Aluguel", "tipo": "despesa", "grupoId": "gfixa-habitacao", "budgetDefault": "fixa" },
+    { "id": "cfixa-condominio-gfixa-habitacao", "nome": "Condomínio", "tipo": "despesa", "grupoId": "gfixa-habitacao", "budgetDefault": "fixa" },
+    {
+      "id": "cfixa-segurodacasa-gfixa-habitacao",
+      "nome": "Seguro da casa",
+      "tipo": "despesa",
+      "grupoId": "gfixa-habitacao",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-prestacaodocarro-gfixa-transporte",
+      "nome": "Parcela do veículo",
+      "tipo": "despesa",
+      "grupoId": "gfixa-transporte",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cfixa-segurodocarro-gfixa-transporte",
+      "nome": "Seguro do carro",
+      "tipo": "despesa",
+      "grupoId": "gfixa-transporte",
+      "budgetDefault": "fixa"
+    },
+    { "id": "cfixa-planodesaude-gfixa-saude", "nome": "Plano de saúde", "tipo": "despesa", "grupoId": "gfixa-saude", "budgetDefault": "fixa" },
+    { "id": "cfixa-faculdade-gfixa-educacao", "nome": "Faculdade", "tipo": "despesa", "grupoId": "gfixa-educacao", "budgetDefault": "fixa" },
+    { "id": "cfixa-curso-gfixa-educacao", "nome": "Curso", "tipo": "despesa", "grupoId": "gfixa-educacao", "budgetDefault": "fixa" },
+    { "id": "cfixa-iptu-gfixa-impostos", "nome": "IPTU", "tipo": "despesa", "grupoId": "gfixa-habitacao", "budgetDefault": "fixa" },
+    { "id": "cfixa-ipva-gfixa-impostos", "nome": "IPVA", "tipo": "despesa", "grupoId": "gfixa-transporte", "budgetDefault": "fixa" },
+    { "id": "cfixa-darf-gfixa-impostos", "nome": "DARF", "tipo": "despesa", "grupoId": "gfixa-impostos", "budgetDefault": "fixa" },
+    { "id": "cfixa-iof-gfixa-impostos", "nome": "IOF exterior", "tipo": "despesa", "grupoId": "g-my1v5tys4aaj", "budgetDefault": "adicional" },
+    { "id": "cfixa-emprestimos-gfixa-outros", "nome": "Empréstimos", "tipo": "despesa", "grupoId": "gfixa-impostos", "budgetDefault": "fixa" },
+    { "id": "cfixa-segurodevida-gfixa-outros", "nome": "Seguro de vida", "tipo": "despesa", "grupoId": "gfixa-saude", "budgetDefault": "fixa" },
+    { "id": "cvariavel-luz-gvariavel-habitacao", "nome": "Luz", "tipo": "despesa", "grupoId": "gvariavel-habitacao", "budgetDefault": "variavel" },
+    { "id": "cvariavel-agua-gvariavel-habitacao", "nome": "Água", "tipo": "despesa", "grupoId": "gvariavel-habitacao", "budgetDefault": "variavel" },
+    {
+      "id": "cvariavel-celular-gvariavel-habitacao",
+      "nome": "Celular",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-habitacao",
+      "budgetDefault": "variavel"
+    },
+    { "id": "cvariavel-gas-gvariavel-habitacao", "nome": "Gás", "tipo": "despesa", "grupoId": "gvariavel-habitacao", "budgetDefault": "variavel" },
+    {
+      "id": "cvariavel-tvestreaming-gvariavel-habitacao",
+      "nome": "Streaming",
+      "tipo": "despesa",
+      "grupoId": "g-my1v5tyo8rrx",
+      "budgetDefault": "fixa"
+    },
+    {
+      "id": "cvariavel-internet-gvariavel-habitacao",
+      "nome": "Internet",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-habitacao",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-metro-gvariavel-transporte",
+      "nome": "Transporte público",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-transporte",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-uberetaxi-gvariavel-transporte",
+      "nome": "Uber e Táxi",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-transporte",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-combustivel-gvariavel-transporte",
+      "nome": "Combustível",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-transporte",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-estacionamento-gvariavel-transporte",
+      "nome": "Estacionamento",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-transporte",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-supermercado-gvariavel-alimentacao",
+      "nome": "Supermercado",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-alimentacao",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-padaria-gvariavel-alimentacao",
+      "nome": "Padaria",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-alimentacao",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-delivery-gvariavel-alimentacao",
+      "nome": "Delivery",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-alimentacao",
+      "budgetDefault": "variavel",
+      "meta": 30000
+    },
+    { "id": "cvariavel-farmacia-gvariavel-saude", "nome": "Farmácia", "tipo": "despesa", "grupoId": "gvariavel-saude", "budgetDefault": "variavel" },
+    {
+      "id": "cvariavel-cabeleireiro-gvariavel-cuidadospessoais",
+      "nome": "Cabeleireiro",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-cuidadospessoais",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-manicure-gvariavel-cuidadospessoais",
+      "nome": "Manicure e estética",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-cuidadospessoais",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-academia-gvariavel-cuidadospessoais",
+      "nome": "Academia",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-cuidadospessoais",
+      "budgetDefault": "variavel"
+    },
+    {
+      "id": "cvariavel-esqueci-gvariavel-aleatorias",
+      "nome": "Esqueci",
+      "tipo": "despesa",
+      "grupoId": "gvariavel-aleatorias",
+      "budgetDefault": "variavel"
+    },
+    { "id": "cextra-medico-gextra-saude", "nome": "Médico", "tipo": "despesa", "grupoId": "gextra-saude", "budgetDefault": "extra" },
+    { "id": "cextra-psicologo-gextra-saude", "nome": "Psicólogo", "tipo": "despesa", "grupoId": "gextra-saude", "budgetDefault": "extra" },
+    { "id": "cextra-dentista-gextra-saude", "nome": "Dentista", "tipo": "despesa", "grupoId": "gextra-saude", "budgetDefault": "extra" },
+    { "id": "cextra-exames-gextra-saude", "nome": "Exames", "tipo": "despesa", "grupoId": "gextra-saude", "budgetDefault": "extra" },
+    { "id": "cextra-hospital-gextra-saude", "nome": "Hospital", "tipo": "despesa", "grupoId": "gextra-saude", "budgetDefault": "extra" },
+    {
+      "id": "cextra-carro-gextra-manutencaoprevencao",
+      "nome": "Manutenção do carro",
+      "tipo": "despesa",
+      "grupoId": "g-my1v5tys6gc0",
+      "budgetDefault": "extra"
+    },
+    {
+      "id": "cextra-casa-gextra-manutencaoprevencao",
+      "nome": "Manutenção da casa",
+      "tipo": "despesa",
+      "grupoId": "gextra-manutencaoprevencao",
+      "budgetDefault": "extra"
+    },
+    {
+      "id": "cextra-moveis-gextra-manutencaoprevencao",
+      "nome": "Móveis",
+      "tipo": "despesa",
+      "grupoId": "gextra-manutencaoprevencao",
+      "budgetDefault": "extra"
+    },
+    {
+      "id": "cadicional-esteticaautomotiva-gadicional-carro",
+      "nome": "Estética automotiva",
+      "tipo": "despesa",
+      "grupoId": "gadicional-carro",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-tratamentos-gadicional-saude",
+      "nome": "Tratamentos",
+      "tipo": "despesa",
+      "grupoId": "gextra-saude",
+      "budgetDefault": "extra"
+    },
+    {
+      "id": "cadicional-viagens-gadicional-lazer",
+      "nome": "Outros da viagem",
+      "tipo": "despesa",
+      "grupoId": "g-my1v5tys4aaj",
+      "budgetDefault": "adicional"
+    },
+    { "id": "cadicional-cinema-gadicional-lazer", "nome": "Eventos", "tipo": "despesa", "grupoId": "gadicional-lazer", "budgetDefault": "adicional" },
+    {
+      "id": "cadicional-bareserestaurantes-gadicional-lazer",
+      "nome": "Bares e Restaurantes",
+      "tipo": "despesa",
+      "grupoId": "gadicional-lazer",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-roledosbrodi-gadicional-lazer",
+      "nome": "Rolê dos Brodi",
+      "tipo": "despesa",
+      "grupoId": "gadicional-lazer",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-outros-gadicional-lazer",
+      "nome": "Outros (lazer)",
+      "tipo": "despesa",
+      "grupoId": "gadicional-lazer",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-roupasecalcados-gadicional-vestuario",
+      "nome": "Roupas e calçados",
+      "tipo": "despesa",
+      "grupoId": "gadicional-vestuario",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-acessorios-gadicional-vestuario",
+      "nome": "Acessórios",
+      "tipo": "despesa",
+      "grupoId": "gadicional-vestuario",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-avulsas-gadicional-outros",
+      "nome": "Avulsas",
+      "tipo": "despesa",
+      "grupoId": "gadicional-outros",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-presentes-gadicional-outros",
+      "nome": "Presentes",
+      "tipo": "despesa",
+      "grupoId": "gadicional-outros",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-jurosemultas-gadicional-outros",
+      "nome": "Juros e multas",
+      "tipo": "despesa",
+      "grupoId": "gadicional-outros",
+      "budgetDefault": "adicional"
+    },
+    {
+      "id": "cadicional-reembolsavel-gadicional-outros",
+      "nome": "Reembolsável",
+      "tipo": "despesa",
+      "grupoId": "gadicional-outros",
+      "budgetDefault": "adicional"
+    },
+    { "id": "rc-salario", "nome": "Salário", "tipo": "receita", "grupoId": "gr-my1v5tytasgx", "budgetDefault": null, "classeRec": "fixa" },
+    { "id": "rc-adiantamento", "nome": "Adiantamento", "tipo": "receita", "grupoId": "gr-my1v5tytasgx", "budgetDefault": null, "classeRec": "fixa" },
+    {
+      "id": "rc-aluguelareceber",
+      "nome": "Aluguel a receber",
+      "tipo": "receita",
+      "grupoId": "gr-my1v5tytedks",
+      "budgetDefault": null,
+      "classeRec": "fixa"
+    },
+    {
+      "id": "rc-horasextras",
+      "nome": "Horas extras",
+      "tipo": "receita",
+      "grupoId": "gr-my1v5tyt90w2",
+      "budgetDefault": null,
+      "classeRec": "variavel"
+    },
+    { "id": "rc-13salario", "nome": "13º salário", "tipo": "receita", "grupoId": "gr-my1v5tyt1k49", "budgetDefault": null, "classeRec": "extra" },
+    { "id": "rc-ferias", "nome": "Férias", "tipo": "receita", "grupoId": "gr-my1v5tyt1k49", "budgetDefault": null, "classeRec": "extra" },
+    { "id": "rc-plr", "nome": "PLR", "tipo": "receita", "grupoId": "gr-my1v5tyt1k49", "budgetDefault": null, "classeRec": "extra" },
+    { "id": "rc-rendimentos", "nome": "Rendimentos", "tipo": "receita", "grupoId": null, "budgetDefault": null, "classeRec": "variavel" },
+    {
+      "id": "rc-rendimentosfii",
+      "nome": "Rendimentos de FII",
+      "tipo": "receita",
+      "grupoId": "gr-my1v5tytl0cr",
+      "budgetDefault": null,
+      "classeRec": "variavel"
+    },
+    {
+      "id": "rc-dividendos",
+      "nome": "Dividendos de ações",
+      "tipo": "receita",
+      "grupoId": "gr-my1v5tytl0cr",
+      "budgetDefault": null,
+      "classeRec": "variavel"
+    },
+    { "id": "rc-jcp", "nome": "JCP de ações", "tipo": "receita", "grupoId": "gr-my1v5tytl0cr", "budgetDefault": null, "classeRec": "variavel" },
+    {
+      "id": "rc-rendimentosrendafixa",
+      "nome": "Juros de renda fixa",
+      "tipo": "receita",
+      "grupoId": "gr-my1v5tytl0cr",
+      "budgetDefault": null,
+      "classeRec": "variavel"
+    },
+    {
+      "id": "rc-rendimentosisentos",
+      "nome": "FI-Infra (isentos)",
+      "tipo": "receita",
+      "grupoId": "gr-my1v5tytl0cr",
+      "budgetDefault": null,
+      "classeRec": "variavel"
+    },
+    {
+      "id": "rc-reembolso",
+      "nome": "Reembolso",
+      "tipo": "receita",
+      "grupoId": "gr-my1v5tytaj3b",
+      "budgetDefault": null,
+      "movimentacaoCapital": true
+    },
+    {
+      "id": "rc-outrasreceitas",
+      "nome": "Outras receitas",
+      "tipo": "receita",
+      "grupoId": "gr-my1v5tythbd1",
+      "budgetDefault": null,
+      "classeRec": "extra"
+    },
+    {
+      "id": "rc-resgate",
+      "nome": "Resgate de investimento",
+      "tipo": "receita",
+      "grupoId": "gr-my1v5tytaj3b",
+      "budgetDefault": null,
+      "movimentacaoCapital": true
+    },
+    { "id": "cpets", "nome": "Pets", "tipo": "despesa", "grupoId": "gadicional-outros", "budgetDefault": "adicional" },
+    { "id": "c-my1v5tyo3ht0", "nome": "Seguro da moto", "tipo": "despesa", "grupoId": "gfixa-transporte", "budgetDefault": "fixa" },
+    { "id": "c-my1v5tyohvoi", "nome": "Apps e clubes", "tipo": "despesa", "grupoId": "g-my1v5tyo8rrx", "budgetDefault": "fixa" },
+    { "id": "c-my1v5tys6psp", "nome": "Lavanderia", "tipo": "despesa", "grupoId": "gvariavel-cuidadospessoais", "budgetDefault": "variavel" },
+    { "id": "c-my1v5tysdllg", "nome": "Manutenção da moto", "tipo": "despesa", "grupoId": "g-my1v5tys6gc0", "budgetDefault": "extra" },
+    { "id": "c-my1v5tys7bjl", "nome": "Vistoria e documentos", "tipo": "despesa", "grupoId": "g-my1v5tys6gc0", "budgetDefault": "extra" },
+    { "id": "c-my1v5tysf9kh", "nome": "Games", "tipo": "despesa", "grupoId": "gadicional-lazer", "budgetDefault": "adicional" },
+    { "id": "c-my1v5tysiszp", "nome": "Passagens e hospedagem", "tipo": "despesa", "grupoId": "g-my1v5tys4aaj", "budgetDefault": "adicional" },
+    { "id": "c-my1v5tyscp57", "nome": "Compras na viagem", "tipo": "despesa", "grupoId": "g-my1v5tys4aaj", "budgetDefault": "adicional" },
+    { "id": "c-my1v5tys4j2s", "nome": "Visto e documentos", "tipo": "despesa", "grupoId": "g-my1v5tys4aaj", "budgetDefault": "adicional" },
+    { "id": "c-my1v5tytiqof", "nome": "Compras online", "tipo": "despesa", "grupoId": "gadicional-vestuario", "budgetDefault": "adicional" },
+    {
+      "id": "rc-my1v5tytbswk",
+      "nome": "Rendimento da aplicação automática",
+      "tipo": "receita",
+      "grupoId": "gr-my1v5tytl0cr",
+      "budgetDefault": null,
+      "classeRec": "variavel"
+    },
+    {
+      "id": "rc-my1v5tyte7si",
+      "nome": "Restituição do IR",
+      "tipo": "receita",
+      "grupoId": "gr-my1v5tythbd1",
+      "budgetDefault": null,
+      "classeRec": "extra"
+    },
+    {
+      "id": "rc-my1v5tytgw2v",
+      "nome": "Venda de coisas usadas",
+      "tipo": "receita",
+      "grupoId": "gr-my1v5tythbd1",
+      "budgetDefault": null,
+      "classeRec": "extra"
+    }
+  ],
+  "lancamentos": [
+    {
+      "id": "d0",
+      "tipo": "despesa",
+      "cents": 3000,
+      "data": "2026-12-02",
+      "catId": "cvariavel-delivery-gvariavel-alimentacao",
+      "desc": "iFood x",
+      "budget": "variavel",
+      "pagamento": "pix"
+    },
+    {
+      "id": "d1",
+      "tipo": "despesa",
+      "cents": 4500,
+      "data": "2026-12-03",
+      "catId": "cvariavel-delivery-gvariavel-alimentacao",
+      "desc": "iFood x",
+      "budget": "variavel",
+      "pagamento": "pix"
+    },
+    {
+      "id": "d2",
+      "tipo": "despesa",
+      "cents": 2000,
+      "data": "2026-12-04",
+      "catId": "cvariavel-delivery-gvariavel-alimentacao",
+      "desc": "Delivery x",
+      "budget": "variavel",
+      "pagamento": "pix"
+    },
+    {
+      "id": "d3",
+      "tipo": "despesa",
+      "cents": 15000,
+      "data": "2026-12-05",
+      "catId": "cvariavel-estacionamento-gvariavel-transporte",
+      "desc": "Estacionamento x",
+      "budget": "variavel",
+      "pagamento": "pix"
+    },
+    {
+      "id": "d4",
+      "tipo": "despesa",
+      "cents": 1200,
+      "data": "2026-12-06",
+      "catId": "cvariavel-estacionamento-gvariavel-transporte",
+      "desc": "Estacionamento x",
+      "budget": "variavel",
+      "pagamento": "pix"
+    },
+    {
+      "id": "d5",
+      "tipo": "despesa",
+      "cents": 20000,
+      "data": "2026-12-07",
+      "catId": "cadicional-roupasecalcados-gadicional-vestuario",
+      "desc": "Calçados x",
+      "budget": "adicional",
+      "pagamento": "pix"
+    },
+    {
+      "id": "d6",
+      "tipo": "despesa",
+      "cents": 10000,
+      "data": "2026-12-08",
+      "catId": "cadicional-roupasecalcados-gadicional-vestuario",
+      "desc": "Roupas e Calçados x",
+      "budget": "adicional",
+      "pagamento": "pix"
+    },
+    {
+      "id": "d7",
+      "tipo": "despesa",
+      "cents": 50000,
+      "data": "2026-12-01",
+      "catId": "cextra-carro-gextra-manutencaoprevencao",
+      "desc": "Carro x",
+      "budget": "extra",
+      "pagamento": "pix"
+    },
+    {
+      "id": "d8",
+      "tipo": "despesa",
+      "cents": 300,
+      "data": "2026-12-02",
+      "catId": "cfixa-iof-gfixa-impostos",
+      "desc": "IOF x",
+      "budget": "adicional",
+      "pagamento": "pix"
+    },
+    {
+      "id": "d9",
+      "tipo": "despesa",
+      "cents": 5590,
+      "data": "2026-12-03",
+      "catId": "cvariavel-tvestreaming-gvariavel-habitacao",
+      "desc": "TV e Streaming x",
+      "budget": "fixa",
+      "pagamento": "pix"
+    },
+    {
+      "id": "d10",
+      "tipo": "despesa",
+      "cents": 700,
+      "data": "2026-12-04",
+      "catId": "cadicional-reembolsavel-gadicional-outros",
+      "desc": "Reembolsável x",
+      "budget": "adicional",
+      "pagamento": "pix"
+    },
+    { "id": "r11", "tipo": "receita", "cents": 100000, "data": "2026-12-10", "catId": "rc-plr", "categoria": "PLR", "desc": "" },
+    {
+      "id": "r12",
+      "tipo": "receita",
+      "cents": 8800,
+      "data": "2026-12-10",
+      "catId": "rc-rendimentosfii",
+      "categoria": "Rendimentos de FII",
+      "desc": ""
+    },
+    { "id": "r13", "tipo": "receita", "cents": 120, "data": "2026-12-10", "catId": "rc-rendimentos", "categoria": "Rendimentos", "desc": "" },
+    { "id": "r14", "tipo": "receita", "cents": 5000, "data": "2026-12-10", "catId": "rc-reembolso", "categoria": "Reembolso", "desc": "" },
+    { "id": "r15", "tipo": "receita", "cents": 650000, "data": "2026-12-10", "catId": "rc-salario", "categoria": "Salário", "desc": "" },
+    {
+      "id": "r16",
+      "tipo": "receita",
+      "cents": 30000,
+      "data": "2026-12-10",
+      "catId": "rc-resgate",
+      "categoria": "Resgate de investimento",
+      "desc": ""
+    }
+  ],
+  "cartoes": [],
+  "contas": [],
+  "faturas": [],
+  "importacoes": [],
+  "pulados": [
+    { "id": "p1", "catId": "cvariavel-delivery-gvariavel-alimentacao", "tipo": "despesa", "data": "2026-12-01", "desc": "x", "cents": 100 }
+  ],
+  "transfs": [],
+  "bens": [],
+  "dividas": [],
+  "pessoas": [],
+  "rendimentos": [],
+  "config": {
+    "estruturaAntes": {
+      "quando": "2026-12-24",
+      "foto": {
+        "grupos": [
+          { "id": "gfixa-habitacao", "nome": "Habitação", "classif": "fixa" },
+          { "id": "gfixa-transporte", "nome": "Transporte", "classif": "fixa" },
+          { "id": "gfixa-saude", "nome": "Saúde", "classif": "fixa" },
+          { "id": "gfixa-educacao", "nome": "Educação", "classif": "fixa" },
+          { "id": "gfixa-impostos", "nome": "Impostos", "classif": "fixa" },
+          { "id": "gfixa-outros", "nome": "Outros", "classif": "fixa" },
+          { "id": "gvariavel-habitacao", "nome": "Habitação", "classif": "variavel" },
+          { "id": "gvariavel-transporte", "nome": "Transporte", "classif": "variavel" },
+          { "id": "gvariavel-alimentacao", "nome": "Alimentação", "classif": "variavel" },
+          { "id": "gvariavel-saude", "nome": "Saúde", "classif": "variavel" },
+          { "id": "gvariavel-cuidadospessoais", "nome": "Cuidados pessoais", "classif": "variavel" },
+          { "id": "gvariavel-aleatorias", "nome": "Aleatórias", "classif": "variavel" },
+          { "id": "gextra-saude", "nome": "Saúde", "classif": "extra" },
+          { "id": "gextra-manutencaoprevencao", "nome": "Manutenção/prevenção", "classif": "extra" },
+          { "id": "gextra-educacao", "nome": "Educação", "classif": "extra" },
+          { "id": "gadicional-carro", "nome": "Carro", "classif": "adicional" },
+          { "id": "gadicional-saude", "nome": "Saúde", "classif": "adicional" },
+          { "id": "gadicional-lazer", "nome": "Lazer", "classif": "adicional" },
+          { "id": "gadicional-vestuario", "nome": "Vestuário", "classif": "adicional" },
+          { "id": "gadicional-outros", "nome": "Outros", "classif": "adicional" }
+        ],
+        "categorias": [
+          { "id": "cfixa-aluguel-gfixa-habitacao", "nome": "Aluguel", "tipo": "despesa", "grupoId": "gfixa-habitacao", "budgetDefault": "fixa" },
+          {
+            "id": "cfixa-condominio-gfixa-habitacao",
+            "nome": "Condomínio",
+            "tipo": "despesa",
+            "grupoId": "gfixa-habitacao",
+            "budgetDefault": "fixa"
+          },
+          {
+            "id": "cfixa-prestacaodacasa-gfixa-habitacao",
+            "nome": "Prestação da casa",
+            "tipo": "despesa",
+            "grupoId": "gfixa-habitacao",
+            "budgetDefault": "fixa"
+          },
+          {
+            "id": "cfixa-segurodacasa-gfixa-habitacao",
+            "nome": "Seguro da casa",
+            "tipo": "despesa",
+            "grupoId": "gfixa-habitacao",
+            "budgetDefault": "fixa"
+          },
+          { "id": "cfixa-diarista-gfixa-habitacao", "nome": "Diarista", "tipo": "despesa", "grupoId": "gfixa-habitacao", "budgetDefault": "fixa" },
+          {
+            "id": "cfixa-mensalista-gfixa-habitacao",
+            "nome": "Mensalista",
+            "tipo": "despesa",
+            "grupoId": "gfixa-habitacao",
+            "budgetDefault": "fixa"
+          },
+          {
+            "id": "cfixa-prestacaodocarro-gfixa-transporte",
+            "nome": "Prestação do carro",
+            "tipo": "despesa",
+            "grupoId": "gfixa-transporte",
+            "budgetDefault": "fixa"
+          },
+          {
+            "id": "cfixa-segurodocarro-gfixa-transporte",
+            "nome": "Seguro do carro",
+            "tipo": "despesa",
+            "grupoId": "gfixa-transporte",
+            "budgetDefault": "fixa"
+          },
+          {
+            "id": "cfixa-estacionamento-gfixa-transporte",
+            "nome": "Estacionamento",
+            "tipo": "despesa",
+            "grupoId": "gfixa-transporte",
+            "budgetDefault": "fixa"
+          },
+          { "id": "cfixa-segurosaude-gfixa-saude", "nome": "Seguro saúde", "tipo": "despesa", "grupoId": "gfixa-saude", "budgetDefault": "fixa" },
+          { "id": "cfixa-planodesaude-gfixa-saude", "nome": "Plano de saúde", "tipo": "despesa", "grupoId": "gfixa-saude", "budgetDefault": "fixa" },
+          { "id": "cfixa-colegio-gfixa-educacao", "nome": "Colégio", "tipo": "despesa", "grupoId": "gfixa-educacao", "budgetDefault": "fixa" },
+          { "id": "cfixa-faculdade-gfixa-educacao", "nome": "Faculdade", "tipo": "despesa", "grupoId": "gfixa-educacao", "budgetDefault": "fixa" },
+          { "id": "cfixa-curso-gfixa-educacao", "nome": "Curso", "tipo": "despesa", "grupoId": "gfixa-educacao", "budgetDefault": "fixa" },
+          { "id": "cfixa-iptu-gfixa-impostos", "nome": "IPTU", "tipo": "despesa", "grupoId": "gfixa-impostos", "budgetDefault": "fixa" },
+          { "id": "cfixa-ipva-gfixa-impostos", "nome": "IPVA", "tipo": "despesa", "grupoId": "gfixa-impostos", "budgetDefault": "fixa" },
+          { "id": "cfixa-darf-gfixa-impostos", "nome": "DARF", "tipo": "despesa", "grupoId": "gfixa-impostos", "budgetDefault": "fixa" },
+          { "id": "cfixa-iof-gfixa-impostos", "nome": "IOF", "tipo": "despesa", "grupoId": "gfixa-impostos", "budgetDefault": "fixa" },
+          { "id": "cfixa-emprestimos-gfixa-outros", "nome": "Empréstimos", "tipo": "despesa", "grupoId": "gfixa-outros", "budgetDefault": "fixa" },
+          {
+            "id": "cfixa-segurodevida-gfixa-outros",
+            "nome": "Seguro de vida",
+            "tipo": "despesa",
+            "grupoId": "gfixa-outros",
+            "budgetDefault": "fixa"
+          },
+          {
+            "id": "cvariavel-luz-gvariavel-habitacao",
+            "nome": "Luz",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-habitacao",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-agua-gvariavel-habitacao",
+            "nome": "Água",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-habitacao",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-telefone-gvariavel-habitacao",
+            "nome": "Telefone",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-habitacao",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-celular-gvariavel-habitacao",
+            "nome": "Celular",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-habitacao",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-gas-gvariavel-habitacao",
+            "nome": "Gás",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-habitacao",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-tvestreaming-gvariavel-habitacao",
+            "nome": "TV e Streaming",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-habitacao",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-internet-gvariavel-habitacao",
+            "nome": "Internet",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-habitacao",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-metro-gvariavel-transporte",
+            "nome": "Metrô",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-transporte",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-onibus-gvariavel-transporte",
+            "nome": "Ônibus",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-transporte",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-uberetaxi-gvariavel-transporte",
+            "nome": "Uber e Táxi",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-transporte",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-combustivel-gvariavel-transporte",
+            "nome": "Combustível",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-transporte",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-estacionamento-gvariavel-transporte",
+            "nome": "Estacionamento",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-transporte",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-supermercado-gvariavel-alimentacao",
+            "nome": "Supermercado",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-alimentacao",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-feira-gvariavel-alimentacao",
+            "nome": "Feira",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-alimentacao",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-padaria-gvariavel-alimentacao",
+            "nome": "Padaria",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-alimentacao",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-delivery-gvariavel-alimentacao",
+            "nome": "Delivery",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-alimentacao",
+            "budgetDefault": "variavel",
+            "meta": 10000
+          },
+          {
+            "id": "cvariavel-farmacia-gvariavel-saude",
+            "nome": "Farmácia",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-saude",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-cabeleireiro-gvariavel-cuidadospessoais",
+            "nome": "Cabeleireiro",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-cuidadospessoais",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-manicure-gvariavel-cuidadospessoais",
+            "nome": "Manicure",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-cuidadospessoais",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-esteticista-gvariavel-cuidadospessoais",
+            "nome": "Esteticista",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-cuidadospessoais",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-academia-gvariavel-cuidadospessoais",
+            "nome": "Academia",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-cuidadospessoais",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-nutricionista-gvariavel-cuidadospessoais",
+            "nome": "Nutricionista",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-cuidadospessoais",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-clube-gvariavel-cuidadospessoais",
+            "nome": "Clube",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-cuidadospessoais",
+            "budgetDefault": "variavel"
+          },
+          {
+            "id": "cvariavel-esqueci-gvariavel-aleatorias",
+            "nome": "Esqueci",
+            "tipo": "despesa",
+            "grupoId": "gvariavel-aleatorias",
+            "budgetDefault": "variavel"
+          },
+          { "id": "cextra-medico-gextra-saude", "nome": "Médico", "tipo": "despesa", "grupoId": "gextra-saude", "budgetDefault": "extra" },
+          { "id": "cextra-psicologo-gextra-saude", "nome": "Psicólogo", "tipo": "despesa", "grupoId": "gextra-saude", "budgetDefault": "extra" },
+          { "id": "cextra-dentista-gextra-saude", "nome": "Dentista", "tipo": "despesa", "grupoId": "gextra-saude", "budgetDefault": "extra" },
+          { "id": "cextra-exames-gextra-saude", "nome": "Exames", "tipo": "despesa", "grupoId": "gextra-saude", "budgetDefault": "extra" },
+          { "id": "cextra-hospital-gextra-saude", "nome": "Hospital", "tipo": "despesa", "grupoId": "gextra-saude", "budgetDefault": "extra" },
+          {
+            "id": "cextra-carro-gextra-manutencaoprevencao",
+            "nome": "Carro",
+            "tipo": "despesa",
+            "grupoId": "gextra-manutencaoprevencao",
+            "budgetDefault": "extra"
+          },
+          {
+            "id": "cextra-casa-gextra-manutencaoprevencao",
+            "nome": "Casa",
+            "tipo": "despesa",
+            "grupoId": "gextra-manutencaoprevencao",
+            "budgetDefault": "extra"
+          },
+          {
+            "id": "cextra-moveis-gextra-manutencaoprevencao",
+            "nome": "Móveis",
+            "tipo": "despesa",
+            "grupoId": "gextra-manutencaoprevencao",
+            "budgetDefault": "extra"
+          },
+          {
+            "id": "cextra-materialescolar-gextra-educacao",
+            "nome": "Material escolar",
+            "tipo": "despesa",
+            "grupoId": "gextra-educacao",
+            "budgetDefault": "extra"
+          },
+          { "id": "cextra-uniforme-gextra-educacao", "nome": "Uniforme", "tipo": "despesa", "grupoId": "gextra-educacao", "budgetDefault": "extra" },
+          {
+            "id": "cadicional-esteticaautomotiva-gadicional-carro",
+            "nome": "Estética Automotiva",
+            "tipo": "despesa",
+            "grupoId": "gadicional-carro",
+            "budgetDefault": "adicional"
+          },
+          {
+            "id": "cadicional-tratamentos-gadicional-saude",
+            "nome": "Tratamentos",
+            "tipo": "despesa",
+            "grupoId": "gadicional-saude",
+            "budgetDefault": "adicional"
+          },
+          {
+            "id": "cadicional-viagens-gadicional-lazer",
+            "nome": "Viagens",
+            "tipo": "despesa",
+            "grupoId": "gadicional-lazer",
+            "budgetDefault": "adicional"
+          },
+          {
+            "id": "cadicional-cinema-gadicional-lazer",
+            "nome": "Cinema",
+            "tipo": "despesa",
+            "grupoId": "gadicional-lazer",
+            "budgetDefault": "adicional"
+          },
+          {
+            "id": "cadicional-bareserestaurantes-gadicional-lazer",
+            "nome": "Bares e Restaurantes",
+            "tipo": "despesa",
+            "grupoId": "gadicional-lazer",
+            "budgetDefault": "adicional"
+          },
+          {
+            "id": "cadicional-roledosbrodi-gadicional-lazer",
+            "nome": "Rolê dos Brodi",
+            "tipo": "despesa",
+            "grupoId": "gadicional-lazer",
+            "budgetDefault": "adicional"
+          },
+          {
+            "id": "cadicional-ifood-gadicional-lazer",
+            "nome": "iFood",
+            "tipo": "despesa",
+            "grupoId": "gadicional-lazer",
+            "budgetDefault": "adicional",
+            "meta": 20000
+          },
+          {
+            "id": "cadicional-shows-gadicional-lazer",
+            "nome": "Shows",
+            "tipo": "despesa",
+            "grupoId": "gadicional-lazer",
+            "budgetDefault": "adicional"
+          },
+          {
+            "id": "cadicional-outros-gadicional-lazer",
+            "nome": "Outros",
+            "tipo": "despesa",
+            "grupoId": "gadicional-lazer",
+            "budgetDefault": "adicional"
+          },
+          {
+            "id": "cadicional-roupasecalcados-gadicional-vestuario",
+            "nome": "Roupas e Calçados",
+            "tipo": "despesa",
+            "grupoId": "gadicional-vestuario",
+            "budgetDefault": "adicional"
+          },
+          {
+            "id": "cadicional-calcados-gadicional-vestuario",
+            "nome": "Calçados",
+            "tipo": "despesa",
+            "grupoId": "gadicional-vestuario",
+            "budgetDefault": "adicional"
+          },
+          {
+            "id": "cadicional-acessorios-gadicional-vestuario",
+            "nome": "Acessórios",
+            "tipo": "despesa",
+            "grupoId": "gadicional-vestuario",
+            "budgetDefault": "adicional"
+          },
+          {
+            "id": "cadicional-avulsas-gadicional-outros",
+            "nome": "Avulsas",
+            "tipo": "despesa",
+            "grupoId": "gadicional-outros",
+            "budgetDefault": "adicional"
+          },
+          {
+            "id": "cadicional-presentes-gadicional-outros",
+            "nome": "Presentes",
+            "tipo": "despesa",
+            "grupoId": "gadicional-outros",
+            "budgetDefault": "adicional"
+          },
+          {
+            "id": "cadicional-jurosemultas-gadicional-outros",
+            "nome": "Juros e Multas",
+            "tipo": "despesa",
+            "grupoId": "gadicional-outros",
+            "budgetDefault": "adicional"
+          },
+          {
+            "id": "cadicional-reembolsavel-gadicional-outros",
+            "nome": "Reembolsável",
+            "tipo": "despesa",
+            "grupoId": "gadicional-outros",
+            "budgetDefault": "adicional"
+          },
+          { "id": "rc-salario", "nome": "Salário", "tipo": "receita", "grupoId": null, "budgetDefault": null, "classeRec": "fixa" },
+          { "id": "rc-adiantamento", "nome": "Adiantamento", "tipo": "receita", "grupoId": null, "budgetDefault": null, "classeRec": "fixa" },
+          { "id": "rc-aluguelareceber", "nome": "Aluguel a Receber", "tipo": "receita", "grupoId": null, "budgetDefault": null, "classeRec": "fixa" },
+          { "id": "rc-pensao", "nome": "Pensão", "tipo": "receita", "grupoId": null, "budgetDefault": null, "classeRec": "fixa" },
+          { "id": "rc-horasextras", "nome": "Horas extras", "tipo": "receita", "grupoId": null, "budgetDefault": null, "classeRec": "variavel" },
+          { "id": "rc-13salario", "nome": "13º salário", "tipo": "receita", "grupoId": null, "budgetDefault": null, "classeRec": "extra" },
+          { "id": "rc-ferias", "nome": "Férias", "tipo": "receita", "grupoId": null, "budgetDefault": null, "classeRec": "extra" },
+          { "id": "rc-bonusplr", "nome": "Bônus/PLR", "tipo": "receita", "grupoId": null, "budgetDefault": null, "classeRec": "extra" },
+          { "id": "rc-plr", "nome": "PLR", "tipo": "receita", "grupoId": null, "budgetDefault": null, "classeRec": "extra" },
+          { "id": "rc-rendimentos", "nome": "Rendimentos", "tipo": "receita", "grupoId": null, "budgetDefault": null, "classeRec": "variavel" },
+          {
+            "id": "rc-rendimentosfii",
+            "nome": "Rendimentos - FII",
+            "tipo": "receita",
+            "grupoId": null,
+            "budgetDefault": null,
+            "classeRec": "variavel"
+          },
+          { "id": "rc-dividendos", "nome": "Dividendos", "tipo": "receita", "grupoId": null, "budgetDefault": null, "classeRec": "variavel" },
+          { "id": "rc-jcp", "nome": "JCP", "tipo": "receita", "grupoId": null, "budgetDefault": null, "classeRec": "variavel" },
+          {
+            "id": "rc-rendimentosrendafixa",
+            "nome": "Rendimentos - Renda fixa",
+            "tipo": "receita",
+            "grupoId": null,
+            "budgetDefault": null,
+            "classeRec": "variavel"
+          },
+          {
+            "id": "rc-rendimentosacoes",
+            "nome": "Rendimentos - Ações",
+            "tipo": "receita",
+            "grupoId": null,
+            "budgetDefault": null,
+            "classeRec": "variavel"
+          },
+          {
+            "id": "rc-rendimentosisentos",
+            "nome": "Rendimentos - Isentos",
+            "tipo": "receita",
+            "grupoId": null,
+            "budgetDefault": null,
+            "classeRec": "variavel"
+          },
+          { "id": "rc-reembolso", "nome": "Reembolso", "tipo": "receita", "grupoId": null, "budgetDefault": null, "classeRec": "variavel" },
+          {
+            "id": "rc-outrasreceitas",
+            "nome": "Outras Receitas",
+            "tipo": "receita",
+            "grupoId": null,
+            "budgetDefault": null,
+            "classeRec": "variavel"
+          },
+          {
+            "id": "rc-resgate",
+            "nome": "Resgate de investimento",
+            "tipo": "receita",
+            "grupoId": null,
+            "budgetDefault": null,
+            "movimentacaoCapital": true
+          },
+          { "id": "cpets", "nome": "Pets", "tipo": "despesa", "grupoId": "gadicional-outros", "budgetDefault": "adicional" }
+        ],
+        "lancs": [
+          ["d0", "cadicional-ifood-gadicional-lazer", "adicional", null],
+          ["d1", "cadicional-ifood-gadicional-lazer", "adicional", null],
+          ["d3", "cfixa-estacionamento-gfixa-transporte", "fixa", null],
+          ["d5", "cadicional-calcados-gadicional-vestuario", "adicional", null],
+          ["d8", "cfixa-iof-gfixa-impostos", "fixa", null],
+          ["d9", "cvariavel-tvestreaming-gvariavel-habitacao", "variavel", null],
+          ["r11", "rc-bonusplr", null, "Bônus/PLR"],
+          ["r12", "rc-rendimentosfii", null, "Rendimentos - FII"]
+        ],
+        "pulados": [["p1", "cadicional-ifood-gadicional-lazer"]]
+      },
+      "log": [
+        "Grupo \"Habitação\" (Fixas) agora se chama \"Moradia\".",
+        "\"IPTU\" foi de Fixas › Impostos para Fixas › Moradia.",
+        "Grupo \"Transporte\" (Fixas) agora se chama \"Veículos\".",
+        "\"IPVA\" foi de Fixas › Impostos para Fixas › Veículos.",
+        "\"Prestação do carro\" agora se chama \"Parcela do veículo\".",
+        "\"TV e Streaming\" (Variáveis › Habitação) agora é \"Streaming\", em Fixas › Assinaturas.",
+        "\"Seguro saúde\" (Fixas › Saúde) foi juntada em \"Plano de saúde\".",
+        "\"Seguro de vida\" foi de Fixas › Outros para Fixas › Saúde.",
+        "\"Colégio\" (Fixas › Educação) foi juntada em \"Faculdade\".",
+        "Grupo \"Impostos\" (Fixas) agora se chama \"Impostos e dívidas\".",
+        "\"Empréstimos\" foi de Fixas › Outros para Fixas › Impostos e dívidas.",
+        "Grupo \"Habitação\" (Variáveis) agora se chama \"Moradia\".",
+        "\"Telefone\" (Variáveis › Moradia) foi juntada em \"Celular\".",
+        "\"Feira\" (Variáveis › Alimentação) foi juntada em \"Supermercado\".",
+        "\"iFood\" (Adicionais › Lazer) foi juntada em \"Delivery\": 2 lançamento(s) foram junto.",
+        "\"Estacionamento\" (Fixas › Veículos) foi juntada em \"Estacionamento\": 1 lançamento(s) foram junto.",
+        "\"Ônibus\" (Variáveis › Transporte) foi juntada em \"Transporte público\".",
+        "\"Metrô\" agora se chama \"Transporte público\".",
+        "\"Esteticista\" (Variáveis › Cuidados pessoais) foi juntada em \"Manicure e estética\".",
+        "\"Manicure\" agora se chama \"Manicure e estética\".",
+        "Grupo \"Aleatórias\" (Variáveis) agora se chama \"Outros\".",
+        "\"Tratamentos\" foi de Adicionais › Saúde para Extras › Saúde.",
+        "\"Carro\" (Extras › Manutenção/prevenção) agora é \"Manutenção do carro\", em Extras › Veículos.",
+        "Grupo \"Manutenção/prevenção\" (Extras) agora se chama \"Casa\".",
+        "\"Casa\" agora se chama \"Manutenção da casa\".",
+        "\"Shows\" (Adicionais › Lazer) foi juntada em \"Eventos\".",
+        "\"Cinema\" agora se chama \"Eventos\".",
+        "\"Outros\" agora se chama \"Outros (lazer)\".",
+        "\"IOF\" (Fixas › Impostos e dívidas) agora é \"IOF exterior\", em Adicionais › Viagens.",
+        "\"Viagens\" (Adicionais › Lazer) agora é \"Outros da viagem\", em Adicionais › Viagens.",
+        "Grupo \"Carro\" (Adicionais) agora se chama \"Veículos\".",
+        "Grupo \"Vestuário\" (Adicionais) agora se chama \"Compras\".",
+        "\"Calçados\" (Adicionais › Compras) foi juntada em \"Roupas e calçados\": 1 lançamento(s) foram junto.",
+        "\"Rendimentos - Ações\" (Variáveis › Sem grupo) foi juntada em \"Dividendos de ações\".",
+        "\"Dividendos\" (Variáveis › Sem grupo) agora é \"Dividendos de ações\", em Variáveis › Investimentos.",
+        "\"JCP\" (Variáveis › Sem grupo) agora é \"JCP de ações\", em Variáveis › Investimentos.",
+        "\"Rendimentos - FII\" (Variáveis › Sem grupo) agora é \"Rendimentos de FII\", em Variáveis › Investimentos.",
+        "\"Rendimentos - Isentos\" (Variáveis › Sem grupo) agora é \"FI-Infra (isentos)\", em Variáveis › Investimentos.",
+        "\"Rendimentos - Renda fixa\" (Variáveis › Sem grupo) agora é \"Juros de renda fixa\", em Variáveis › Investimentos.",
+        "\"Bônus/PLR\" (Extras › Sem grupo) foi juntada em \"PLR\": 1 lançamento(s) foram junto.",
+        "Excluídas por não terem nenhum lançamento: Prestação da casa, Diarista, Mensalista, Nutricionista, Clube, Material escolar, Uniforme, Pensão."
+      ]
+    }
+  },
+  "migracoes": { "avulsas": true, "classeRec": true, "proventos": true, "estrutura2": true }
+}

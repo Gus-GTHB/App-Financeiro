@@ -1,0 +1,11 @@
+ok dez Inicial · 01/12 R$ 1.300,00 → Hoje · 24/12 R$ 1.370,00 + R$ 70,00 − R$ 0,00
+ok fora dos totais sem quadro
+ok sem rolagem lateral
+ok nov Inicial · 01/11 R$ 1.500,00 → Final · 30/11 R$ 1.300,00 + R$ 0,00 − R$ 200,00
+ok out começa no meio Inicial · 10/10 R$ 1.000,00 → Final · 31/10 R$ 1.500,00 + R$ 500,00 − R$ 0,00
+ok set Sem saldo antes de 10/10/2026.
+ok volta out
+ok um só seletor
+ok olho esconde Inicial · 10/10 •••• → Final · 31/10 •••• + •••• − ••••
+ok sem contas sem seletor
+errs []

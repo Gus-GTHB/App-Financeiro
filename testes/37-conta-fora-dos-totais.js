@@ -1,0 +1,51 @@
+const { chromium, APP, dado } = require("./apoio");
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 1300, height: 1400 } });
+  const errs = [];
+  p.on("pageerror", (e) => errs.push(e.message));
+  await p.goto(APP);
+  await p.waitForTimeout(300);
+  const conta = async (n, v, fora) => {
+    await p.click("#btn-new-conta");
+    await p.waitForTimeout(80);
+    await p.fill("#conta-nome", n);
+    await p.fill("#conta-saldo", v);
+    await p.fill("#conta-data", "2026-12-01");
+    if (fora) await p.check("#conta-fora");
+    await p.click("#form-conta button[type=submit]");
+    await p.waitForTimeout(100);
+  };
+  await p.click("[data-view=contas]");
+  await conta("BB", "5000,00");
+  await conta("Trabalho", "0,00", true);
+  await p.click("#btn-import-extrato");
+  await p.selectOption("#imp-conta", { label: "BB" });
+  await p.setInputFiles("#imp-file", dado("transferencias/bb.ofx"));
+  await p.waitForTimeout(300);
+  const rows = await p.$$("#imp-preview tbody tr");
+  for (const r of rows) {
+    const t = await r.textContent();
+    const s = await r.$("td:nth-child(5) select");
+    const opts = await s.$$eval("option", (o) => o.map((x) => x.value + "=" + x.textContent));
+    if (t.includes("1.000,00")) await s.selectOption(opts.find((o) => o.includes("Transferência para Trabalho")).split("=")[0]);
+    else await s.selectOption(opts.find((o) => o.includes("Avulsas")).split("=")[0]);
+  }
+  await p.click("#imp-go");
+  await p.waitForTimeout(200);
+  console.log("ERR", await p.textContent("#err-imp-geral"));
+  await p.click("#imp-cancel");
+  await p.waitForTimeout(150);
+  console.log("TOTAL", (await p.textContent("#contas-total")).replace(/\s+/g, " "));
+  console.log("CARDS", (await p.textContent("#contas-list")).replace(/\s+/g, " ").slice(0, 300));
+  await p.selectOption("#fat-cartao", { label: "BB" }).catch(() => {});
+  console.log("EDIT", (await p.textContent("#fat-tabela")).replace(/\s+/g, " ").slice(0, 300));
+  await p.click("[data-view=resumo]");
+  await p.waitForTimeout(150);
+  console.log("desp", await p.textContent("#kpi-expense"));
+  await p.click("[data-view=patrimonio]");
+  await p.waitForTimeout(150);
+  console.log("PAT", (await p.textContent("#pat-total")).replace(/\s+/g, " ").slice(0, 160));
+  console.log("ERRS", errs);
+  await b.close();
+})();

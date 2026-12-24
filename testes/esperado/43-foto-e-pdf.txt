@@ -1,0 +1,22 @@
+LABEL sem claude PDF do extrato | application/pdf,.pdf
+STATUS 3 movimento(s) lido(s). Confira abaixo.
+03/12/2026 | Pix enviado Mercado Exemplo | − R$ 45,90
+05/12/2026 | Salário Empresa Exemplo | + R$ 3.200,00
+08/12/2026 | Pagamento de boleto Luz | − R$ 180,35
+RES 3 lançamento(s) importado(s) para BB.1 salário(s) com data até o dia 10 entraram com o mês anterior como referência. Para mudar, edite a receita.1 foram para "Sem categoria". Classifique quando puder:
+LABEL com claude Foto ou PDF do extrato | image/png,image/jpeg,application/pdf,.pdf
+STATUS 3 movimento(s) lido(s). Confira abaixo.
+03/12/2026 | Pix enviado Mercado Exemplo CPF | − R$ 45,90
+05/12/2026 | Salário Empresa Exemplo | + R$ 3.200,00
+08/12/2026 | Pagamento de boleto Luz | − R$ 180,35
+INFO Lido pelo Claude a partir da imagem ou do PDF: confira datas e valores antes de importar.Foto do Banco Exemplo: 3 transação(ões) de 03/12/2026 a 08/12/2026.Categorias: sugeri 1 de 2 despesa(s) (1 por
+PROMPTS [
+  '2:Leia o extrato bancário brasileiro nas imagens (prints ou fotos; podem ser partes da mesma lista, talvez com linhas repe',
+  '1:Leia o extrato bancário brasileiro nas imagens (prints ou fotos; podem ser partes da mesma lista, talvez com linhas repe'
+]
+RES 3 lançamento(s) importado(s) para BB.1 salário(s) com data até o dia 10 entraram com o mês anterior como referência. Para mudar, edite a receita.1 foram para "Sem categoria". Classifique quando puder: no Resumo aparece o aviso com o atalho.Saldo conferido: o banco e o app mostram R$ 7.973,75 em 08/12/2026.
+PDF PROMPT tem texto true true
+STATUS 3 movimento(s) lido(s). Confira abaixo.
+REIMP Já importada / Já importada / Já importada
+SEM DESTINO Escolha primeiro para onde vai o extrato (conta ou cartão).
+ERRS []

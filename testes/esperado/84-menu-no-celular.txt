@@ -1,0 +1,25 @@
+   320 {"h":145,"linhas":1,"w":320,"ctl":[26,26,26,26]}
+ok   320 sem rolagem lateral da página
+ok   320 cabeçalho curto
+ok   320 abas numa linha
+ok   320 botões na linha do título
+ok   320 aba virada abre e fica visível
+ok   320 aba resumo abre e fica visível
+ok   320 aba metas abre e fica visível
+   backup:  | dialogo: dlg-senha
+   390 {"h":128,"linhas":1,"w":390,"ctl":[26,26,26,26]}
+ok   390 sem rolagem lateral da página
+ok   390 cabeçalho curto
+ok   390 abas numa linha
+ok   390 botões na linha do título
+ok   390 aba virada abre e fica visível
+ok   390 aba resumo abre e fica visível
+ok   390 aba metas abre e fica visível
+   backup:  | dialogo: dlg-senha
+   1200 {"h":205,"linhas":2,"w":1200,"ctl":[60,54,54,54]}
+ok   1200 sem rolagem lateral da página
+ok   1200 aba virada abre e fica visível
+ok   1200 aba resumo abre e fica visível
+ok   1200 aba metas abre e fica visível
+   backup:  | dialogo: dlg-senha
+ERRS []

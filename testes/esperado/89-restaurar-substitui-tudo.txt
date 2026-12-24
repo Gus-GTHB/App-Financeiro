@@ -1,0 +1,15 @@
+ok   cancelar não muda nada
+ok   aviso lista o que sai
+Backup exportado em 18/12/2026, 09:00.
+
+Ele contém 2 lançamento(s), 1 categoria(s) e 0 grupo(s).
+
+Os dados atuais do app (0 lançamento(s)) serão SUBSTITUÍDOS. Se quiser guardar os dados atuais, cancele e use "Exportar backup" antes.
+
+Este backup é de uma versão antiga e não inclui estes dados, que serão removidos: 1 conta, 1 transferência ou aplicação, 1 bem, 1 pessoa.
+  depois: 2 0 0 0 0
+ok   lançamentos do backup
+ok   contas, pessoas, bens e transferências atuais não se misturam
+ok   despesa antiga sem categoria vai para a fila
+ok   backup completo sem aviso extra e restaura tudo
+errs []
