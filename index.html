@@ -326,6 +326,15 @@ table.shell-table td.skip-table-empty { color: var(--text-muted); text-align: ce
 .toaster .toast[data-type="success"] .toast-content { border-left: 3px solid var(--success); }
 .toaster .toast[data-type="error"] .toast-content { border-left: 3px solid var(--danger); }
 
+.contas-mes { display: flex; gap: 12px; align-items: center; justify-content: center; margin-bottom: 12px; }
+.contas-mes strong { display: inline-block; }
+.contas-mes strong::first-letter { text-transform: uppercase; }
+.saldo-mes { border: 1px solid var(--border, #cbd5e1); border-radius: 10px; padding: 10px 12px; }
+.saldo-pontas { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.saldo-ponta { display: grid; }
+.saldo-ponta.fim { text-align: right; }
+.saldo-ponta strong { font-size: 17px; white-space: nowrap; }
+.saldo-fluxo { display: flex; justify-content: center; gap: 18px; border-top: 1px dashed var(--border, #cbd5e1); margin-top: 8px; padding-top: 6px; }
 </style>
 <script>
 /* Skip artifact shell — fixed helpers served beside every artifact. */
@@ -7162,6 +7171,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const tot = $("#contas-total");
     list.replaceChildren();
     tot.replaceChildren();
+    $("#contas-mes")?.remove();
     if (!db.contas.length) {
       tot.append(el("div", "", el("strong", "", "Nenhuma conta cadastrada"),
         el("p", "muted text-sm m-0 mt-1", "Cadastre suas contas (por exemplo, \"Itaú corrente\" ou \"Carteira\") com o saldo de hoje. Depois escolha a conta em cada lançamento ou importe o extrato.")));
@@ -7182,8 +7192,28 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       el("p", "text-sm m-0 mt-2", `${correntes.length} conta(s) corrente(s) · previsto com lançamentos futuros: ${fmtSigned(prevTotal)}`),
       foraT ? el("p", "text-xs muted m-0 mt-1", `${foraT} conta(s) fora dos totais (ex.: trabalho) não entram nestes valores.`) : "",
       semConta ? el("p", "text-xs muted m-0 mt-1", `${semConta} lançamento(s) fora do crédito ainda sem conta não entram nestes saldos.`) : "");
+    const navMes = el("div", "contas-mes no-print");
+    navMes.id = "contas-mes";
+    const seta = (txt, id, rotulo) => { const bt = el("button", "btn", txt); bt.type = "button"; bt.dataset.variant = "outline"; bt.dataset.size = "sm"; bt.setAttribute("aria-label", rotulo);
+      bt.addEventListener("click", () => { $(id).click(); renderContas(); }); return bt; };
+    navMes.replaceChildren(seta("‹", "#resumo-prev", "Mês anterior"), el("strong", "", monthLabel(ym)), seta("›", "#resumo-next", "Próximo mês"));
+    list.before(navMes);
+    const extratoMes = (c) => {
+      const ini = ym + "-01", fim = ym === hoje.slice(0, 7) ? hoje : fimDoMes(ym), desde = c.dataSaldo || "0000-00-00";
+      if (desde > fim) return el("div", "saldo-mes muted text-sm", desde > hoje ? "Sem saldo para este mês." : `Sem saldo antes de ${fmtDate(desde)}.`);
+      const dentro = (x) => x.data >= ini && x.data <= fim && x.data >= desde;
+      const v = contaLancs(c).filter(dentro).map(efeitoConta).concat(contaFaturas(c).filter(dentro).map(f => -Number(f.cents)), contaTransfs(c).filter(dentro).map(t => efeitoTransf(t, c.id)));
+      const ent = v.filter(x => x > 0).reduce((s, x) => s + x, 0), sai = v.filter(x => x < 0).reduce((s, x) => s - x, 0);
+      const comeca = desde > ini, inicial = comeca ? Number(c.saldoInicial) || 0 : contaSaldo(c, vesperaISO(ini)), final = contaSaldo(c, fim);
+      const dia = (d) => fmtDate(d).slice(0, 5);
+      const ponta = (rot, val, cls) => el("div", "saldo-ponta " + (cls || ""), el("span", "text-xs muted", rot), el("strong", "num", fmtSigned(val)));
+      return el("div", "saldo-mes",
+        el("div", "saldo-pontas", ponta("Inicial · " + dia(comeca ? desde : ini), inicial), el("span", "muted", "→"), ponta((fim === hoje ? "Hoje · " : "Final · ") + dia(fim), final, "fim")),
+        el("div", "saldo-fluxo text-sm", el("span", "income num", "+ " + fmtBRL(ent)), el("span", "expense num", "− " + fmtBRL(sai))));
+    };
     db.contas.forEach(c => {
       const sHoje = contaSaldo(c, hoje), sPrev = contaSaldo(c, null);
+      const banco = c.tipo !== "investimento" && !c.foraTotais;
       const doMes = contaLancs(c).filter(l => normDateMonth(l.data) === ym);
       const ent = doMes.filter(l => efeitoConta(l) > 0).reduce((s, l) => s + efeitoConta(l), 0);
       const sai = doMes.filter(l => efeitoConta(l) < 0).reduce((s, l) => s - efeitoConta(l), 0);
@@ -7203,13 +7233,14 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         el("div", "saldo " + (ehInv ? "invest" : sHoje < 0 ? "expense" : ""), fmtSigned(sHoje)),
         el("div", "text-xs muted", ehInv ? "Saldo aplicado (pelo que entrou e saiu, sem rendimento)" : "Saldo hoje"),
         ehInv ? infoInvest(c, hoje, ym) : "",
-        aplMes ? el("div", "linha", el("span", "muted", `↓ Aplicado em ${monthLabel(ym)}`), el("span", "invest", fmtBRL(aplMes))) : "",
-        resMes ? el("div", "linha", el("span", "muted", `↑ Resgatado em ${monthLabel(ym)}`), el("span", "resgate", fmtBRL(resMes))) : "",
-        ehInv && !ent ? "" : el("div", "linha", el("span", "muted", `Entradas em ${monthLabel(ym)}`), el("span", "income", fmtBRL(ent))),
-        ehInv && !sai ? "" : el("div", "linha", el("span", "muted", `Saídas em ${monthLabel(ym)}`), el("span", "expense", fmtBRL(sai))),
-        fatMes ? el("div", "linha", el("span", "muted", `Faturas pagas em ${monthLabel(ym)}`), el("span", "", fmtBRL(fatMes))) : "",
+        banco ? extratoMes(c) : "",
+        !banco && aplMes ? el("div", "linha", el("span", "muted", `↓ Aplicado em ${monthLabel(ym)}`), el("span", "invest", fmtBRL(aplMes))) : "",
+        !banco && resMes ? el("div", "linha", el("span", "muted", `↑ Resgatado em ${monthLabel(ym)}`), el("span", "resgate", fmtBRL(resMes))) : "",
+        banco || (ehInv && !ent) ? "" : el("div", "linha", el("span", "muted", `Entradas em ${monthLabel(ym)}`), el("span", "income", fmtBRL(ent))),
+        banco || (ehInv && !sai) ? "" : el("div", "linha", el("span", "muted", `Saídas em ${monthLabel(ym)}`), el("span", "expense", fmtBRL(sai))),
+        !banco && fatMes ? el("div", "linha", el("span", "muted", `Faturas pagas em ${monthLabel(ym)}`), el("span", "", fmtBRL(fatMes))) : "",
         el("div", "linha", el("span", "muted", "Previsto"), el("span", "", fmtSigned(sPrev))),
-        el("div", "linha", el("span", "muted", "Saldo inicial"), el("span", "", `${fmtSigned(Number(c.saldoInicial) || 0)} em ${fmtDate(c.dataSaldo)}`)),
+        banco ? "" : el("div", "linha", el("span", "muted", "Saldo inicial"), el("span", "", `${fmtSigned(Number(c.saldoInicial) || 0)} em ${fmtDate(c.dataSaldo)}`)),
         ehInv ? el("div", "row gap-1 mt-1", btnPat("Atualizar saldo", "outline", () => abrirValor("conta", c.id)), btnPat("Lançar rendimento", "outline", () => abrirRend(c.id))) : "",
         ehInv ? painelRends(c) : "",
         c.prev ? painelPrev(c, hoje) : "",
