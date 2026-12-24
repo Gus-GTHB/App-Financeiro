@@ -4287,12 +4287,41 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   }
   function setaDiff(cur, old) {
     // Na despesa, subir é ruim (vermelho); na receita, subir é bom (verde).
-    // Em investimento e resgate não há bom ou ruim: fica neutro.
-    const neutro = drill && drill.mov ? "font-semibold" : "";
-    const sobe = neutro || (drill && drill.rec ? "drill-down" : "drill-up"), desce = neutro || (drill && drill.rec ? "drill-up" : "drill-down");
+    const sobe = drill && drill.rec ? "drill-down" : "drill-up", desce = drill && drill.rec ? "drill-up" : "drill-down";
     const d = cur - old;
     if (!d) return el("span", "muted", "igual");
     return el("span", d > 0 ? sobe : desce, `${d > 0 ? "▲" : "▼"} ${fmtBRL(Math.abs(d))}`);
+  }
+  // Investimento e resgate são movimentos pontuais: em vez do mês anterior, o detalhe mostra o acumulado do ano até o mês visto.
+  function lojasDoAno(ids, ym) {
+    const m = new Map();
+    for (let i = 1; i <= Number(ym.slice(5)); i++) lojasDoMes(ids, ym.slice(0, 5) + String(i).padStart(2, "0")).forEach((x, k) => {
+      const y = m.get(k) || { nome: x.nome, total: 0 }; y.total += x.total; y.nome = x.nome; m.set(k, y);
+    });
+    return m;
+  }
+  const textoAno = (ym, total) => `${drill.mov === "aplicacao" ? "Investido" : "Resgatado"} em ${ym.slice(0, 4)}, até ${monthLabel(ym).split(" ")[0]}: ${fmtBRL(total)}`;
+  function desenharDrillMov(ids, cur) {
+    const body = $("#drill-body"), ano = lojasDoAno(ids, drill.ym);
+    body.append(el("div", "text-sm font-semibold", textoAno(drill.ym, [...ano.values()].reduce((s, x) => s + x.total, 0))));
+    const chaves = [...ano.keys()].sort((a, b) => ((cur.get(b) || {}).total || 0) - ((cur.get(a) || {}).total || 0) || ano.get(b).total - ano.get(a).total);
+    if (!chaves.length) { body.append(el("div", "empty-state", el("strong", "", "Nenhum movimento neste ano"))); return; }
+    const t = el("table", "drill-table");
+    t.append(el("thead", "", el("tr", "", el("th", "", "Movimento"), el("th", "num lj-vezes", "Vezes"), el("th", "num", monthLabel(drill.ym)), el("th", "num", "No ano"))));
+    const tb = el("tbody");
+    chaves.forEach(k => {
+      const a = cur.get(k), y = ano.get(k), nome = (a || y).nome;
+      const tr = el("tr", "loja" + (!a ? " sumiu" : ""),
+        el("td", "", nome + " ›"), el("td", "num lj-vezes", String(a ? a.itens.length : 0)),
+        el("td", "num", fmtBRL(a ? a.total : 0)), el("td", "num", fmtBRL(y.total)));
+      tr.tabIndex = 0; tr.setAttribute("role", "button"); tr.setAttribute("aria-label", `Abrir ${nome}`);
+      const abrir = () => { drill.loja = k; desenharDrill(); };
+      tr.addEventListener("click", abrir);
+      tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(); } });
+      tb.append(tr);
+    });
+    t.append(tb); body.append(t);
+    body.append(el("p", "muted text-xs m-0", "Clique numa linha para ver cada movimento, o histórico de 12 meses e se acontece todo mês."));
   }
   function desenharDrill() {
     if (!drill) return;
@@ -4310,6 +4339,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const modo = summaryMode === "competencia" ? "Competência" : "Caixa";
     if (drill.loja) { desenharLoja(cat, cur, old); return; }
     $("#drill-sub").textContent = `${monthLabel(drill.ym)} · ${fmtBRL(tCur)} · ${drill.mov ? "pela data do movimento" : modo + ", como no Resumo"}.`;
+    if (drill.mov) { desenharDrillMov(ids, cur); return; }
     // comparar com
     const selC = el("select", "input"); selC.style.width = "auto"; selC.setAttribute("aria-label", "Comparar com o mês");
     for (let i = 1; i <= 24; i++) { const ym = ymMais(drill.ym, -i); const o = el("option", "", monthLabel(ym)); o.value = ym; selC.append(o); }
@@ -4322,7 +4352,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       .sort((a, b) => ((cur.get(b) || {}).total || 0) - ((cur.get(a) || {}).total || 0) || ((old.get(b) || {}).total || 0) - ((old.get(a) || {}).total || 0));
     if (!chaves.length) { body.append(el("div", "empty-state", el("strong", "", "Nada nesta categoria nos dois meses"), "Troque o mês de comparação.")); return; }
     const t = el("table", "drill-table");
-    t.append(el("thead", "", el("tr", "", el("th", "", drill.mov ? "Movimento" : drill.rec ? "De onde veio" : "Loja ou descrição"), el("th", "num lj-vezes", "Vezes"), el("th", "num", monthLabel(drill.ym)), el("th", "num", monthLabel(drill.comp)), el("th", "num", "Variação"))));
+    t.append(el("thead", "", el("tr", "", el("th", "", drill.rec ? "De onde veio" : "Loja ou descrição"), el("th", "num lj-vezes", "Vezes"), el("th", "num", monthLabel(drill.ym)), el("th", "num", monthLabel(drill.comp)), el("th", "num", "Variação"))));
     const tb = el("tbody");
     chaves.forEach(k => {
       const a = cur.get(k), b = old.get(k);
@@ -4336,15 +4366,17 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       tb.append(tr);
     });
     t.append(tb); body.append(t);
-    body.append(el("p", "muted text-xs m-0", (drill.mov ? "Clique numa linha para ver cada movimento, o histórico de 12 meses e se acontece todo mês." : drill.rec ? "Clique numa linha para ver os lançamentos, o histórico de 12 meses e se entra todo mês." : "Clique numa loja para ver os lançamentos, o histórico de 12 meses e se é uma cobrança que se repete.") + " A variação é em relação ao mês escolhido acima."));
+    body.append(el("p", "muted text-xs m-0", (drill.rec ? "Clique numa linha para ver os lançamentos, o histórico de 12 meses e se entra todo mês." : "Clique numa loja para ver os lançamentos, o histórico de 12 meses e se é uma cobrança que se repete.") + " A variação é em relação ao mês escolhido acima."));
   }
   function desenharLoja(cat, cur, old) {
     const body = $("#drill-body"), k = drill.loja;
-    const a = cur.get(k), b = old.get(k), nome = (a || b) ? (a || b).nome : k;
+    const doAno = drill.mov ? lojasDoAno(cat.ids, drill.ym).get(k) : null;
+    const a = cur.get(k), b = drill.mov ? doAno : old.get(k), nome = (a || b) ? (a || b).nome : k;
     $("#drill-sub").textContent = `${nome} · ${monthLabel(drill.ym)} · ${fmtBRL(a ? a.total : 0)}`;
     const voltar = el("button", "btn", "‹ Voltar para " + cat.nome); voltar.type = "button"; voltar.dataset.variant = "ghost"; voltar.dataset.size = "sm";
     voltar.addEventListener("click", () => { drill.loja = ""; desenharDrill(); });
     body.append(el("div", "", voltar));
+    if (drill.mov) body.append(el("div", "text-sm font-semibold", textoAno(drill.ym, doAno ? doAno.total : 0)));
     // histórico de 12 meses (mesma loja, mesma categoria)
     const meses = []; for (let i = 11; i >= 0; i--) meses.push(ymMais(drill.ym, -i));
     const vals = meses.map(ym => { const x = lojasDoMes(cat.ids, ym).get(k); return { ym, total: x ? x.total : 0, itens: x ? x.itens : [] }; });
@@ -4415,8 +4447,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       return el("div", "stack gap-1", el("h4", "text-sm font-semibold m-0", titulo), itens.length ? t : el("p", "muted text-sm m-0", "Nada neste mês."));
     };
     body.append(tabela(`Em ${monthLabel(drill.ym)} · ${fmtBRL(a ? a.total : 0)}`, a ? a.itens : []));
-    body.append(tabela(`Em ${monthLabel(drill.comp)} · ${fmtBRL(b ? b.total : 0)}`, b ? b.itens : []));
     if (drill.mov) return;
+    body.append(tabela(`Em ${monthLabel(drill.comp)} · ${fmtBRL(b ? b.total : 0)}`, b ? b.itens : []));
     body.append(el("p", "muted text-xs m-0", "Em Editar você troca a categoria, o valor ou a data. \"Revisar\" deixa uma marca para você olhar depois (aparece também na aba Lançamentos)."));
   }
 
