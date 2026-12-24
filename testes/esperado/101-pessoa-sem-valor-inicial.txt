@@ -1,0 +1,8 @@
+ok   começa sem pedir valor
+ok   valor inválido ainda avisa
+ok   salva só com o nome, saldo inicial zero
+ok   ela deve só o que está na fatura
+ok   recebimento salvo
+FIM Pessoas Tudo o que você pagou por alguém, recebeu de alguém ou alguém pagou por você. Nada aqui conta como receita ou despesa, só a sua parte. Cadastrar pessoa TE DEVEM R$ 0,00 Ninguém VOCÊ DEVE R$ 0,00 Ninguém SALDO COM TODO MUNDO R$ 0,00 Parcelas futuras ainda não contam. 1 movimento(s) para confirmar com Bia. O app nunca abate sozinho: ele avisa e você decide. Todos Te devem Você deve Trabalho Bia1 Tudo acertado R$ 0,00 Bia Tudo acertado Para confirmar: entrou R$ 100,00 de Bia em 24/12/2026 (
+ok   saldo zerado
+ERRS []
