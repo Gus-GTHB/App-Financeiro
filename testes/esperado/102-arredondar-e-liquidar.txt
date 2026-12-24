@@ -1,0 +1,14 @@
+ok   mostra a sobra no botão
+AVISO Arredondar e liquidar R$ 0,50? Bia te deve R$ 0,50. O saldo vai a zero e a ficha guarda uma linha "Arredondamento" com esse valor e a data de hoje. Suas contas bancárias, receitas e despesas não mudam. Cancelar Arredondar e liquidar
+ok   cancelar não muda nada
+BIA Bia Tudo acertado Data Movimento Origem A seu favor A favor de Bia Saldo 01/12/2026 Pix Algo novo · não paga débito anterior BB R$ 100,50 R$ 100,50 10/12/2026 Pix Pagamento de débito anterior · parcial, faltam R$ 0,50 BB R$ 100,00 R$ 0,50 24/12/2026 Arredondamento Diferença liquidada por arredondamento, sem dinheiro movimentado Ajuste R$ 0,50 R$ 0,00 Recebi de Bia Paguei a Bia Bia pagou algo por mim Editar pessoa Excluir
+ok   quem devia fica quite
+CAIO Caio Tudo acertado Data Movimento Origem A seu favor A favor de Caio Saldo 02/12/2026 Pix Algo novo · não paga débito anterior BB R$ 50,00 − R$ 50,00 11/12/2026 Pix Pagamento de débito anterior · parcial, faltam R$ 0,30 BB R$ 49,70 − R$ 0,30 24/12/2026 Arredondamento Diferença liquidada por arredondamento, sem dinheiro movimentado Ajuste R$ 0,30 R$ 0,00 Recebi de Caio Paguei a Caio Caio pagou algo por mim Editar pessoa Excluir
+ok   também liquida o que eu devia
+ok   com movimento a confirmar, não liquida
+ok   contas, receitas e despesas iguais
+ok   continua depois de reabrir
+ok   aparece em Lançamentos com o nome certo
+ok   editar oferece tirar
+ok   tirar devolve a sobra
+ERRS []

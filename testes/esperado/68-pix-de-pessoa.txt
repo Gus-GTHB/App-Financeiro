@@ -5,5 +5,5 @@ SEL pes:pa|cvariavel-padaria-gvariavel-alimentacao|
 ANA despesa:10000:- receita:10000:anterior receita:5000:-
 BADGE1 Pessoas1
 ALERTA Para confirmar: entrou R$ 50,00 de Ana em 10/12/2026 (Extrato BB: "Pix - Recebido 10/12 Ana Souza"). Nada foi abatido. Vocês estavam quites, então isso cria um débito novo.É algo novo (fico devendo a Ana)Não é com Ana
-FICHA AnaVocê deve a Ana R$ 50,00DataMovimentoOrigemA seu favorA favor de AnaSaldo01/11/2026LuzLançado à mãoR$ 100,00R$ 100,0005/11/2026Pix AnaPagamento de débito anterior · quitou tudoBBR$ 100,00R$ 0,0010/12/2026Pix - Recebido 10/12 Ana SouzaAlgo novo · não paga débito anteriorExtrato BBR$ 50,00− R$ 50,00Recebi de AnaPaguei a AnaAna pagou algo por mimEditar pessoaExcluir
+FICHA AnaVocê deve a Ana R$ 50,00DataMovimentoOrigemA seu favorA favor de AnaSaldo01/11/2026LuzLançado à mãoR$ 100,00R$ 100,0005/11/2026Pix AnaPagamento de débito anterior · quitou tudoBBR$ 100,00R$ 0,0010/12/2026Pix - Recebido 10/12 Ana SouzaAlgo novo · não paga débito anteriorExtrato BBR$ 50,00− R$ 50,00Recebi de AnaPaguei a AnaAna pagou algo por mimArredondar e liquidar R$ 50,00Editar pessoaExcluir
 ERRS []

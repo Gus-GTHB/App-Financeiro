@@ -4135,7 +4135,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
             : l.diferir && Number(l.diferir.meses) >= 2 ? el("div", "text-xs muted", `Diluído em ${l.diferir.meses} meses` + (l.diferir.inicio ? ` a partir de ${monthLabel(l.diferir.inicio)}` : "")) : "",
           el("span", "badge" + (l.tipo === "receita" ? " rec-badge" : ""), rowTipo)),
         el("td", "", l.pessoaId
-          ? el("div", "", el("div", "text-xs muted", "Acerto com pessoas"), el("div", "", (l.tipo === "despesa" ? "Por conta de " : "Recebido de ") + (pes ? pes.nome : "pessoa removida")))
+          ? el("div", "", el("div", "text-xs muted", "Acerto com pessoas"), el("div", "", (l.arredonda ? "Arredondamento com " : l.tipo === "despesa" ? "Por conta de " : "Recebido de ") + (pes ? pes.nome : "pessoa removida")))
           : l.tipo === "receita"
           ? el("div", "", el("div", "text-xs muted", "Receitas"), el("div", "", l.categoria || "Sem categoria"))
           : (cat
@@ -5004,6 +5004,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   }
   function openLanc(id) {
     const l0 = id ? db.lancamentos.find(x => x.id === id) : null;
+    if (l0 && l0.arredonda) { tirarArredondamento(l0); return; }
     if (l0 && l0.divisao && l0.pessoaId) { const meu = ligadosDe(l0).find(x => !x.pessoaId); if (meu) id = meu.id; }
     editingLancId = id || null;
     const l = id ? db.lancamentos.find(x => x.id === id) : null;
@@ -5104,6 +5105,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
 
   let editingRecId = null;
   function openRec(id, preset) {
+    const arr = id ? db.lancamentos.find(x => x.id === id && x.arredonda) : null;
+    if (arr) { tirarArredondamento(arr); return; }
     const pm = id ? db.lancamentos.find(x => x.id === id && x.porMim) : null;
     if (pm && db.lancamentos.some(x => x.id === pm.porMim)) { openLanc(pm.porMim); return; }
     const l = id ? db.lancamentos.find(x => x.id === id && x.tipo === "receita") : null;
@@ -6202,7 +6205,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const hojeTotal = correntes.reduce((s, c) => s + contaSaldo(c, hoje), 0);
     const prevTotal = correntes.reduce((s, c) => s + contaSaldo(c, null), 0);
     const invTotal = invs.reduce((s, c) => s + valorInvest(c, hoje), 0), prevTotalV = prevs.reduce((s, c) => s + valorInvest(c, hoje), 0);
-    const semConta = db.lancamentos.filter(l => !l.contaId && !(l.tipo === "despesa" && l.pagamento === "credito")).length;
+    const semConta = db.lancamentos.filter(l => !l.contaId && !l.arredonda && !(l.tipo === "despesa" && l.pagamento === "credito")).length;
     tot.append(
       el("div", "text-xs muted font-semibold", invs.length || prevs.length ? "Disponível hoje (contas correntes)" : "Saldo total hoje"),
       el("div", "contas-total-valor mt-1 " + (hojeTotal < 0 ? "expense" : ""), fmtSigned(hojeTotal)),
@@ -7542,7 +7545,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       }
       else if (ehInvestimento(x.desc)) status = "investimento";
       else if (tipo === "despesa" && db.faturas.some(f => f.data === x.data && Number(f.cents) === cents && (!contaId || f.contaId === contaId))) status = "duplicada";
-      else if (db.lancamentos.some(l => l.tipo === tipo && l.data === x.data && Number(l.cents) === cents && (!contaId || !l.contaId || l.contaId === contaId))) status = "duplicada";
+      else if (db.lancamentos.some(l => !l.arredonda && l.tipo === tipo && l.data === x.data && Number(l.cents) === cents && (!contaId || !l.contaId || l.contaId === contaId))) status = "duplicada";
       else if (importId && vistos.has(importId)) status = "duplicada";   // mesmo id repetido no arquivo
       if (importId) vistos.add(importId);
       const sug = sugerir(desc, tipo, historico, descBanco);
@@ -9391,16 +9394,41 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   let pesSel = "", pesFiltro = "todos";
   // Dinheiro que vai ou vem da pessoa (Pix, TED, transferência): o app nunca abate sozinho, pergunta.
   function ehMovPessoa(l) {
-    if (!l || !l.pessoaId || l.porMim || l.porMimPar) return false;
+    if (!l || !l.pessoaId || l.porMim || l.porMimPar || l.arredonda) return false;
     if (l.tipo === "receita") return true;
     return !!l.contaId && !l.divisao && !l.parcela && (l.pagamento === "pix" || /\bpix\b|\bted\b|\bdoc\b|transf/.test(impNorm(l.desc || "")));
   }
   const pesConfirmar = (p) => ehTrabalho(p) ? [] : pessoaLancs(p.id).filter(l => !l.acerto && ehMovPessoa(l) && l.data <= todayISO()).sort((a, b) => a.data.localeCompare(b.data));
   function origemPes(l) {
     if (l.porMim) return "Pagou por você";
+    if (l.arredonda) return "Ajuste";
     if (l.pagamento === "credito" && l.cartaoId) { const k = cartaoOf(l.cartaoId); return "Fatura" + (k ? " " + k.nome : ""); }
     if (l.contaId) { const c = contaOf(l.contaId); return (l.importId ? "Extrato " : "") + (c ? c.nome : "conta"); }
     return "Lançado à mão";
+  }
+  // Arredondamento: zera a sobra de uma conta feita por aproximação. É um lançamento da pessoa sem conta bancária
+  // (l.arredonda), então não mexe em saldo de conta, receita nem despesa. Só nasce do botão da ficha.
+  function arredondarPessoa(p) {
+    if (pesConfirmar(p).length) { toast(`Antes, confirme os movimentos de ${p.nome} que estão no aviso da ficha.`, "error"); return; }
+    const hoje = todayISO(), s = pessoaSaldo(p, hoje, "data"), v = fmtBRL(Math.abs(s));
+    if (!s) return;
+    askConfirm(`Arredondar e liquidar ${v}?`,
+      `${textoSaldoPessoa(p, s)} ${v}. O saldo vai a zero e a ficha guarda uma linha "Arredondamento" com esse valor e a data de hoje.\nSuas contas bancárias, receitas e despesas não mudam.`, () => {
+        const antes = db.lancamentos;
+        db.lancamentos = antes.concat({ id: "ar" + Date.now() + Math.floor(Math.random() * 1000), tipo: s > 0 ? "receita" : "despesa", cents: Math.abs(s), data: hoje, categoria: "", catId: null, budget: null, desc: "Arredondamento", pessoaId: p.id, acerto: "anterior", arredonda: true });
+        if (!save()) { db.lancamentos = antes; return false; }
+        toast("Débito liquidado com arredondamento.");
+        renderAll();
+      }, { okLabel: "Arredondar e liquidar", destructive: false, errorMsg: "Não foi possível salvar. Nada mudou. Tente novamente." });
+  }
+  function tirarArredondamento(l) {
+    const nome = (pessoaOf(l.pessoaId) || { nome: "essa pessoa" }).nome;
+    askConfirm("Tirar o arredondamento?", `Os ${fmtBRL(l.cents)} de ${fmtDate(l.data)} voltam a contar no saldo com ${nome}.`, () => {
+      const antes = db.lancamentos;
+      db.lancamentos = antes.filter(x => x.id !== l.id);
+      if (!save()) { db.lancamentos = antes; return false; }
+      renderAll();
+    }, { okLabel: "Tirar", errorMsg: "Não foi possível salvar. Nada mudou. Tente novamente." });
   }
   function abrirOrigem(l) { if (l.tipo === "receita") openRec(l.id); else openLanc(l.id); }
   function naoEhComPessoa(l) {
@@ -9508,6 +9536,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const info = [];
       if (r.l && r.l.divisao) { const lig = ligadosDe(r.l); const meu = lig.reduce((a, x) => a + Number(x.cents), 0); if (meu) info.push(`Compra de ${fmtBRL(meu + Number(r.l.cents))} dividida: sua parte ${fmtBRL(meu)}`); }
       if (r.l && r.l.porMim) { const d = db.lancamentos.find(x => x.id === r.l.porMim); const cat = d && db.categorias.find(x => x.id === d.catId); info.push(`Pagou por você · sua parte${cat ? " em " + cat.nome : ""}`); }
+      if (r.l && r.l.arredonda) info.push("Diferença liquidada por arredondamento, sem dinheiro movimentado");
       if (r.l && r.l.acerto && ehMovPessoa(r.l)) {
         if (r.l.acerto === "novo") info.push("Algo novo · não paga débito anterior");
         else {
@@ -9519,7 +9548,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const mov = el("td", "", r.o, info.length ? el("div", "mt-1", el("span", "pes-tag pes-info", info.join(" · "))) : "");
       const tr = el("tr", (r.l ? "lin" : "") + (fut ? " fut" : ""), el("td", "", fmtDate(r.d)), mov, el("td", "", el("span", "pes-tag", r.org)),
         el("td", "n income", r.v > 0 ? fmtBRL(r.v) : ""), el("td", "n expense", r.v < 0 ? fmtBRL(-r.v) : ""), el("td", "n", fut ? "futura" : (c < 0 ? "− " : "") + fmtBRL(Math.abs(c))));
-      if (r.l) { tr.title = "Abrir o lançamento"; tr.addEventListener("click", () => abrirOrigem(r.l)); }
+      if (r.l) { tr.title = r.l.arredonda ? "Tirar o arredondamento" : "Abrir o lançamento"; tr.addEventListener("click", () => abrirOrigem(r.l)); }
       tb.append(tr);
     });
     if (!rows.length) out.push(el("p", "text-sm muted mt-3", "Nenhum movimento ainda. Use os botões abaixo, o ↔ \"por conta de\" na fatura ou \"Recebido de\" numa receita."));
@@ -9529,6 +9558,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       b(`Recebi de ${p.nome}`, "", () => openRec(null, { pessoaId: p.id })),
       b(`Paguei a ${p.nome}`, "outline", () => pagueiA(p)),
       b(`${p.nome} pagou algo por mim`, "outline", () => openPorMim(p)),
+      s0 ? b(`Arredondar e liquidar ${fmtBRL(Math.abs(s0))}`, "outline", () => arredondarPessoa(p)) : "",
       b("Editar pessoa", "ghost", () => openPessoa(p.id)),
       b("Excluir", "ghost", () => confirmDeletePessoa(p.id))));
     return out;
