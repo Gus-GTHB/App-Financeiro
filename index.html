@@ -2158,11 +2158,11 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
             <option value="devo">Sim, eu devo a ela</option>
             <option value="receber">Sim, ela me deve</option>
           </select>
-          <span class="text-xs muted">Só para o que aconteceu antes de você começar a lançar aqui.</span>
+          <span class="text-xs muted">Opcional, só para o que ficou de fora do app. O que está na fatura, no extrato ou nos lançamentos entra no saldo dela sozinho.</span>
         </div>
         <div class="shell-grid cols-2 gap-3 pag-grid" id="pessoa-valor-wrap">
           <div class="field">
-            <label for="pessoa-valor" class="text-sm font-medium">Valor (R$)</label>
+            <label for="pessoa-valor" class="text-sm font-medium">Valor (R$), opcional</label>
             <input class="input" id="pessoa-valor" type="text" inputmode="decimal" placeholder="0,00">
             <span class="field-error" id="err-pessoa-valor"></span>
           </div>
@@ -9341,11 +9341,12 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     clearErrors(["err-pessoa-nome", "err-pessoa-valor"]);
     const trabalho = $("#pessoa-tipo").value === "trabalho";
     const nome = $("#pessoa-nome").value.trim(), sit = trabalho ? "zero" : $("#pessoa-situacao").value;
-    const v = sit === "zero" ? 0 : parseCents($("#pessoa-valor").value);
+    // Valor em branco = sem saldo inicial: o saldo sai só dos lançamentos.
+    const txtValor = $("#pessoa-valor").value.trim(), v = sit === "zero" || !txtValor ? 0 : parseCents(txtValor);
     let ok = true;
     if (!nome) { $("#err-pessoa-nome").textContent = "Informe o nome ou apelido, como Mãe."; ok = false; }
     else if (db.pessoas.some(p => p.id !== editingPessoaId && normName(p.nome) === normName(nome))) { $("#err-pessoa-nome").textContent = "Já existe uma pessoa com este nome."; ok = false; }
-    if (v === null) { $("#err-pessoa-valor").textContent = "Informe o valor, por exemplo 300,00."; ok = false; }
+    if (v === null) { $("#err-pessoa-valor").textContent = "Valor inválido. Use, por exemplo, 300,00, ou deixe em branco."; ok = false; }
     if (!ok) return;
     const antes = db.pessoas, orig = editingPessoaId ? pessoaOf(editingPessoaId) : null;
     const p = Object.assign({}, orig || { id: "h" + Date.now() + Math.floor(Math.random() * 1000) }, { nome, saldoInicial: sit === "devo" ? -v : v, dataSaldo: $("#pessoa-data").value || todayISO(), tipo: trabalho ? "trabalho" : "pessoa" });
