@@ -6,7 +6,7 @@ ok   aba lancamentos (38 ocultos)
 ok   nada solto em lancamentos
 ok   aba contas (10 ocultos)
 ok   nada solto em contas
-ok   aba pessoas (7 ocultos)
+ok   aba pessoas (8 ocultos)
 ok   nada solto em pessoas
 ok   aba patrimonio (23 ocultos)
 ok   nada solto em patrimonio
