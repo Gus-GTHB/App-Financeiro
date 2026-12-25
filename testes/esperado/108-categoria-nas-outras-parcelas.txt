@@ -1,0 +1,28 @@
+RESULTADO 2 lançamento(s) importado(s) para a fatura Nubank. 3 despesa(s), contando outras faturas, têm sugestão de categoria pelo que você já classificou. Ver sugestões 2 compra(s) parcelada(s) criada(s), com 4 parcela(s) prevista(s) nas próximas faturas. Fatura conferida: o banco e o app mostram R$ 130,00 na fatura que vence em dezembro de 2026.
+NOVEMBRO {"80x3":"1 Farmácia, 2 Farmácia, 3 Farmácia","50x4":"2 Supermercado, 3 Supermercado, 4 Supermercado"}
+ok   duas compras separadas
+ok   parcela prevista abre com a categoria da compra
+ok   nada a importar enquanto não troca
+ok   a linha mostra o que muda
+ok   a outra compra da loja não vai junto
+BOTÃO Atualizar a categoria de 1 compra(s)
+RESULTADO 3 parcela(s) de 1 compra(s) que já estavam no app mudaram para a categoria escolhida agora. 3 despesa(s), contando outras faturas, têm sugestão de categoria pelo que você já classificou. Ver sugestões Fatura conferida: o banco e o app mostram R$ 130,00 na fatura que vence em janeiro de 2027.
+DEZEMBRO {"80x3":"1 Farmácia, 2 Farmácia, 3 Farmácia","50x4":"2 Academia, 3 Academia, 4 Academia"}
+ok   a compra inteira mudou
+ok   a outra compra ficou igual
+ok   Desfazer volta a categoria
+ANTERIOR 	Crédito · Nubank	Parcela 1/4: entra na compra que já está no app
+ok   fatura anterior já vem com a categoria da compra
+RESULTADO 2 lançamento(s) importado(s) para a fatura Nubank. 3 parcela(s) de 1 compra(s) que já estavam no app mudaram para a categoria escolhida agora. 3 despesa(s), contando outras faturas, têm sugestão de categoria pelo que você já classificou. Ver sugestões Fatura conferida: o banco e o app mostram R$ 62,00 na fatura que vence em novembro de 2026.
+OUTUBRO {"80x3":"1 Farmácia, 2 Farmácia, 3 Farmácia","50x4":"1 Academia, 2 Academia, 3 Academia, 4 Academia"}
+ok   a parcela anterior leva a categoria às seguintes
+DESFEITA {"80x3":"1 Farmácia, 2 Farmácia, 3 Farmácia","50x4":"2 Supermercado, 3 Supermercado, 4 Supermercado"}
+ok   desfazer a importação devolve a categoria
+SUGESTÃO [
+  'Loja Mista mesma compra\n' +
+    '1 despesa(s) · R$ 7,00 · outubro de 2026\n' +
+    'Hoje em Academia · sugestão: Supermercado'
+]
+ok   sugestão da compra vem desmarcada
+ok   parcelas iguais, a da pessoa fica
+ok   sem erros na página
