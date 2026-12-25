@@ -18,6 +18,6 @@ ERR
 29/11/2026 | Estorno de compra | + R$ 10,00 | Estorno ou crédito
 Total: R$ 292,40
 dez:
-2026-12-01 | Ifood *Restaurante | 45,00 | Bares e Restaurantes
+2026-12-01 | Ifood *Restaurante | 45,00 | Delivery
 25/12/2026 | Loja Teste (parcela 3/5) | − R$ 100,00 | Condomínio
 []

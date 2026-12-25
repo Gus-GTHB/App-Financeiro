@@ -11,7 +11,7 @@ RES 1 lançamento(s) importado(s) para BB.1 pagamento(s) de fatura registrado(s)
 [x] Parcela 2/5: as parcelas 3 a 5 ficam previstas 25/11/2026 | Loja Teste - Parcela 2/5 | − R$ 100,00 | Escolha a categoria… | Crédito · Nubank
 [ ] Pagamento da fatura 28/11/2026 | Pagamento recebido | + R$ 1.234,56 | Outras Receitas | —
 [ ] Estorno ou crédito 29/11/2026 | Estorno de compra | + R$ 10,00 | Reembolso | —
-[x] Nova 01/12/2026 | Ifood *Restaurante | − R$ 45,00 | Bares e Restaurantes | Crédito · Nubank
+[x] Nova 01/12/2026 | Ifood *Restaurante | − R$ 45,00 | Delivery | Crédito · Nubank
 RES 5 lançamento(s) importado(s) para a fatura Nubank.1 compra(s) parcelada(s) criada(s), com 3 parcela(s) prevista(s) nas próximas faturas.2 linha(s) que ficaram de fora foram guardadas em "Não importados", no quadro Editar extrato ou fatura da aba Contas. ERR
 == nubank reimport: CSV do Nubank (fatura Nubank): 7 transação(ões) de 20/11/2026 a 01/12/2026. 5 parece(m) já estar no app e ficou(aram) desmarcada(s).Informe o fechamento e o vencimento do cartão para o app saber de qual fatura é este arquivo.Informar fechamento e vencimentoAs compras entram como despesas no crédito deste cartão, na data da compra. 2 linha(s) de pagamento da fatura ou estorno ficaram desmarcadas: o pagamento já aparece no extrato da conta.
 [ ] Já importada 20/11/2026 | Supermercado Exemplo | − R$ 152,30 | Supermercado | Crédito · Nubank
@@ -20,7 +20,7 @@ RES 5 lançamento(s) importado(s) para a fatura Nubank.1 compra(s) parcelada(s) 
 [ ] Já importada 25/11/2026 | Loja Teste - Parcela 2/5 | − R$ 100,00 | Condomínio | Crédito · Nubank
 [ ] Pagamento da fatura 28/11/2026 | Pagamento recebido | + R$ 1.234,56 | Outras Receitas | —
 [ ] Estorno ou crédito 29/11/2026 | Estorno de compra | + R$ 10,00 | Reembolso | —
-[ ] Já importada 01/12/2026 | Ifood *Restaurante | − R$ 45,00 | Bares e Restaurantes | Crédito · Nubank
+[ ] Já importada 01/12/2026 | Ifood *Restaurante | − R$ 45,00 | Delivery | Crédito · Nubank
 == card ofx p/ conta: Este arquivo parece ser a fatura de um cartão. Em "Para onde", escolha o cartão.
 
 == card ofx p/ cartao: OFX (fatura Ourocard): 3 transação(ões) de 10/11/2026 a 12/11/2026.Categorias: sugeri 2 de 2 despesa(s) (2 por palavras certeiras, como posto e iFood). Confira antes de importar, principalmente os palpites. Quando você troca a categoria de uma linha, as da mesma loja mudam junto, e da próxima vez o app já sabe.As compras entram como despesas no crédito deste cartão, na data da compra. 1 linha(s) de pagamento da fatura ou estorno ficaram desmarcadas: o pagamento já aparece no extrato da conta.

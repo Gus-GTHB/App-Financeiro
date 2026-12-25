@@ -1,8 +1,8 @@
-INFO Esta é uma fatura do Nubank, e não achei um cartão dele no app.Cadastrar o cartão NubankOFX do Nubank: 5 transação(ões) de 01/11/2026 a 08/11/2026.Categorias: sugeri 3 de 5 despesa(s) (1 por palavras certeiras, como posto e iFood, 2 palpite(s), marcados em amarelo). 2 ficaram sem sugestão: entram em "Sem categoria" para você cla
+INFO Esta é uma fatura do Nubank, e não achei um cartão dele no app.Cadastrar o cartão NubankOFX do Nubank: 5 transação(ões) de 01/11/2026 a 08/11/2026.Categorias: sugeri 3 de 5 despesa(s) (2 por palavras certeiras, como posto e iFood, 1 palpite(s), marcados em amarelo). 2 ficaram sem sugestão: entram em "Sem categoria" para você cla
 DLG Nubank antes 7 1
 DEST Fatura · Nubank
-ROWS Loja Abc=Escolha a categoria… | Loja Abc=Escolha a categoria… | Mercadolivre*Vendedor=Compras online | Posto Exemplo=Combustível | Ifd*Lanche Bom=Bares e Restaurantes
-PROP Loja Abc=Presentes | Loja Abc=Presentes | Mercadolivre*Vendedor=Compras online | Posto Exemplo=Combustível | Ifd*Lanche Bom=Bares e Restaurantes
+ROWS Loja Abc=Escolha a categoria… | Loja Abc=Escolha a categoria… | Mercadolivre*Vendedor=Compras online | Posto Exemplo=Combustível | Ifd*Lanche Bom=Delivery
+PROP Loja Abc=Presentes | Loja Abc=Presentes | Mercadolivre*Vendedor=Compras online | Posto Exemplo=Combustível | Ifd*Lanche Bom=Delivery
 INFO2 Reconheci a fatura do Nubank e escolhi "Fatura · Nubank" (como da última vez que você importou um arquivo desta conta). Se não for, troque em "Para onde".OFX do Nubank (fatura Nubank): 3 transação(ões) de 01/12/2026 a 04/12/2026.Categorias: sugeri 2 de 3 despesa(s) (1 pelo que você já lançou, 1 palpite(s), marcados em amarelo).
 ROWS2 Loja Abc=Presentes | Lojinha Zeta=Escolha a categoria… | Bistro Xyz Centro=Bares e Restaurantes
 ERRS []

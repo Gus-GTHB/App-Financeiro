@@ -1,0 +1,16 @@
+ok   antigas: só a assinatura misturada vira sugestão
+SUGERIU Amazon Ad Free For Pri → Streaming
+SUGERIU Amazon Prime Canais → Streaming
+SUGERIU Amazon Br Digital → Apps e clubes
+SUGERIU Amazonmktplc*Lojaum → Compras online
+SUGERIU Amazon → Compras online
+SUGERIU Uber *One → Apps e clubes
+SUGERIU Uber *Trip → Uber e Táxi
+SUGERIU Netflix.com → Streaming
+SUGERIU Ifd*Ifood Club → Apps e clubes
+SUGERIU Ifd*Lojadois → Delivery
+SUGERIU Anthropic* Claude Sub → Apps e clubes
+ok   compra leva as compras da marca
+ok   serviço mexe só nele
+ok   detalhe separa assinatura e compra
+ERRS []

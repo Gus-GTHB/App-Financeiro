@@ -5697,7 +5697,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (trocou) setTimeout(() => abrirSugestoesCat(nomeLoja(desc)), 250);
     if (antigaCat === SEM_CAT_ID && catId && catId !== SEM_CAT_ID) {
       const k = chaveLoja(desc), novaCat = db.categorias.find(c => c.id === catId);
-      const iguais = k ? db.lancamentos.filter(x => x.tipo === "despesa" && x.catId === SEM_CAT_ID && !ehVolta(x) && chaveLoja(x.desc) === k) : [];
+      const iguais = k ? db.lancamentos.filter(x => x.tipo === "despesa" && x.catId === SEM_CAT_ID && !ehVolta(x) && chaveLoja(x.desc) === k && (!!servicoDe(x.desc) === !!servicoDe(desc)) && (!servicoDe(desc) || nomeLoja(x.desc) === nomeLoja(desc))) : [];
       if (iguais.length && novaCat) setTimeout(() => askConfirm(`Classificar também as outras de "${desc}"?`,
         `Há mais ${iguais.length} despesa(s) da mesma loja em "Sem categoria". Quer colocar todas em ${novaCat.nome}?`, () => {
           const antes = iguais.map(x => [x, x.catId, x.budget]);
@@ -7206,9 +7206,33 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   // Palavras que não dizem qual é a loja (maquininha, meio de pagamento): pula na hora de achar o "nome" da loja.
   const IMP_GENERICAS = new Set(["pix", "ted", "doc", "transf", "transferencia", "pagamento", "pagto", "pgto", "pag", "compra", "compras", "debito", "credito",
     "mlp", "ebn", "ebanx", "dlo", "pagseguro", "sumup", "stone", "cielo", "getnet", "rede", "loja", "lojas", "com", "br", "ltda", "the", "enviado", "recebido", "de", "da", "do"]);
+  // A mesma marca cobra coisas diferentes: "Amazon Ad Free" é assinatura, "Amazon Marketplace" é compra.
+  // Cada serviço traz as categorias prováveis, em ordem de preferência (vale a primeira que existir).
+  const IMP_SERVICOS = [
+    [/\bamazon (br )?digital\b|\bkindle\b|\baudible\b/, ["Apps e clubes", "Streaming", "TV e Streaming"]],
+    [/\b(amazon|amzn)\b.*\b(prime|ad ?free|canais|channels|music|video)\b|\bprime video\b/, ["Streaming", "TV e Streaming"]],
+    [/\byoutube\b|\bapple (tv|music)\b/, ["Streaming", "TV e Streaming"]],
+    [/\bgoogle (one|cloud|storage|workspace)\b|\bicloud\b|\b(microsoft|office) ?365\b/, ["Apps e clubes"]],
+    [/\bmeli ?mais\b|\bmeli\b|\b(ifd|ifood)\b.*\bclube?\b|\buber (one|pass)\b/, ["Apps e clubes"]],
+    [/\buber ?eats\b|\b99 ?food\b/, ["Delivery", "iFood"]],
+    [/\bgame ?pass\b|\b(playstation|psn) plus\b/, ["Games", "Apps e clubes"]]
+  ];
+  const RE_ASSINATURA = /^\S+ .*\b(assinatura|subscription|subscr|sub|premium|plus|mensalidade|streaming|ad ?free|canais|clube?|membership)\b/;
+  const semParcela = (desc) => impNorm(String(desc || "").replace(RE_PARC, "$1"));
+  // Serviço ou assinatura: lista de categorias prováveis (vazia quando só se sabe que é assinatura). Compra comum: null.
+  function servicoDe(desc) {
+    const n = semParcela(desc), x = IMP_SERVICOS.find(([re]) => re.test(n));
+    return x ? x[1] : RE_ASSINATURA.test(n) ? [] : null;
+  }
+  const catDoServico = (desc) => (servicoDe(desc) || []).map(nome => db.categorias.find(c => c.tipo === "despesa" && normName(c.nome) === normName(nome))).find(Boolean) || null;
+  // Linhas que são "a mesma coisa": o serviço só é igual a ele mesmo; as compras se juntam pela marca.
+  const chaveCobranca = (desc) => { if (servicoDe(desc)) return "s:" + nomeLoja(desc); const ch = impChaves(desc); return ch.k1 || ch.k3; };
   // Chaves de uma descrição: as 3 primeiras palavras, as 2 primeiras e a 1ª palavra que identifica a loja.
-  function impChaves(desc) {
-    const ws = impNorm(String(desc || "").replace(RE_PARC, "$1")).replace(/\d+/g, " ").split(" ").filter(w => w.length > 1);
+  // Despesa de serviço fica só com as 3 primeiras, para não se misturar com as compras da mesma marca.
+  function impChaves(desc, tipo) {
+    const ws = semParcela(desc).replace(/\bamazon ?mktp(lc?)?\b|\bamzn( ?mktp(lc?)?)?\b/g, "amazon marketplace").replace(/\bmercado ?livre\b|\bmercadoli\w*/g, "mercadolivre")
+      .replace(/\d+/g, " ").split(" ").filter(w => w.length > 1);
+    if (tipo !== "receita" && servicoDe(desc)) return { k3: ws.slice(0, 3).join(" "), k2: "", k1: "" };
     const k1 = ws.find(w => w.length >= 3 && !IMP_GENERICAS.has(w)) || "";
     return { k3: ws.slice(0, 3).join(" "), k2: ws.length > 2 ? ws.slice(0, 2).join(" ") : "", k1 };
   }
@@ -7219,7 +7243,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       if (!catId && !categoria) return;
       // "Sem categoria" é fila de espera, não escolha: não pode vencer a categoria que você deu depois.
       if (catId === SEM_CAT_ID || ehEspecial(catId) || String(catId).startsWith("pes:")) return;
-      const ch = impChaves(desc), ck = catId || "nome:" + categoria;
+      const ch = impChaves(desc, tipo), ck = catId || "nome:" + categoria;
       ["k3", "k2", "k1"].forEach(nv => {
         if (!ch[nv]) return;
         const k = nv + "|" + tipo + "|" + ch[nv];
@@ -7235,15 +7259,24 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       if (!v) return null;
       return Object.values(v).sort((a, b) => b.n - a.n || b.data.localeCompare(a.data))[0];
     };
-    return { achar: (tipo, desc, niveis) => { const ch = impChaves(desc); for (const nv of niveis) { const e = ch[nv] && melhor(nv + "|" + tipo + "|" + ch[nv]); if (e) return e; } return null; } };
+    const { escolhas } = escolhasPorLoja();
+    return { escolhas, achar: (tipo, desc, niveis) => { const ch = impChaves(desc, tipo); for (const nv of niveis) { const e = ch[nv] && melhor(nv + "|" + tipo + "|" + ch[nv]); if (e) return e; } return null; } };
   }
   function sugerir(desc, tipo, historico, descBanco) {
     const n = impNorm(descBanco || desc);   // as regras leem o texto do banco; o histórico, a descrição curta
-    const catPorNome = (nome) => db.categorias.find(c => c.tipo === tipo && normName(c.nome) === normName(nome));
+    // Nomes trocados na estrutura nova de despesas: as regras continuam valendo.
+    const NOVOS = { "TV e Streaming": "Streaming", iFood: "Delivery" };
+    const catPorNome = (nome) => { const acha = (x) => db.categorias.find(c => c.tipo === tipo && normName(c.nome) === normName(x)); return acha(nome) || (NOVOS[nome] && acha(NOVOS[nome])); };
     const daEntrada = (h) => h ? db.categorias.find(c => c.id === h.catId && c.tipo === tipo) || (tipo === "receita" ? catPorNome(h.categoria || "") : null) : null;
     let origem = "";
     let h = historico.achar(tipo, desc, ["k3", "k2"]);
     let cat = daEntrada(h);
+    if (tipo === "despesa") {
+      // Loja com o nome igual: vale a escolha feita à mão ou a mais recente, não a mais repetida.
+      const exata = db.categorias.find(c => c.id === historico.escolhas.get(nomeLoja(desc)) && c.tipo === tipo);
+      if (exata) cat = exata;
+      else { const cs = catDoServico(descBanco || desc) || catDoServico(desc); if (cs) return { catId: cs.id, pagamento: (h && h.pagamento !== "credito" && h.pagamento) || "", origem: "regra" }; }
+    }
     if (cat) origem = "historico";
     if (tipo === "receita") {
       const esp = IMP_REGRAS_REC.find(([re, nome]) => REC_TRABALHO.includes(nome) && nome !== "Salário" && re.test(n) && catPorNome(nome));
@@ -8051,6 +8084,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const lista = cats.map((c, i) => `${i + 1}. ${grupoOf(c) ? grupoOf(c).nome + " › " : ""}${c.nome}`).join("\n");
     const prompt = ["Você ajuda a categorizar despesas de um cartão de crédito brasileiro.",
       "Para cada descrição (nome da loja como aparece na fatura), escolha a categoria mais provável da lista, pelo número.",
+      "A mesma marca pode cobrar coisas diferentes: \"Amazon Ad Free\" e \"Amazon Prime\" são assinaturas; \"Amazon Marketplace\" é compra.",
       "Pense no que a loja vende (ex.: \"JF Motopeças\" = peças de moto; \"Mana Lanches\" = lanchonete). Se não der para saber, use 0.",
       "Responda só com JSON: {\"palpites\":[{\"d\":<número da descrição>,\"c\":<número da categoria ou 0>,\"confianca\":\"alta\"|\"media\"|\"baixa\"}]}",
       "", "CATEGORIAS:", lista, "", "DESCRIÇÕES:", descs.map((d, i) => `${i + 1}. ${d}`).join("\n")].join("\n");
@@ -8185,12 +8219,11 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         r.catId = cs.value; r.catManual = true; if (r.palp) r.palp.hidden = true;
         if (r.pc && (r.pc.modo === "tudo" || pesDe(cs.value))) pcSoltar(r);
         // Aprende na hora: outras linhas da mesma loja (que você ainda não mexeu) vão junto.
-        const ch = impChaves(r.desc), chave = ch.k1 || ch.k3;
+        const chave = chaveCobranca(r.desc);
         let n = 0;
         if (chave && cs.value && !ehEspecial(cs.value)) imp.rows.forEach(o => {
           if (o === r || o.catManual || o.pc || o.partes || o.tipo !== r.tipo || o.especial || o.fatura || ehEspecial(o.catId) || !o.cs) return;
-          const co = impChaves(o.desc);
-          if ((ch.k1 ? co.k1 : co.k3) !== chave || o.catId === cs.value) return;
+          if (chaveCobranca(o.desc) !== chave || o.catId === cs.value) return;
           o.catId = cs.value; o.cs.value = cs.value; o.catOrigem = "historico"; if (o.palp) o.palp.hidden = true; n++;
         });
         if (n) toast(`Mesma categoria aplicada em mais ${n} linha(s) da mesma loja.`);
@@ -9857,6 +9890,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const escolhas = new Map(Object.entries(mao).filter(([, c]) => despesa.has(c)));
     lojas.forEach((ls, k) => {
       if (escolhas.has(k)) return;
+      // Serviço com categorias misturadas (a marca puxava tudo junto): vale a categoria do serviço, se houver.
+      if (servicoDe(ls[0].desc) && ls.some(l => l.catId !== ls[0].catId)) { const c = catDoServico(ls[0].desc); if (c) escolhas.set(k, c.id); return; }
       const nova = ls.reduce((a, l) => (dataCompraL(l) > dataCompraL(a) ? l : a)), ym = normDateMonth(dataCompraL(nova));
       // Duas categorias no mesmo mês: a mistura é de propósito, então não há uma escolha mais nova.
       if (!ls.some(l => l.catId !== nova.catId && normDateMonth(dataCompraL(l)) === ym)) escolhas.set(k, nova.catId);
@@ -9873,7 +9908,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     };
     const historico = sem.length ? montarHistorico() : null;
     sem.forEach(l => {
-      const nova = escolhas.get(nomeLoja(l.desc)), exata = nova ? { catId: nova } : historico.achar("despesa", l.desc, ["k3", "k2"]);
+      const nova = escolhas.get(nomeLoja(l.desc)), serv = nova ? null : catDoServico(l.desc),
+        exata = nova ? { catId: nova } : serv ? { catId: serv.id } : historico.achar("despesa", l.desc, ["k3", "k2"]);
       const h = exata || historico.achar("despesa", l.desc, ["k1"]);
       if (h && db.categorias.some(c => c.id === h.catId && c.tipo === "despesa")) por(l, h.catId, !exata);
     });
