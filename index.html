@@ -216,6 +216,9 @@ dialog.dialog {
 dialog.dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 dialog.dialog > div { display: grid; gap: 16px; padding: 24px; }
 dialog.dialog header { display: grid; gap: 4px; }
+.semcat-linha { display: grid; grid-template-columns: auto 1fr minmax(9rem, 13rem); gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.semcat-linha label { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .semcat-linha { grid-template-columns: auto 1fr; } .semcat-linha select { grid-column: 2; } }
 dialog.dialog header h2 { margin: 0; font-size: 18px; font-weight: 600; }
 dialog.dialog header p { margin: 0; color: var(--text-muted); font-size: 14px; }
 dialog.dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
@@ -939,7 +942,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   <section class="view active" id="view-resumo" aria-label="Resumo do período">
     <div class="panel p-3 mb-4 text-sm row between items-center gap-2" id="semcat-aviso" role="note" hidden style="flex-wrap:wrap">
       <span id="semcat-aviso-t"></span>
-      <button type="button" class="btn" data-variant="outline" data-size="sm" id="semcat-ver">Classificar agora</button>
+      <span class="row gap-2 flex-wrap">
+        <button type="button" class="btn" data-variant="outline" data-size="sm" id="semcat-sug" hidden></button>
+        <button type="button" class="btn" data-variant="outline" data-size="sm" id="semcat-ver">Classificar agora</button>
+      </span>
     </div>
     <div class="row between items-center mb-4 period-controls">
       <div>
@@ -2231,6 +2237,22 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         <button type="submit" class="btn">Salvar cartão</button>
       </footer>
     </form>
+  </div>
+</dialog>
+
+<!-- Dialog: sugestões para "Sem categoria" -->
+<dialog class="dialog" id="dlg-semcat" aria-labelledby="semcat-title">
+  <div>
+    <header>
+      <h2 id="semcat-title">Sugestões de categoria</h2>
+      <p>Despesas em "Sem categoria", de qualquer mês, de lojas que você já classificou em outro lançamento. Só muda o que estiver marcado.</p>
+    </header>
+    <div id="semcat-lista"></div>
+    <p class="field-error m-0" id="err-semcat" role="alert"></p>
+    <footer>
+      <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
+      <button type="button" class="btn" id="semcat-aplicar">Aplicar</button>
+    </footer>
   </div>
 </dialog>
 
@@ -7063,7 +7085,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const votos = {};
     const add = (tipo, desc, catId, categoria, pagamento, data) => {
       if (!catId && !categoria) return;
-      if (ehEspecial(catId) || String(catId).startsWith("pes:")) return;
+      // "Sem categoria" é fila de espera, não escolha: não pode vencer a categoria que você deu depois.
+      if (catId === SEM_CAT_ID || ehEspecial(catId) || String(catId).startsWith("pes:")) return;
       const ch = impChaves(desc), ck = catId || "nome:" + categoria;
       ["k3", "k2", "k1"].forEach(nv => {
         if (!ch[nv]) return;
@@ -8313,6 +8336,9 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (nPcImp) res.append(el("p", "text-sm m-0", `${nPcImp} linha(s) ficaram "por conta de" outra pessoa ou do trabalho: elas estão na aba Pessoas (as do trabalho só como histórico). O total da fatura continua o mesmo.`));
     if (nSalario) res.append(el("p", "text-sm m-0", `${nSalario} salário(s) com data até o dia 10 entraram com o mês anterior como referência. Para mudar, edite a receita.`));
     if (imp.nSemCat) res.append(el("p", "text-sm m-0", `${imp.nSemCat} foram para "Sem categoria". Classifique quando puder: no Resumo aparece o aviso com o atalho.`));
+    const nSug = sugestoesSemCat().reduce((t, g) => t + g.itens.length, 0);
+    if (nSug) res.append(el("div", "row gap-2 items-center flex-wrap", el("span", "text-sm", `${nSug} despesa(s) em "Sem categoria", contando outras faturas, são de lojas que você já classificou.`),
+      btnPat("Ver sugestões", "outline", abrirSugestoesSemCat)));
     if (nGrupos) res.append(el("p", "text-sm m-0", `${nGrupos} compra(s) parcelada(s) criada(s), com ${parcNovos.length - nGrupos} parcela(s) prevista(s) nas próximas faturas.`));
     if (cart && imp.fatura && imp.fatura.total != null && imp.fatura.fim) {
       const k = cartaoOf(cart.id), mf = mesFatura(k, vesperaISO(imp.fatura.fim));
@@ -9639,7 +9665,67 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const tot = ls.reduce((s, l) => s + (Number(l.cents) || 0), 0);
     const lojas = new Set(ls.map(l => chaveLoja(l.desc))).size;
     $("#semcat-aviso-t").textContent = `${ls.length} despesa(s) em "Sem categoria" (${fmtBRL(tot)}, de ${lojas} loja(s), somando todos os meses). Elas já contam nos totais; dê um destino quando puder.`;
+    const n = sugestoesSemCat().reduce((t, g) => t + g.itens.length, 0), bt = $("#semcat-sug");
+    bt.hidden = !n; bt.textContent = `Ver sugestões (${n})`;
   }
+  // Despesas em "Sem categoria" de lojas já classificadas em outro lançamento, agrupadas por loja e categoria sugerida.
+  // Só usa o que a pessoa classificou (histórico), sem regras nem palpites. "parecida" = só a 1ª palavra da loja bate.
+  function sugestoesSemCat() {
+    const sem = db.lancamentos.filter(l => l.tipo === "despesa" && !l.pessoaId && l.catId === SEM_CAT_ID);
+    if (!sem.length) return [];
+    const historico = montarHistorico(), grupos = new Map();
+    sem.forEach(l => {
+      const exata = historico.achar("despesa", l.desc, ["k3", "k2"]), h = exata || historico.achar("despesa", l.desc, ["k1"]);
+      const cat = h && db.categorias.find(c => c.id === h.catId && c.tipo === "despesa");
+      if (!cat) return;
+      const k = [chaveLoja(l.desc), cat.id, !!exata].join("|");
+      if (!grupos.has(k)) grupos.set(k, { loja: String(l.desc || "").replace(RE_PARC, "$1").trim(), catId: cat.id, parecida: !exata, itens: [] });
+      grupos.get(k).itens.push(l);
+    });
+    return [...grupos.values()].sort((a, b) => a.parecida - b.parecida || b.itens.length - a.itens.length || a.loja.localeCompare(b.loja));
+  }
+  function abrirSugestoesSemCat() {
+    const linhas = sugestoesSemCat().map(g => {
+      const ck = el("input"), sel = el("select", "input");
+      ck.type = "checkbox"; ck.checked = !g.parecida; ck.id = "semcat-" + g.itens[0].id;
+      sel.setAttribute("aria-label", "Categoria para " + g.loja);
+      catOptions(sel, "despesa", g.catId);
+      [...sel.options].filter(o => !o.value || o.value === SEM_CAT_ID).forEach(o => o.remove());
+      sel.value = g.catId;
+      const meses = [...new Set(g.itens.map(l => normDateMonth(l.data)))].sort().map(monthLabel).join(", ");
+      const rot = el("label", "text-sm", el("b", "", g.loja), " ", g.parecida ? el("span", "pes-tag", "loja parecida") : "",
+        el("div", "text-xs muted", `${g.itens.length} despesa(s) · ${fmtBRL(g.itens.reduce((t, l) => t + (Number(l.cents) || 0), 0))} · ${meses}`));
+      rot.htmlFor = ck.id;
+      sel.addEventListener("change", () => { ck.checked = true; contar(); });
+      ck.addEventListener("change", () => contar());
+      return { ids: new Set(g.itens.map(l => l.id)), ck, sel, no: el("div", "semcat-linha", ck, rot, sel) };
+    });
+    const bt = $("#semcat-aplicar");
+    const contar = () => {
+      const n = linhas.reduce((t, x) => t + (x.ck.checked ? x.ids.size : 0), 0);
+      bt.disabled = !n; bt.textContent = n ? `Classificar ${n} despesa(s)` : "Classificar";
+    };
+    bt.onclick = () => {
+      const antes = db.lancamentos, nova = new Map();
+      linhas.filter(x => x.ck.checked).forEach(x => x.ids.forEach(id => nova.set(id, db.categorias.find(c => c.id === x.sel.value))));
+      db.lancamentos = antes.map(l => {
+        const c = nova.get(l.id);
+        if (!c || l.catId !== SEM_CAT_ID) return l;
+        const y = Object.assign({}, l, { catId: c.id });
+        if (c.budgetDefault) y.budget = c.budgetDefault; else delete y.budget;
+        return y;
+      });
+      if (!save()) { db.lancamentos = antes; $("#err-semcat").textContent = "Não foi possível salvar. Nada mudou. Tente novamente."; return; }
+      $("#dlg-semcat").close();
+      renderAll();
+      toast(`${nova.size} despesa(s) classificada(s).`);
+    };
+    $("#err-semcat").textContent = "";
+    $("#semcat-lista").replaceChildren(...linhas.map(x => x.no));
+    contar();
+    $("#dlg-semcat").showModal();
+  }
+  $("#semcat-sug").addEventListener("click", abrirSugestoesSemCat);
   $("#semcat-ver").addEventListener("click", () => {
     const tab = document.querySelector('.nav-tab[data-view="lancamentos"]'); if (tab) tab.click();
     $("#filtro-grupo").value = "todos"; $("#filtro-conta").value = "todas"; $("#filtro-busca").value = ""; refreshListFilters();
