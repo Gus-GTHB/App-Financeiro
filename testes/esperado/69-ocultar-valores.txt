@@ -16,7 +16,7 @@ ok   aba metas (17 ocultos)
 ok   nada solto em metas
 ok   aba virada (1 ocultos)
 ok   nada solto em virada
-ok   aba resumo (49 ocultos)
+ok   aba resumo (50 ocultos)
 ok   nada solto em resumo
 ok   analise oculta
 ok   olho da análise mostra

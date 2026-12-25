@@ -218,6 +218,7 @@ dialog.dialog > div { display: grid; gap: 16px; padding: 24px; }
 dialog.dialog header { display: grid; gap: 4px; }
 .semcat-linha { display: grid; grid-template-columns: auto 1fr minmax(9rem, 13rem); gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .semcat-linha .btn { grid-column: 2 / -1; justify-self: start; }
+.cheque-linha { padding: 12px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .semcat-linha label { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 480px) { .semcat-linha { grid-template-columns: auto 1fr; } .semcat-linha select { grid-column: 2; } }
 dialog.dialog header h2 { margin: 0; font-size: 18px; font-weight: 600; }
@@ -344,6 +345,13 @@ body { background: var(--ui-bg); color: var(--ui-text); }
 .imp-tag.res { background: var(--ui-res-bg); color: var(--ui-res); }
 .mov-bars { display: grid; grid-template-columns: 6.5rem 1fr 7.5rem; gap: .5rem .75rem; align-items: center; }
 .mov-bars .cat-bar { height: .75rem; }
+.cat-bar.com-volta { display: flex; }
+.cat-bar.com-volta > span { border-radius: 0; flex: none; }
+.cat-bar > .volta, .mov-bars .cat-bar > .volta { border-radius: 0; background: repeating-linear-gradient(135deg, var(--ui-volta) 0 5px, var(--ui-volta-2) 5px 9px); }
+:root { --ui-volta: #dc2626; --ui-volta-2: #fecaca; }
+:root[data-mode="dark"] { --ui-volta: #f87171; --ui-volta-2: #7f1d1d; }
+.volta-txt { color: var(--ui-volta); }
+.mov-volta { grid-column: 2 / -1; margin-top: -.3rem; }
 .mov-bars .cat-bar > span { display: block; height: 100%; border-radius: 999px; }
 .cat-bar { height: 8px; border-radius: 999px; background: var(--ui-track); overflow: hidden; }
 .cat-bar > span { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width .4s ease; }
@@ -948,6 +956,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         <button type="button" class="btn" data-variant="outline" data-size="sm" id="semcat-ver">Classificar agora</button>
       </span>
     </div>
+    <div class="panel p-3 mb-4 text-sm row between items-center gap-2" id="cheque-aviso" role="note" hidden style="flex-wrap:wrap">
+      <span id="cheque-aviso-t"></span>
+      <button type="button" class="btn" data-variant="outline" data-size="sm" id="cheque-ver">Ver sugestão</button>
+    </div>
     <div class="row between items-center mb-4 period-controls">
       <div>
         <h2 class="text-2xl font-bold m-0">Resumo do período</h2>
@@ -984,7 +996,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       <div class="panel p-4">
         <div class="text-xs muted font-semibold" style="text-transform:uppercase;letter-spacing:.06em;">Total de receitas do período</div>
         <div class="text-2xl font-bold income mt-2" id="kpi-income">R$ 0,00</div>
-        <p class="muted text-xs mt-2 mb-0">Entradas lançadas no mês selecionado</p>
+        <p class="muted text-xs mt-2 mb-0" id="kpi-income-det">Entradas lançadas no mês selecionado</p>
       </div>
       <div class="panel p-4">
         <div class="text-xs muted font-semibold" style="text-transform:uppercase;letter-spacing:.06em;">Sobra do mês</div>
@@ -1434,6 +1446,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
           <select class="input" id="lanc-cat" required></select>
           <span class="text-xs" id="lanc-cat-sug" aria-live="polite"></span>
           <span class="field-error" id="err-lanc-cat"></span>
+        </div>
+        <div class="field" id="lanc-volta-wrap" hidden>
+          <label class="row gap-2 items-center text-sm font-medium"><input type="checkbox" id="lanc-volta"> Cheque devolvido</label>
+          <span class="text-xs muted" id="lanc-volta-txt"></span>
         </div>
         <dl class="panel p-3 text-xs m-0" id="lanc-auto" aria-live="polite">
           <div class="row between"><dt class="muted">Grupo</dt><dd class="m-0" id="lanc-auto-grupo">—</dd></div>
@@ -2253,6 +2269,21 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     <footer>
       <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
       <button type="button" class="btn" id="semcat-aplicar">Aplicar</button>
+    </footer>
+  </div>
+</dialog>
+
+<!-- Dialog: cheque devolvido lançado como despesa -->
+<dialog class="dialog" id="dlg-cheque" aria-labelledby="cheque-title">
+  <div>
+    <header>
+      <h2 id="cheque-title">Cheque devolvido</h2>
+      <p>O valor deixa de contar como despesa e desconta da receita do depósito. O saldo da conta não muda.</p>
+    </header>
+    <div id="cheque-lista"></div>
+    <p class="field-error m-0" id="err-cheque" role="alert"></p>
+    <footer>
+      <button type="button" class="btn" data-variant="ghost" data-dialog-close>Fechar</button>
     </footer>
   </div>
 </dialog>
@@ -3216,16 +3247,66 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     return lancComPartes().filter(l => l.tipo === tipo && ehDiluido(l) && !l.pessoaId && Number(l.cents) > 0 && !(tipo === "receita" && isMovCapital(l)))
       .map(l => parteDiluida(l, ym, tipo === "receita" ? incomeMonth(l) : normDateMonth(l.data))).filter(Boolean);
   }
+  // Cheque devolvido: l.devolucao = {de: id do depósito}. Não é despesa: desconta da receita do depósito.
+  // Caixa: no mês em que voltou. Competência: no mês do depósito. Depósito que não era receita não desconta nada.
+  // Sem o depósito (excluído, de outra pessoa ou "não é receita"), volta a ser uma despesa comum: nada some das somas.
+  const depServe = (d) => !!d && d.tipo === "receita" && !d.pessoaId && !d.partes && !d.diferir && !isMovCapital(d);
+  const depDaVolta = (l) => { const d = l.tipo === "despesa" && l.devolucao && !l.pessoaId ? db.lancamentos.find(x => x.id === l.devolucao.de) : null; return depServe(d) ? d : null; };
+  const ehVolta = (l) => !!depDaVolta(l);
+  const RE_CHEQUE_VOLTA = /\bdev(ol\w*)?\b.*\b(cheq\w*|chq?)\b|\bcheq\w*\b.*\bdev(ol\w*)?\b/;
+  const pareceVolta = (...t) => { const n = impNorm(t.filter(Boolean).join(" ")); return RE_CHEQUE_VOLTA.test(n) && !/\b(tarifa|taxa|tar)\b/.test(n); };
+  // Depósito que combina com a devolução: mesma conta e valor, até 60 dias antes, ainda sem devolução. Prefere o que diz "cheque", depois o mais recente.
+  function acharDeposito(l, usados) {
+    const ligados = new Set(usados || []);
+    db.lancamentos.forEach(x => { if (x.devolucao && x.id !== l.id) ligados.add(x.devolucao.de); });
+    const diz = (d) => (/\bch(eq\w*|q)?\b/.test(impNorm((d.desc || "") + " " + (d.descBanco || ""))) ? 1 : 0);
+    return db.lancamentos.filter(d => depServe(d) && !ligados.has(d.id) && Number(d.cents) === Number(l.cents) && l.contaId && d.contaId === l.contaId &&
+      d.data <= l.data && d.data >= maisDias(l.data, -60)).sort((a, b) => diz(b) - diz(a) || b.data.localeCompare(a.data))[0] || null;
+  }
+  // Devoluções que estão como despesa comum e têm um depósito que combina.
+  function chequesSugeridos() {
+    const usados = new Set();
+    return db.lancamentos.filter(l => l.tipo === "despesa" && !l.pessoaId && !l.divisao && !l.parcela && !l.naoVolta && l.pagamento !== "credito" && !ehVolta(l) && pareceVolta(l.desc, l.descBanco))
+      .sort((a, b) => a.data.localeCompare(b.data)).map(l => { const dep = acharDeposito(l, usados); if (dep) usados.add(dep.id); return dep && { l, dep }; }).filter(Boolean);
+  }
+  function comVolta(l, dep) {
+    const n = Object.assign({}, l, { catId: semCategoria().id, budget: null, devolucao: { de: dep.id } });
+    delete n.naoVolta; delete n.diferir;
+    return n;
+  }
+  function voltasDoMes(ym) {
+    return db.lancamentos.map(l => {
+      const dep = depDaVolta(l);
+      if (!dep) return null;
+      if ((summaryMode === "competencia" ? incomeMonth(dep) : normDateMonth(l.data)) !== ym) return null;
+      return Object.assign({}, l, { tipo: "receita", catId: dep.catId, categoria: dep.categoria, cents: -Number(l.cents), volta: true });
+    }).filter(Boolean);
+  }
+  // "Cheque de outubro devolvido" quando o depósito foi em outro mês.
+  function textoVolta(lista) {
+    const vs = lista.filter(l => l.volta), l = vs[0], dep = vs.length === 1 && depDaVolta(db.lancamentos.find(x => x.id === l.id));
+    const outro = dep && normDateMonth(dep.data) !== normDateMonth(l.data);
+    return `${vs.length > 1 ? vs.length + " cheques devolvidos" : outro ? `Cheque de ${monthLabel(normDateMonth(dep.data))} devolvido` : "Cheque devolvido"}: − ${fmtBRL(somaVoltas(vs))}`;
+  }
+  const somaVoltas = (lista) => lista.reduce((s, l) => s + (l.volta ? -Number(l.cents) : 0), 0);
+  // Barra de entradas: o comprimento é o que entraria; o trecho listrado é o que voltou.
+  function porVolta(bar, liquido, volta, base) {
+    if (!volta) return;
+    bar.classList.add("com-volta");
+    const bruto = Math.max(liquido + volta, volta), p = (v) => Math.max(0, v / base * 100) + "%";
+    bar.firstChild.style.width = p(Math.max(0, bruto - volta));
+    const v = el("span", "volta"); v.style.width = p(volta); bar.append(v);
+  }
   function summaryIncomes(ym) {
     return lancComPartes().filter(l => l.tipo === "receita" && !ehDiluido(l) && incomeMonth(l) === ym &&
-      Number.isFinite(Number(l.cents)) && Number(l.cents) > 0 && !isMovCapital(l) && !l.pessoaId).concat(partesDoMes(ym, "receita"));
+      Number.isFinite(Number(l.cents)) && Number(l.cents) > 0 && !isMovCapital(l) && !l.pessoaId).concat(partesDoMes(ym, "receita"), voltasDoMes(ym));
   }
   function summaryExpenses(ym) {
     return summaryExpensesBase(ym).concat(partesDoMes(ym, "despesa"));
   }
   function summaryExpensesBase(ym) {
     legacyExcluded = 0;
-    const valid = db.lancamentos.filter(l => l.tipo === "despesa" && !l.pessoaId && !ehDiluido(l));
+    const valid = db.lancamentos.filter(l => l.tipo === "despesa" && !l.pessoaId && !ehDiluido(l) && !ehVolta(l));
     if (summaryMode === "caixa") {
       return valid.filter(l => {
         const cents = Number(l.cents);
@@ -3287,7 +3368,9 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const incs = summaryIncomes(ym);
     const totalInc = incs.reduce((s, l) => s + Number(l.cents), 0);
     const incEl = $("#kpi-income");
-    if (incEl) incEl.textContent = fmtBRL(totalInc);
+    if (incEl) incEl.textContent = (totalInc < 0 ? "− " : "") + fmtBRL(Math.abs(totalInc));
+    const volta = somaVoltas(incs), detInc = $("#kpi-income-det");
+    if (detInc) detInc.replaceChildren(...(volta ? [`Entraria ${fmtBRL(totalInc + volta)} · `, el("span", "volta-txt", `cheque devolvido − ${fmtBRL(volta)}`)] : ["Entradas lançadas no mês selecionado"]));
     const saldoEl = $("#kpi-saldo");
     if (saldoEl) {
       const saldo = totalInc - totalExp;
@@ -3341,7 +3424,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
 
     renderIncomeByCategory(incs, totalInc);
     renderIncomeByClasse(incs, totalInc);
-    renderMovMes(ym, totalInc, totalExp);
+    renderMovMes(ym, totalInc, totalExp, somaVoltas(summaryIncomes(ym)));
     renderMovInv(ym);
 
     $("#step-lanc").textContent = exp.length;
@@ -3590,7 +3673,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         if (l.descBanco) desc.title = "No extrato: " + l.descBanco;
         if (orig.revisar) desc.append(el("span", "tag-rev", "revisar"));
         const ed = el("button", "btn", "Editar"); ed.type = "button"; ed.dataset.variant = "ghost"; ed.dataset.size = "sm";
-        ed.addEventListener("click", () => drill.rec || drill.mov ? openRec(l.id) : openLanc(l.id));
+        ed.addEventListener("click", () => (drill.rec || drill.mov) && !l.volta ? openRec(l.id) : openLanc(l.id));
         const rv = el("button", "btn", orig.revisar ? "Revisado" : "Revisar"); rv.type = "button"; rv.dataset.variant = "ghost"; rv.dataset.size = "sm";
         rv.title = orig.revisar ? "Tirar a marca de revisar" : "Marcar para revisar depois";
         rv.addEventListener("click", () => {
@@ -3950,7 +4033,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     // 3. Categorias
     const catList = (list, total, vazio) => list.length
       ? el("ul", "analise-list", ...list.map(c => el("li", "", el("div", "analise-row", el("span", "", c.nome), el("span", "", fmtBRL(c.total))),
-          el("span", "analise-fonte", `${Math.round(c.total / total * 100)}% do total de ${fmtBRL(total)}`))))
+          el("span", "analise-fonte", `${total > 0 ? Math.max(0, Math.round(c.total / total * 100)) : 0}% do total de ${fmtBRL(total)}`))))
       : el("p", "text-sm m-0", vazio);
     det.append(section("Receitas por categoria", catList(a.incCats, cur.totalInc, "Nenhuma receita neste mês.")));
     det.append(section("Receitas por classificação", catList(recClasseTotais(cur.inc), cur.totalInc, "Nenhuma receita neste mês.")));
@@ -4034,7 +4117,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     });
   }
 
-  function renderMovMes(ym, totalInc, totalExp) {
+  function renderMovMes(ym, totalInc, totalExp, volta) {
     const inv = invMes(ym);
     const k = $("#kpi-invest");
     if (k) {
@@ -4049,11 +4132,13 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     box.replaceChildren();
     const itens = [["Entrou", totalInc, "--ui-income", "income"], ["Saiu", totalExp, "--ui-expense", "expense"],
       ["Investiu", inv.aplicado, "--ui-inv", "invest"], ["Resgatou", inv.resgatado, "--ui-res", "resgate"]];
-    const max = Math.max(1, ...itens.map(x => x[1]));
-    itens.forEach(([nome, v, cor, cls]) => {
+    const max = Math.max(1, Math.max(totalInc + volta, volta), ...itens.map(x => x[1]));
+    itens.forEach(([nome, v, cor, cls], i) => {
       const bar = el("div", "cat-bar", el("span"));
       const sp = bar.firstChild; sp.style.width = Math.round(v / max * 100) + "%"; sp.style.background = `var(${cor})`;
-      box.append(el("span", "text-sm", nome), bar, el("span", "text-sm num " + cls, fmtBRL(v)));
+      if (!i) porVolta(bar, totalInc, volta, max);
+      box.append(el("span", "text-sm", nome), bar, el("span", "text-sm num " + cls, (v < 0 ? "− " : "") + fmtBRL(Math.abs(v))));
+      if (!i && volta) box.append(el("span", "text-xs volta-txt mov-volta", textoVolta(summaryIncomes(ym))));
     });
   }
   function recClasseTotais(incs) {
@@ -4068,7 +4153,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const lista = recClasseTotais(incs);
     if (!lista.length) { box.append(el("p", "text-sm muted m-0", "Nenhuma receita neste mês.")); return; }
     lista.forEach(x => {
-      const pct = totalInc ? Math.round((x.total / totalInc) * 100) : 0;
+      const pct = totalInc > 0 ? Math.max(0, Math.round((x.total / totalInc) * 100)) : 0;
       const row = el("button", "cat-click",
         el("div", "row between text-sm mb-1", el("span", "", x.nome), el("span", "income", `${fmtBRL(x.total)} • ${pct}% ›`)),
         el("div", "cat-bar", el("span")));
@@ -4092,8 +4177,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const byCat = {};
     incs.forEach(l => {
       const key = chaveCatRec(l);
-      if (!byCat[key]) byCat[key] = { key, nome: l.catId ? (db.categorias.find(c => c.id === l.catId) || {}).nome || l.categoria : l.categoria, total: 0 };
-      byCat[key].total += Number(l.cents);
+      if (!byCat[key]) byCat[key] = { key, nome: l.catId ? (db.categorias.find(c => c.id === l.catId) || {}).nome || l.categoria : l.categoria, total: 0, volta: 0 };
+      byCat[key].total += Number(l.cents); if (l.volta) byCat[key].volta -= Number(l.cents);
     });
     const cats = Object.values(byCat).filter(x => x.nome).sort((a, b) => b.total - a.total);
     $("#badge-income-cats").textContent = `${cats.length} ${cats.length === 1 ? "categoria" : "categorias"}`;
@@ -4104,8 +4189,9 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       return;
     }
     const ym = $("#resumo-mes").value || currentMonth;
+    const baseCat = Math.max(1, totalInc + somaVoltas(incs), ...cats.map(x => Math.max(x.total + x.volta, x.volta)));
     cats.forEach(x => {
-      const pct = totalInc ? Math.round((x.total / totalInc) * 100) : 0;
+      const pct = Math.max(0, Math.round((x.total / Math.max(1, totalInc + somaVoltas(incs))) * 100));
       const row = el("button", "cat-click",
         el("div", "row between text-sm mb-1",
           el("span", "", x.nome),
@@ -4118,6 +4204,11 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const bar = row.querySelector(".cat-bar > span");
       bar.style.width = pct + "%";
       bar.style.background = "var(--ui-rec)";
+      if (x.volta) {
+        porVolta(bar.parentElement, x.total, x.volta, baseCat);
+        row.append(el("div", "text-xs volta-txt mt-1", textoVolta(incs.filter(l => chaveCatRec(l) === x.key))));
+        if (x.total < 0) row.querySelector(".income").textContent = `− ${fmtBRL(-x.total)} ›`;
+      }
       box.append(row);
     });
   }
@@ -4138,18 +4229,22 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     table.append(el("thead", "", el("tr", "", ...head.map((h, i) =>
       el("th", h === "Valor" || (i === head.length - 1 && withActions) ? "text-right" : "", h)))));
     const tbody = el("tbody");
-    const linha = (l) => {
+    const voltas = new Map(db.lancamentos.filter(ehVolta).map(x => [x.devolucao.de, x]));
+    const linha = (l0) => {
+      const l = l0.volta ? db.lancamentos.find(x => x.id === l0.id) : l0; // no Resumo a devolução chega como receita negativa
       const cat = db.categorias.find(c => c.id === l.catId);
       const sign = l.tipo === "receita" ? "+" : "−";
       const valCell = el("td", "num text-right font-semibold " + (l.tipo === "receita" ? "income income-row" : "expense"),
         `${sign} ${fmtBRL(l.cents)}`);
       const pes = l.pessoaId ? pessoaOf(l.pessoaId) : null;
-      const rowTipo = l.pessoaId ? "Acerto com pessoa" : l.tipo === "receita" ? (isMovCapital(l) ? "Não é receita" : "Receita") : "Despesa";
+      const dep = depDaVolta(l), voltou = voltas.get(l.id);
+      const rowTipo = dep ? "Cheque devolvido" : l.pessoaId ? "Acerto com pessoa" : l.tipo === "receita" ? (isMovCapital(l) ? "Não é receita" : "Receita") : "Despesa";
       if (l.incompleto) valCell.append(el("div", "text-xs muted", "Não consolidada por competência"));
       const cells = [
         el("td", "", fmtDate(l.data)),
         el("td", "", el("div", "", (l.desc || "Sem descrição") + parcLabel(l) + (l.partes ? " · dividido: " + textoPartes(l) : ""), l.revisar ? el("span", "tag-rev", "revisar") : ""),
           l.obs ? el("div", "text-xs muted", l.obs) : "",
+          dep ? el("div", "text-xs volta-txt", `Desconta do depósito de ${fmtDate(dep.data)}`) : voltou ? el("div", "text-xs volta-txt", `Devolvido em ${fmtDate(voltou.data)}`) : "",
           l.tipo === "despesa" && pagLabel(l) ? el("div", "text-xs muted", pagLabel(l)) : "",
           l.contaId && contaOf(l.contaId) ? el("div", "text-xs muted", "Conta: " + contaOf(l.contaId).nome) : "",
           l.tipo === "receita" && l.competencia && l.competencia !== normDateMonth(l.data)
@@ -4161,12 +4256,13 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
           ? el("div", "", el("div", "text-xs muted", "Acerto com pessoas"), el("div", "", (l.arredonda ? "Arredondamento com " : l.tipo === "despesa" ? "Por conta de " : "Recebido de ") + (pes ? pes.nome : "pessoa removida")))
           : l.tipo === "receita"
           ? el("div", "", el("div", "text-xs muted", "Receitas"), el("div", "", l.categoria || "Sem categoria"))
+          : dep ? el("div", "", el("div", "text-xs muted", "Receitas"), el("div", "", dep.categoria))
           : (cat
             ? el("div", "", el("div", "text-xs muted", grupoOf(cat) ? grupoOf(cat).nome : "Sem grupo"), el("div", "", cat.nome))
             : "Categoria removida")),
-        el("td", "", l.tipo === "despesa" && l.budget
+        el("td", "", l.tipo === "despesa" && l.budget && !dep
           ? el("span", "budget-chip", BUDGET_LABELS[l.budget])
-          : el("span", "muted text-xs", l.tipo === "despesa" ? "—" : "Não se aplica")),
+          : el("span", "muted text-xs", l.tipo === "despesa" && !dep ? "—" : "Não se aplica")),
       ];
       cells[0].dataset.label = "Data";
       cells[1].dataset.label = "Descrição";
@@ -4223,6 +4319,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
           (budgetF === "todos") && (pagF === "todos");
       }
       if (l.tipo !== "despesa") return false;
+      const dep = depDaVolta(l);
+      if (dep) return (!mes || monthOf(l.data) === mes) && grupoF === "todos" && (catF === "todos" || dep.catId === catF) && budgetF === "todos" && matchPagFilter(l, pagF);
       return (!mes || monthOf(l.data) === mes) &&
         (grupoF === "todos" || (cat && cat.grupoId === grupoF)) &&
         (catF === "todos" || l.catId === catF) &&
@@ -4295,6 +4393,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const v = {};
     if (flow === "despesa") summaryExpenses(ym).forEach(l => { if (l.catId) v[l.catId] = (v[l.catId] || 0) + Number(l.cents); });
     else lancComPartes().filter(l => l.tipo === "receita" && !l.pessoaId && incomeMonth(l) === ym).forEach(l => { const c = recCatOf(l); if (c) v[c.id] = (v[c.id] || 0) + Number(l.cents); });
+    if (flow !== "despesa") voltasDoMes(ym).forEach(l => { const c = recCatOf(l); if (c) v[c.id] = (v[c.id] || 0) + Number(l.cents); });
     return { ym, v };
   }
   function renderCats() {
@@ -4939,6 +5038,26 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   }
   $("#lanc-desc").addEventListener("input", lancSugerir);
   $("#lanc-cat").addEventListener("change", () => { lancCatManual = true; $("#lanc-cat-sug").replaceChildren(); });
+  // "Cheque devolvido" só aparece quando a descrição fala em cheque e há um depósito que combina (ou já está ligado).
+  function depDoForm() {
+    const l = editingLancId ? db.lancamentos.find(x => x.id === editingLancId) : null;
+    if (editingGroupId || $("#lanc-parcelado").checked || $("#lanc-pes-on").checked || $("#lanc-pag").value === "credito") return null;
+    const cents = parseCents($("#lanc-valor").value), data = $("#lanc-data").value;
+    const atual = l && depDaVolta(l);
+    if (atual) return atual;
+    if (!cents || !data || !/\bcheq|\bchq?\b/.test(impNorm($("#lanc-desc").value + " " + ((l && l.descBanco) || "")))) return null;
+    return acharDeposito({ id: l ? l.id : "", cents, data, contaId: $("#lanc-conta").value });
+  }
+  function lancVoltaUI(abrindo) {
+    const dep = depDoForm(), ck = $("#lanc-volta"), l = editingLancId ? db.lancamentos.find(x => x.id === editingLancId) : null;
+    if (abrindo) ck.checked = !!(l && ehVolta(l));
+    if (!dep) ck.checked = false;
+    $("#lanc-volta-wrap").hidden = !dep;
+    $("#lanc-cat").closest(".field").hidden = $("#lanc-auto").hidden = ck.checked;
+    if (dep) $("#lanc-volta-txt").textContent = `Desconta de ${dep.categoria || "Receitas"}: ${dep.desc || "depósito"}, ${fmtDate(dep.data)}. Não conta como despesa.`;
+  }
+  $("#lanc-volta").addEventListener("change", () => lancVoltaUI());
+  ["#lanc-desc", "#lanc-valor", "#lanc-data", "#lanc-conta", "#lanc-pag", "#lanc-parcelado", "#lanc-pes-on"].forEach(q => ["input", "change"].forEach(ev => $(q).addEventListener(ev, () => lancVoltaUI())));
   function lancPrev() {
     const box = $("#lanc-prev"), data = $("#lanc-data").value;
     const parc = $("#lanc-parcelado").checked;
@@ -5023,7 +5142,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     openLanc();
     $("#lanc-data").value = data;
     setDifUI("lanc", null, data);
-    lancChips(); lancPrev();
+    lancChips(); lancPrev(); lancVoltaUI(true);
   }
   function openLanc(id) {
     const l0 = id ? db.lancamentos.find(x => x.id === id) : null;
@@ -5072,7 +5191,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     lancPesUI();
     updateAutoFields();
     clearErrors(["err-lanc-valor", "err-lanc-data", "err-lanc-cat"]);
-    lancChips(); lancPrev();
+    lancChips(); lancPrev(); lancVoltaUI(true);
     if (typeof $("#dlg-lanc").showModal === "function") $("#dlg-lanc").showModal();
     else $("#dlg-lanc").setAttribute("open", "");
     setTimeout(() => $(l ? "#lanc-data" : "#lanc-valor").focus(), 30);
@@ -5119,7 +5238,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       (Number(p.n) > 1 ? ` Esta compra está no app a partir da parcela ${p.n}; as anteriores não são criadas.` : "");
     note.hidden = false;
     clearErrors(["err-lanc-valor", "err-lanc-data", "err-lanc-cat", "err-lanc-parc-total", "err-lanc-parc-n"]);
-    lancChips(); lancPrev();
+    lancChips(); lancPrev(); lancVoltaUI(true);
     $("#dlg-lanc").showModal();
     setTimeout(() => $("#lanc-parc-total").focus(), 30);
   }
@@ -5426,7 +5545,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const pessoaLeg = pesDe(catSel) && pessoaOf(pesDe(catSel)) ? pesDe(catSel) : "";
     const dividir = !!px && px.modo !== "tudo";
     const pessoaSel = px ? px.id : pessoaLeg;
-    const catId = (pessoaSel && !dividir) ? "" : (pessoaLeg ? "" : catSel);
+    const depV = $("#lanc-volta").checked ? depDoForm() : null;
+    const catId = depV ? semCategoria().id : (pessoaSel && !dividir) ? "" : (pessoaLeg ? "" : catSel);
     const cat = db.categorias.find(c => c.id === catId);
     const budget = cat ? cat.budgetDefault : null;
     const comPessoa = (o) => { if (pessoaSel && !dividir) o.pessoaId = pessoaSel; else delete o.pessoaId; return o; };
@@ -5541,6 +5661,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const l = db.lancamentos.find(x => x.id === editingLancId);
       if (!l) { toast("Este lançamento não existe mais.", "error"); return; }
       const nova = comDif(comPessoa(applyConta(applyPag(Object.assign({}, l, { tipo: "despesa", cents: centsMeu, data, catId, desc, budget }), pag), $("#lanc-conta").value)), dif);
+      if (depV) Object.assign(nova, comVolta(nova, depV)); else if (ehVolta(l)) { delete nova.devolucao; nova.naoVolta = true; }
+      if (depV) { delete nova.naoVolta; delete nova.diferir; }
       const delaAnt = lancDelaIds.map(i => prevLancs.find(x => x.id === i)).filter(Boolean);
       const rm = new Set(delaAnt.map(x => x.id));
       if (dividir) nova.divisao = (delaAnt.length && l.divisao) || divId; else delete nova.divisao;
@@ -5556,7 +5678,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     } else {
       const novaL = (comDif(comPessoa(applyConta(applyPag({ id: "l" + Date.now() + Math.floor(Math.random() * 1000), tipo: "despesa", cents: centsMeu, data, catId, desc, budget }, pag), $("#lanc-conta").value)), dif));
       if (dividir) novaL.divisao = divId;
-      db.lancamentos.push(novaL);
+      db.lancamentos.push(depV ? comVolta(novaL, depV) : novaL);
       if (dividir) db.lancamentos.push(parteDela(novaL));
     }
     const trocou = trocouCatLoja(editingLancId ? prevLancs.find(x => x.id === editingLancId) : null, desc, catId);
@@ -5575,7 +5697,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (trocou) setTimeout(() => abrirSugestoesCat(nomeLoja(desc)), 250);
     if (antigaCat === SEM_CAT_ID && catId && catId !== SEM_CAT_ID) {
       const k = chaveLoja(desc), novaCat = db.categorias.find(c => c.id === catId);
-      const iguais = k ? db.lancamentos.filter(x => x.tipo === "despesa" && x.catId === SEM_CAT_ID && chaveLoja(x.desc) === k) : [];
+      const iguais = k ? db.lancamentos.filter(x => x.tipo === "despesa" && x.catId === SEM_CAT_ID && !ehVolta(x) && chaveLoja(x.desc) === k) : [];
       if (iguais.length && novaCat) setTimeout(() => askConfirm(`Classificar também as outras de "${desc}"?`,
         `Há mais ${iguais.length} despesa(s) da mesma loja em "Sem categoria". Quer colocar todas em ${novaCat.nome}?`, () => {
           const antes = iguais.map(x => [x, x.catId, x.budget]);
@@ -6088,7 +6210,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     return c.id;
   }
   // Opções especiais na categoria: "fatura:cartão", "apl:conta", "res:conta", "trf:conta".
-  const ehEspecial = (catId) => /^(fatura|apl|res|trf|bem|pes|aj):/.test(String(catId || ""));
+  const ehEspecial = (catId) => /^(fatura|apl|res|trf|bem|pes|aj|volta):/.test(String(catId || ""));
   function transfDe(catId, tipo, contaId, nomeNova, data) {
     const [pre, alvo0] = [String(catId).split(":")[0], String(catId).split(":").slice(1).join(":")];
     if (pre === "bem") return tipo === "despesa" ? { origem: contaId, destino: "bem:" + alvo0 } : { origem: "bem:" + alvo0, destino: contaId };
@@ -6420,10 +6542,12 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
           cs = el("span", "text-sm " + TRANSF_CLS[r.tkind], TRANSF_LABEL[r.tkind] + " · " + nomeLocal(r.outra));
         } else {
           cs = el("select", "input"); catOptions(cs, r.tipo, r.catId, r.tipo === "despesa" && !dest.cartaoId, dest.cartaoId ? "" : dest.contaId); cs.setAttribute("aria-label", "Categoria");
+          const depF = r.id && r.tipo === "despesa" ? depDaVolta(db.lancamentos.find(x => x.id === r.id) || {}) : null;
+          if (depF) { if (r.catId === SEM_CAT_ID) r.catId = "volta:"; addOpVolta(cs, depF.data); cs.value = r.catId; }
           r.cs = cs;
-          cs.addEventListener("change", () => {
-            r.catId = cs.value;
-            if (r.pc && (r.pc.modo === "tudo" || pesDe(cs.value))) { pcSoltar(r); drawFatura(); }
+          cs.addEventListener("change", (e) => {
+            r.catId = e.target.value; // cs vira a caixa com o botão ↔ logo abaixo
+            if (r.pc && (r.pc.modo === "tudo" || pesDe(r.catId))) { pcSoltar(r); drawFatura(); }
             marcaSujo();
           });
           if (r.tipo === "despesa" && !r.divisao && !r.removida) {
@@ -6572,12 +6696,14 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         if (l.tipo === "receita") n.categoria = "";
         return n;
       }
+      if (r.catId === "volta:") return Object.assign({}, l, { data: r.data, desc: limparDescricao(r.desc), cents: parseCents(r.valor) });
       const cat = db.categorias.find(c => c.id === r.catId);
       const base = { data: r.data, desc: limparDescricao(r.desc), cents: parseCents(r.valor), catId: cat.id };
       if (l.tipo === "receita") base.categoria = cat.nome;
       else base.budget = l.catId === cat.id ? l.budget : (cat.budgetDefault || null);
       const n = Object.assign({}, l, base);
       delete n.pessoaId;
+      if (ehVolta(l)) { delete n.devolucao; n.naoVolta = true; }
       return dividirF(r, n);
     });
     const novos = ativos.filter(r => !r.id && !convertidos.includes(r)).map((r, k) => {
@@ -7639,7 +7765,22 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (contaId && !contaInv) marcarRepasses(imp.rows, contaId);
     if (cartaoId) marcarParcelasEIof(imp.rows, cartaoId);
     aplicarLojasLembradas(imp.rows);
+    if (contaId && !contaInv) marcarCheques(imp.rows, contaId);
     renderImpPreview();
+  }
+  // Cheque depositado que voltou: procura o depósito neste arquivo e no app. A saída desconta da receita dele.
+  const addOpVolta = (sel, quando) => { const o = el("option", "", "↩ Cheque devolvido · desconta do depósito" + (quando ? " de " + fmtDate(quando) : "")); o.value = "volta:"; sel.insertBefore(o, sel.children[1] || null); };
+  function marcarCheques(rows, contaId) {
+    const usR = new Set(), usL = new Set();
+    rows.filter(r => r.tipo === "despesa" && r.status === "nova" && !r.especial && !r.fatura && pareceVolta(r.desc, r.descBanco)).sort((a, b) => a.data.localeCompare(b.data)).forEach(r => {
+      const d = rows.filter(x => x.tipo === "receita" && x.status === "nova" && !x.especial && !ehEspecial(x.catId) && !usR.has(x) && x.cents === r.cents && x.data <= r.data && x.data >= maisDias(r.data, -60))
+        .sort((a, b) => b.data.localeCompare(a.data))[0];
+      const l = acharDeposito({ cents: r.cents, data: r.data, contaId }, usL);
+      r.pc = null;
+      if (!d && !l) { r.catId = ""; r.dica = "Cheque devolvido: não achei o depósito"; return; }
+      if (d && (!l || d.data >= l.data)) { usR.add(d); r.voltaDe = { row: d, data: d.data }; } else { usL.add(l.id); r.voltaDe = { id: l.id, data: l.data }; }
+      r.catId = "volta:"; r.catOrigem = ""; r.dica = `Cheque devolvido: desconta do depósito de ${fmtDate(r.voltaDe.data)}`;
+    });
   }
   // Fatura: "Loja - Parcela 2/10" vira compra parcelada (as próximas parcelas ficam previstas) e a parcela que já
   // está prevista no app não entra de novo. "IOF de volta" anula o IOF da mesma compra: os dois ficam de fora.
@@ -8032,7 +8173,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       ds.addEventListener("change", () => { r.desc = limparDescricao(ds.value); ds.value = r.desc; });
       const cs = el("select", "input"); catOptions(cs, r.tipo, r.catId, r.tipo === "despesa" && !imp.cartaoId, imp.cartaoId ? "" : impDestino().contaId);
       r.cs = cs;
-      const pcOk = r.tipo === "despesa" && r.status === "nova" && !r.especial && !r.fatura;
+      if (r.voltaDe) { addOpVolta(cs, r.voltaDe.data); cs.value = r.catId || ""; }
+      const pcOk = !r.voltaDe && r.tipo === "despesa" && r.status === "nova" && !r.especial && !r.fatura;
       const pcc = pcOk ? pcControl(r, () => r.cents, atualizarBotaoImp) : null;
       if (pcc) { cs.style.flex = "1"; cs.style.minWidth = "0"; }
       const palp = el("span", "imp-tag palpite", r.catOrigem === "claude" ? "palpite do Claude" : "palpite");
@@ -8256,9 +8398,10 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       }
     });
     let nSalario = 0;
+    const lancDaLinha = new Map();
     const novos = sel.filter(r => !ehFat(r) && !ehTr(r) && !ehAj(r) && !(cart && r.parc && (!pesDe(r.catId) || r.pc))).map((r, k) => {
       const pes = pesDe(r.catId);
-      const cat = pes ? { id: "", nome: "", budgetDefault: null } : db.categorias.find(c => c.id === r.catId);
+      const cat = r.catId === "volta:" ? semCategoria() : pes ? { id: "", nome: "", budgetDefault: null } : db.categorias.find(c => c.id === r.catId);
       const base = { id: (r.tipo === "receita" ? "r" : "l") + Date.now() + "_" + k + Math.floor(Math.random() * 1000),
         tipo: r.tipo, cents: r.cents, data: r.data, desc: r.desc };
       levaBanco(base, r);
@@ -8278,7 +8421,12 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
           extrasPc.push(o);
         }
       }
+      lancDaLinha.set(r, base);
       return base;
+    });
+    sel.filter(r => r.catId === "volta:" && lancDaLinha.has(r)).forEach(r => {
+      const dep = r.voltaDe.id || (lancDaLinha.get(r.voltaDe.row) || {}).id;
+      if (dep) lancDaLinha.get(r).devolucao = { de: dep };
     });
     const fats = contaId ? sel.filter(ehFat).map((r, k) => {
       const f = { id: "f" + Date.now() + "_" + k + Math.floor(Math.random() * 1000), contaId, cartaoId: r.catId.slice(7), cents: r.cents, data: r.data, desc: r.desc };
@@ -8342,6 +8490,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const nPcImp = sel.filter(r => r.pc && pessoaOf(r.pc.pes)).length;
     if (nPcImp) res.append(el("p", "text-sm m-0", `${nPcImp} linha(s) ficaram "por conta de" outra pessoa ou do trabalho: elas estão na aba Pessoas (as do trabalho só como histórico). O total da fatura continua o mesmo.`));
     if (nSalario) res.append(el("p", "text-sm m-0", `${nSalario} salário(s) com data até o dia 10 entraram com o mês anterior como referência. Para mudar, edite a receita.`));
+    const nVolta = novos.filter(ehVolta).length;
+    if (nVolta) res.append(el("p", "text-sm m-0", `${nVolta} cheque(s) devolvido(s): o valor desconta da receita do depósito e não conta como despesa.`));
     if (imp.nSemCat) res.append(el("p", "text-sm m-0", `${imp.nSemCat} foram para "Sem categoria". Classifique quando puder: no Resumo aparece o aviso com o atalho.`));
     const nSug = sugestoesCat().reduce((t, g) => t + g.itens.length, 0);
     if (nSug) res.append(el("div", "row gap-2 items-center flex-wrap", el("span", "text-sm", `${nSug} despesa(s), contando outras faturas, têm sugestão de categoria pelo que você já classificou.`),
@@ -9669,7 +9819,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
 
   function renderSemCat() {
     const box = $("#semcat-aviso"); if (!box) return;
-    const ls = db.lancamentos.filter(l => l.tipo === "despesa" && l.catId === SEM_CAT_ID);
+    const ls = db.lancamentos.filter(l => l.tipo === "despesa" && l.catId === SEM_CAT_ID && !ehVolta(l));
     const n = sugestoesCat().reduce((t, g) => t + g.itens.length, 0), bt = $("#semcat-sug");
     bt.hidden = !n; bt.textContent = `Ver sugestões (${n})`;
     box.hidden = !ls.length && !n;
@@ -9714,7 +9864,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     return { lojas, escolhas };
   }
   function sugestoesCat() {
-    const sem = db.lancamentos.filter(l => l.tipo === "despesa" && !l.pessoaId && l.catId === SEM_CAT_ID);
+    const sem = db.lancamentos.filter(l => l.tipo === "despesa" && !l.pessoaId && l.catId === SEM_CAT_ID && !ehVolta(l));
     const { lojas, escolhas } = escolhasPorLoja(), manter = db.config.semSugestao || {}, grupos = new Map();
     const por = (l, catId, parecida) => {
       const k = [nomeLoja(l.desc), l.catId, catId, parecida].join("|");
@@ -9791,6 +9941,32 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     contar();
     $("#dlg-semcat").showModal();
   }
+  function renderCheques() {
+    const n = chequesSugeridos();
+    $("#cheque-aviso").hidden = !n.length;
+    $("#cheque-aviso-t").textContent = `${n.length === 1 ? "1 cheque devolvido está" : n.length + " cheques devolvidos estão"} como despesa (${fmtBRL(n.reduce((t, x) => t + Number(x.l.cents), 0))}). O valor pode descontar da receita do depósito.`;
+  }
+  function abrirCheques() {
+    const lista = chequesSugeridos(), dlg = $("#dlg-cheque");
+    if (!lista.length) { if (dlg.open) dlg.close(); return; }
+    $("#err-cheque").textContent = "";
+    $("#cheque-lista").replaceChildren(...lista.map(({ l, dep }) => {
+      const grava = (nova, msg) => {
+        const antes = db.lancamentos;
+        db.lancamentos = antes.map(x => x.id === l.id ? nova : x);
+        if (!save()) { db.lancamentos = antes; $("#err-cheque").textContent = "Não foi possível salvar. Nada mudou. Tente novamente."; return; }
+        renderAll(); abrirCheques(); if (msg) toast(msg);
+      };
+      return el("div", "cheque-linha text-sm",
+        el("div", "", el("b", "", fmtBRL(Number(l.cents)))),
+        el("div", "", "Depósito: ", `${fmtDate(dep.data)} · ${dep.desc || "sem descrição"} · ${dep.categoria || "Sem categoria"}`),
+        el("div", "", "Devolução: ", `${fmtDate(l.data)} · ${l.desc || "sem descrição"} · hoje em ${(db.categorias.find(c => c.id === l.catId) || { nome: "Sem categoria" }).nome}`),
+        el("div", "row gap-2 flex-wrap mt-2", btnPat("Descontar da receita", "", () => grava(comVolta(l, dep), "Cheque devolvido descontado da receita.")),
+          btnPat("Manter como despesa", "ghost", () => grava(Object.assign({}, l, { naoVolta: true })))));
+    }));
+    if (!dlg.open) dlg.showModal();
+  }
+  $("#cheque-ver").addEventListener("click", abrirCheques);
   $("#semcat-sug").addEventListener("click", () => abrirSugestoesCat());
   $("#semcat-ver").addEventListener("click", () => {
     const tab = document.querySelector('.nav-tab[data-view="lancamentos"]'); if (tab) tab.click();
@@ -9802,7 +9978,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   // Cada item: {t: texto, d: detalhe, ir: [botão, ação]}. Some sozinho quando a pendência é resolvida.
   function pendenciasGerais() {
     const hoje = todayISO(), itens = [];
-    const sem = db.lancamentos.filter(l => l.tipo === "despesa" && l.catId === SEM_CAT_ID);
+    const sem = db.lancamentos.filter(l => l.tipo === "despesa" && l.catId === SEM_CAT_ID && !ehVolta(l));
     if (sem.length) itens.push({ t: `${sem.length} despesa(s) sem categoria`, d: `Somam ${fmtBRL(sem.reduce((s, l) => s + (Number(l.cents) || 0), 0))}.`,
       ir: ["Classificar", () => $("#semcat-ver").click()] });
     // Última fatura fechada de cada cartão: importada = alguma linha dela veio de um arquivo (lançada ou deixada de fora).
@@ -9852,7 +10028,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   }
   // Só a tela aberta é desenhada: as outras são refeitas quando a pessoa entra nelas (showView chama renderAll).
   const TELAS = {
-    resumo: () => { renderSemCat(); renderPendencias(); renderSummary(); },
+    resumo: () => { renderSemCat(); renderCheques(); renderPendencias(); renderSummary(); },
     lancamentos: () => { refreshPagFilter(); refreshListFilters(); renderLancList(); },
     categorias: () => { renderCartoes(); renderCats(); },
     contas: () => renderContas(),
@@ -9889,7 +10065,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   // escolhido, contando só a partir do primeiro mês com despesa registrada.
   // Arredonda para cima, de 10 em 10 reais.
   function sugestoesMetas(ym) {
-    const desp = db.lancamentos.filter(l => l.tipo === "despesa" && Number(l.cents) > 0 && !l.pessoaId);
+    const desp = db.lancamentos.filter(l => l.tipo === "despesa" && Number(l.cents) > 0 && !l.pessoaId && !ehVolta(l));
     const primeiro = desp.reduce((m, l) => { const k = normDateMonth(l.data); return !m || k < m ? k : m; }, "");
     const meses = [];
     let k = ym;
