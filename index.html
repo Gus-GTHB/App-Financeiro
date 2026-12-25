@@ -3139,9 +3139,14 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   // A foto é tirada antes de cada toque. Se o que foi salvo excluiu ou mudou algum registro, aparece "Desfazer".
   // Cadastro novo não conta. Desfazer só reverte aquilo: o que mudou depois fica.
   let antesDoToque = null, avisoDesfazer = null;
+  // Só ao restaurar um backup: as configurações também foram trocadas, então o Desfazer as traz de volta.
+  let ajustesAntes = null;
+  const fotoAjustes = (d) => JSON.parse(JSON.stringify({ config: d.config || {}, migracoes: d.migracoes || {} }));
   const fotoDados = () => JSON.stringify(COLECOES.reduce((o, k) => (o[k] = db[k] || [], o), {}));
   ["click", "submit", "change"].forEach(ev => document.addEventListener(ev, () => { antesDoToque = db ? fotoDados() : null; }, true));
   function oferecerDesfazer() {
+    const ajustes = ajustesAntes && { antes: ajustesAntes, depois: fotoAjustes(db) };
+    ajustesAntes = null;
     if (!antesDoToque) return;
     const antes = JSON.parse(antesDoToque);
     let saiu = 0, mudou = 0;
@@ -3149,7 +3154,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const agora = new Map((db[k] || []).map(x => [x.id, x]));
       antes[k].forEach(x => { const y = agora.get(x.id); if (!y) saiu++; else if (JSON.stringify(x) !== JSON.stringify(y) && canon(x) !== canon(y)) mudou++; });
     });
-    if (!saiu && !mudou) return;
+    if (!saiu && !mudou && !(ajustes && canon(ajustes.antes.config) !== canon(ajustes.depois.config))) return;
     const depois = JSON.parse(fotoDados());
     if (avisoDesfazer) avisoDesfazer.remove();
     const box = document.querySelector(".toaster") || document.body.appendChild(el("div", "toaster"));
@@ -3163,7 +3168,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     botao.addEventListener("click", () => {
       aviso.remove();
       antesDoToque = null;
-      const atual = COLECOES.map(k => [k, db[k]]);
+      const atual = [...COLECOES, "config", "migracoes"].map(k => [k, db[k]]);
+      if (ajustes) ["config", "migracoes"].forEach(k => { db[k] = JSON.parse(JSON.stringify(juntar3(ajustes.depois[k], db[k] || {}, ajustes.antes[k]))); });
       COLECOES.forEach(k => { db[k] = JSON.parse(JSON.stringify(juntar3(depois[k], db[k] || [], antes[k]))); });
       if (!save()) { atual.forEach(([k, v]) => { db[k] = v; }); return; }
       renderAll();
@@ -10693,7 +10699,9 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         // Mesmo cuidado da abertura: se o backup não abrir, os dados atuais continuam como estavam.
         abrirDados(JSON.stringify(Object.assign({}, anterior, d)));
         protegido = null;
+        ajustesAntes = prot ? null : fotoAjustes(anterior);
         if (!save()) {
+          ajustesAntes = null;
           db = anterior; protegido = prot;
           status.textContent = "Não foi possível salvar o backup. Nada foi alterado.";
           return false;
