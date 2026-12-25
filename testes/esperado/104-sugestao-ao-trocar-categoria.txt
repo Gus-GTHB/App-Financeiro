@@ -1,4 +1,4 @@
-AVISO 1 despesa(s) estão numa categoria diferente da sua escolha mais recente para a mesma loja. Ver sugestões (1)
+AVISO 1 despesa(s) estão numa categoria diferente da sua escolha mais recente para a mesma loja ou compra. Ver sugestões (1)
 ok   só a loja que mudou aparece
 ok   mostra a atual e a nova
 ok   vem desmarcada
