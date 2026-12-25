@@ -1,0 +1,37 @@
+ok   antes conta dos dois lados
+ok   aviso no Resumo
+JANELA R$ 2.000,00 Depósito: 07/12/2026 · Dep cheque caixa agencia · Aluguel a Receber Devolução: 09/12/2026 · Assinatura divergente · Devoluç Cheque Depositado · hoje em Padaria Descontar da receita Manter como despesa
+ok   sobra não muda
+ok   aviso some
+BARRA Entrou R$ 5.000,00 Cheque devolvido: − R$ 2.000,00 Saiu R$ 2.000,00 Investiu R$ 0,00 Resgatou R$ 0,00 | Entraria R$ 7.000,00 · cheque devolvido − R$ 2.000,00
+CATEGORIAS Salário R$ 5.000,00 • 71% › Aluguel a Receber R$ 0,00 • 0% › Cheque devolvido: − R$ 2.000,00
+ok   barra listrada
+ok   desfazer volta
+ok   manter como despesa vale depois de recarregar
+ok   caixa desconta quando voltou
+OUTRO MES Entrou R$ 3.000,00 Cheque de novembro de 2026 devolvido: − R$ 2.000,00 Saiu R$ 0,00 Investiu R$ 0,00 Resgatou R$ 0,00 | Salário R$ 5.000,00 • 100% › Aluguel a Receber − R$ 2.000,00 › Cheque de novembro de 2026 devolvido: − R$ 2.000,00 | Fixa R$ 3.000,00 • 100% ›
+ok   competência desconta no mês do depósito
+ok   sem o depósito vira despesa
+ok   não sugere depósito de pessoa, antigo ou posterior
+LINHA Dep cheque caixa agencia | Aluguel a Receber | Nova
+LINHA Devolucao Cheque Depositado | ↩ Cheque devolvido · desconta do depósito de 07/12/2026 | Cheque devolvido: desconta do depósito de 07/12/2026
+LINHA Tarifa devolucao cheque | Juros e Multas | Nova
+LINHA Devolucao Cheque Depositado | ↩ Cheque devolvido · desconta do depósito de 30/11/2026 | Cheque devolvido: desconta do depósito de 30/11/2026
+LINHA Devolucao Cheque Depositado | Escolha a categoria… | Cheque devolvido: não achei o depósito
+LINHA Padaria Exemplo | Padaria | Nova
+RESULTADO 6 lançamento(s) importado(s) para Banco Exemplo. 2 cheque(s) devolvido(s): o valor desconta da receita do depósito e não conta como despesa. 1 foram para "Sem categoria". Classifique quando puder: no Resumo aparece o aviso com o atalho.
+ok   liga ao depósito do arquivo
+ok   liga ao depósito que já estava no app
+ok   sem depósito fica como despesa
+ok   resumo
+ok   opção não aparece em despesa comum
+ok   opção aparece quando combina
+ok   salva ligado ao depósito
+LISTA 24/12/2026 Cheque voltou Desconta do depósito de 07/12/2026 Conta: Banco Exemplo Cheque devolvido Receitas Aluguel a Receber Não se aplica − R$ 2.000,00 Editar Excluir 07/12/2026 Dep cheque caixa agencia Devolvido em 24/12/2026 Conta: Banco Exemplo Receita Receitas Aluguel a Receber Não se aplica + R$ 2.000,00 Editar Excluir 05/12/2026 Salário Exemplo Conta: Banco Exemplo Receita Receitas Salário Não se aplica + R$ 5.000,00 Editar Excluir
+ok   reabre marcado
+ok   desmarcar vira despesa comum
+ok   resumo depois de desmarcar
+ok   cabe no celular
+PAINEL Salário | Aluguel a Receber | ↩ Cheque devolvido · desconta do depósito de 07/12/2026
+ok   trocar a categoria no extrato desfaz a ligação
+ERRS []
