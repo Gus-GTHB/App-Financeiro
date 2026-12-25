@@ -1,0 +1,11 @@
+ok   restaurar troca lançamentos e configurações
+ok   desfazer volta lançamentos e pessoas
+ok   desfazer volta as configurações
+ok   tudo igual ao que era antes de restaurar
+ok   continua igual depois de reabrir
+ok   só configurações mudaram: restaura
+ok   só configurações mudaram: desfaz
+ok   excluiu um lançamento
+ok   desfazer a exclusão mantém as configurações do backup
+ok   backup igual aos dados atuais não oferece desfazer
+errs []
