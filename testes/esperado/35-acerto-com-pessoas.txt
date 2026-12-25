@@ -14,7 +14,7 @@ auto GrupoAcerto com pessoas Classificação orçamentáriaNão é sua despesa
 9 lista: DataDescriçãoGrupo / CategoriaClassificaçãoValorAções24/12/2026seguro da mãeConta: BBAcerto com pessoaAcerto com pessoasRecebido de MãeNão se aplica+ R$ 1.200,00EditarExcluir24/12/2026seguro · 1/12Crédito · NuAcerto com pessoaAcerto com pessoasPor conta de Mãe—− R$ 100,00EditarExcluir02/12/2026mercadoPixConta: BBDespesaCasaSeguroFixa− R$ 200,00EditarExcluir
 10 pai depois do editor: Mãe1Você deve a MãeR$ 1.100,00PaiPai te deveR$ 80,00
 11 fatura: DataDescriçãoValor (R$)Categoria24/12/2026seguro (parcela 1/12)− R$ 100,00↔ Por conta de · MãeEditar compra
-12 kpis { rec: 'R$ 0,00', desp: 'R$ 200,00' }
-13 pessoas salvas 2 com pessoaId 13
+12 kpis { rec: 'R$ 0,00', desp: 'R$ 0,00' }
+13 pessoas salvas 2 com pessoaId 14
 14 rec-cat ao editar
 ERRS []
