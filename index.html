@@ -9543,14 +9543,17 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const obs = el("input", "input"); obs.placeholder = "Observação (opcional), ex.: para o boleto"; obs.maxLength = 80; obs.style.flex = "1"; obs.style.minWidth = "14rem";
       const bt = (t, v2, fn) => { const b = el("button", "btn", t); b.type = "button"; b.dataset.size = "sm"; if (v2) b.dataset.variant = v2; b.addEventListener("click", fn); return b; };
       const deb = sAntes > 0 ? `${p.nome} já tem débito com você de ${fmtBRL(sAntes)}.` : sAntes < 0 ? `Você já tem débito com ${p.nome} de ${fmtBRL(-sAntes)}.` : "";
+      // Só quita quando o movimento reduz o que está em aberto: dinheiro que sai não quita o débito da pessoa, e o que entra não quita o seu.
+      const quita = ent ? sAntes > 0 : sAntes < 0, total = Math.abs(sAntes + efeitoPessoa(l));
       const novoTxt = ent ? `É algo novo (fico devendo a ${p.nome})` : `É algo novo (${p.nome} passa a me dever)`;
       const al = el("div", "pes-alerta mt-2", el("b", "", "Para confirmar: "),
         `${ent ? "entrou" : "saiu"} ${fmtBRL(v)} ${ent ? "de" : "para"} ${p.nome} em ${fmtDate(l.data)} (${origemPes(l)}: "${l.desc || "sem descrição"}"). Nada foi abatido. `,
-        deb ? el("span", "", deb + " ", el("b", "", "Essa movimentação quita o débito anterior ou é algo novo?")) : "Vocês estavam quites, então isso cria um débito novo.",
+        quita ? el("span", "", deb + " ", el("b", "", "Essa movimentação quita o débito anterior ou é algo novo?"))
+          : deb ? `${deb} ${ent ? `Dinheiro que entra de ${p.nome} soma nesse débito: você passa a dever` : `Dinheiro que sai para ${p.nome} soma nesse débito: ${p.nome} passa a te dever`} ${fmtBRL(total)}.` : "Vocês estavam quites, então isso cria um débito novo.",
         el("div", "row gap-2 mt-2", obs),
         el("div", "row gap-2 mt-2 flex-wrap",
-          deb ? bt("Quita o débito anterior", "", () => confirmarAcerto(l, "anterior", obs.value.trim())) : "",
-          bt(novoTxt, deb ? "outline" : "", () => confirmarAcerto(l, "novo", obs.value.trim())),
+          quita ? bt("Quita o débito anterior", "", () => confirmarAcerto(l, "anterior", obs.value.trim())) : "",
+          bt(novoTxt, quita ? "outline" : "", () => confirmarAcerto(l, "novo", obs.value.trim())),
           bt(`Não é com ${p.nome}`, "ghost", () => naoEhComPessoa(l))));
       out.push(al);
     });
@@ -9574,7 +9577,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         if (r.l.acerto === "novo") info.push("Algo novo · não paga débito anterior");
         else {
           const devia = r.v < 0 ? antes : -antes, resto = devia - Math.abs(r.v);
-          info.push(devia <= 0 ? "Pagamento de débito anterior" : resto > 0 ? `Pagamento de débito anterior · parcial, faltam ${fmtBRL(resto)}` : resto === 0 ? "Pagamento de débito anterior · quitou tudo" : `Pagamento de débito anterior · quitou e sobrou ${fmtBRL(-resto)}`);
+          info.push(devia < 0 ? `Não quitou: somou ao que ${r.v < 0 ? "você deve a " + p.nome : p.nome + " te deve"}` : devia === 0 ? "Pagamento de débito anterior" : resto > 0 ? `Pagamento de débito anterior · parcial, faltam ${fmtBRL(resto)}` : resto === 0 ? "Pagamento de débito anterior · quitou tudo" : `Pagamento de débito anterior · quitou e sobrou ${fmtBRL(-resto)}`);
         }
         if (r.l.acertoObs) info.push(r.l.acertoObs);
       } else if (r.l && ehMovPessoa(r.l) && !fut) info.push("Para confirmar");
