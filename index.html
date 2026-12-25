@@ -217,6 +217,7 @@ dialog.dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 dialog.dialog > div { display: grid; gap: 16px; padding: 24px; }
 dialog.dialog header { display: grid; gap: 4px; }
 .semcat-linha { display: grid; grid-template-columns: auto 1fr minmax(9rem, 13rem); gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.semcat-linha .btn { grid-column: 2 / -1; justify-self: start; }
 .semcat-linha label { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 480px) { .semcat-linha { grid-template-columns: auto 1fr; } .semcat-linha select { grid-column: 2; } }
 dialog.dialog header h2 { margin: 0; font-size: 18px; font-weight: 600; }
@@ -2245,7 +2246,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   <div>
     <header>
       <h2 id="semcat-title">Sugestões de categoria</h2>
-      <p>Despesas em "Sem categoria", de qualquer mês, de lojas que você já classificou em outro lançamento. Só muda o que estiver marcado.</p>
+      <p>Despesas de qualquer mês, pelo que você já escolheu para a mesma loja. As que já têm outra categoria vêm desmarcadas. Só muda o que estiver marcado.</p>
     </header>
     <div id="semcat-lista"></div>
     <p class="field-error m-0" id="err-semcat" role="alert"></p>
@@ -5500,6 +5501,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       db.lancamentos = (grupoEditado
         ? prevLancs.filter(x => !(x.parcela && (x.parcela.grupo === grupoEditado || (x.parcela.grupo === grupoEditado + "e" && x.pessoaId && x.divisao))))
         : prevLancs).concat(novas, dela);
+      const trocouG = trocouCatLoja(antigas[0], desc, catId);
       if (!save()) {
         db.lancamentos = prevLancs;
         $("#err-lanc-parc-total").textContent = grupoEditado
@@ -5512,6 +5514,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       $("#filtro-mes").value = ym;
       $("#dlg-lanc").close();
       renderAll();
+      if (trocouG) setTimeout(() => abrirSugestoesCat(nomeLoja(desc)), 250);
       toast(grupoEditado ? `Compra parcelada atualizada: ${novas.length} parcelas.` : `${n} parcelas registradas com sucesso.`);
       editingGroupId = null;
       editingLancId = null;
@@ -5556,6 +5559,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       db.lancamentos.push(novaL);
       if (dividir) db.lancamentos.push(parteDela(novaL));
     }
+    const trocou = trocouCatLoja(editingLancId ? prevLancs.find(x => x.id === editingLancId) : null, desc, catId);
     if (!save()) {
       db.lancamentos = prevLancs;
       $("#err-lanc-valor").textContent = "Não foi possível gravar a despesa. Verifique o espaço do navegador e tente novamente.";
@@ -5568,6 +5572,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     renderAll();
     const eraNova = !editingLancId;
     const antigaCat = editingLancId ? (prevLancs.find(x => x.id === editingLancId) || {}).catId : "";
+    if (trocou) setTimeout(() => abrirSugestoesCat(nomeLoja(desc)), 250);
     if (antigaCat === SEM_CAT_ID && catId && catId !== SEM_CAT_ID) {
       const k = chaveLoja(desc), novaCat = db.categorias.find(c => c.id === catId);
       const iguais = k ? db.lancamentos.filter(x => x.tipo === "despesa" && x.catId === SEM_CAT_ID && chaveLoja(x.desc) === k) : [];
@@ -6591,6 +6596,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       return dividirF(r, l);
     });
     pcGuardarLojas(ativos.filter(r => r.pc));
+    ativos.filter(r => r.kind === "lanc" && r.tipo === "despesa" && r.id).forEach(r => trocouCatLoja(antes.find(x => x.id === r.id), limparDescricao(r.desc), r.catId));
     const usadosP = new Set(ativos.map(r => r.puladoId).filter(Boolean));
     const antesP = db.pulados;
     const faturas = antesF.filter(f => !remover.has(f.id)).map(f => {
@@ -8305,6 +8311,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       return x;
     });
     hist.pulados = pul.length;
+    sel.filter(r => r.catManual && r.tipo === "despesa").forEach(r => lembrarCatLoja(r.desc, r.catId));
     if (!todos.length && pul.length) { const dp = pul.map(x => x.data).sort(); hist.de = dp[0]; hist.ate = dp[dp.length - 1]; }
     const antes = db.lancamentos.slice(), antesF = db.faturas.slice(), antesH = db.importacoes.slice(), antesP = db.pulados.slice(), antesT = db.transfs.slice(), antesY = db.rendimentos.slice();
     // Parcelas previstas com centavos diferentes do banco: ficam com o valor do banco (Desfazer volta o valor previsto).
@@ -8336,9 +8343,9 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (nPcImp) res.append(el("p", "text-sm m-0", `${nPcImp} linha(s) ficaram "por conta de" outra pessoa ou do trabalho: elas estão na aba Pessoas (as do trabalho só como histórico). O total da fatura continua o mesmo.`));
     if (nSalario) res.append(el("p", "text-sm m-0", `${nSalario} salário(s) com data até o dia 10 entraram com o mês anterior como referência. Para mudar, edite a receita.`));
     if (imp.nSemCat) res.append(el("p", "text-sm m-0", `${imp.nSemCat} foram para "Sem categoria". Classifique quando puder: no Resumo aparece o aviso com o atalho.`));
-    const nSug = sugestoesSemCat().reduce((t, g) => t + g.itens.length, 0);
-    if (nSug) res.append(el("div", "row gap-2 items-center flex-wrap", el("span", "text-sm", `${nSug} despesa(s) em "Sem categoria", contando outras faturas, são de lojas que você já classificou.`),
-      btnPat("Ver sugestões", "outline", abrirSugestoesSemCat)));
+    const nSug = sugestoesCat().reduce((t, g) => t + g.itens.length, 0);
+    if (nSug) res.append(el("div", "row gap-2 items-center flex-wrap", el("span", "text-sm", `${nSug} despesa(s), contando outras faturas, têm sugestão de categoria pelo que você já classificou.`),
+      btnPat("Ver sugestões", "outline", () => abrirSugestoesCat())));
     if (nGrupos) res.append(el("p", "text-sm m-0", `${nGrupos} compra(s) parcelada(s) criada(s), com ${parcNovos.length - nGrupos} parcela(s) prevista(s) nas próximas faturas.`));
     if (cart && imp.fatura && imp.fatura.total != null && imp.fatura.fim) {
       const k = cartaoOf(cart.id), mf = mesFatura(k, vesperaISO(imp.fatura.fim));
@@ -9660,46 +9667,102 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   function renderSemCat() {
     const box = $("#semcat-aviso"); if (!box) return;
     const ls = db.lancamentos.filter(l => l.tipo === "despesa" && l.catId === SEM_CAT_ID);
-    box.hidden = !ls.length;
-    if (!ls.length) return;
+    const n = sugestoesCat().reduce((t, g) => t + g.itens.length, 0), bt = $("#semcat-sug");
+    bt.hidden = !n; bt.textContent = `Ver sugestões (${n})`;
+    box.hidden = !ls.length && !n;
+    $("#semcat-ver").hidden = !ls.length;
+    if (!ls.length) { $("#semcat-aviso-t").textContent = `${n} despesa(s) estão numa categoria diferente da sua escolha mais recente para a mesma loja.`; return; }
     const tot = ls.reduce((s, l) => s + (Number(l.cents) || 0), 0);
     const lojas = new Set(ls.map(l => chaveLoja(l.desc))).size;
     $("#semcat-aviso-t").textContent = `${ls.length} despesa(s) em "Sem categoria" (${fmtBRL(tot)}, de ${lojas} loja(s), somando todos os meses). Elas já contam nos totais; dê um destino quando puder.`;
-    const n = sugestoesSemCat().reduce((t, g) => t + g.itens.length, 0), bt = $("#semcat-sug");
-    bt.hidden = !n; bt.textContent = `Ver sugestões (${n})`;
   }
-  // Despesas em "Sem categoria" de lojas já classificadas em outro lançamento, agrupadas por loja e categoria sugerida.
-  // Só usa o que a pessoa classificou (histórico), sem regras nem palpites. "parecida" = só a 1ª palavra da loja bate.
-  function sugestoesSemCat() {
-    const sem = db.lancamentos.filter(l => l.tipo === "despesa" && !l.pessoaId && l.catId === SEM_CAT_ID);
-    if (!sem.length) return [];
-    const historico = montarHistorico(), grupos = new Map();
-    sem.forEach(l => {
-      const exata = historico.achar("despesa", l.desc, ["k3", "k2"]), h = exata || historico.achar("despesa", l.desc, ["k1"]);
-      const cat = h && db.categorias.find(c => c.id === h.catId && c.tipo === "despesa");
-      if (!cat) return;
-      const k = [chaveLoja(l.desc), cat.id, !!exata].join("|");
-      if (!grupos.has(k)) grupos.set(k, { loja: String(l.desc || "").replace(RE_PARC, "$1").trim(), catId: cat.id, parecida: !exata, itens: [] });
-      grupos.get(k).itens.push(l);
+  // Sugestões de categoria para despesas já lançadas, agrupadas por loja, categoria atual e categoria sugerida:
+  //   a) em "Sem categoria", de lojas já classificadas em outro lançamento ("parecida" = só a 1ª palavra da loja bate);
+  //   b) com outra categoria, quando a escolha mais nova para a mesma loja (nome igual) é diferente.
+  // A escolha mais nova é a feita à mão (db.config.lojaCat) ou, sem ela, a da compra mais recente.
+  // "Manter como está" guarda a loja em db.config.semSugestao, até a escolha mudar de novo.
+  const nomeLoja = (d) => impNorm(String(d || "").replace(RE_PARC, "$1")).replace(/\d+/g, " ").replace(/\s+/g, " ").trim();
+  function lembrarCatLoja(desc, catId) {
+    const k = nomeLoja(desc);
+    if (!k || !catId || catId === SEM_CAT_ID || ehEspecial(catId) || !db.categorias.some(c => c.id === catId && c.tipo === "despesa")) return;
+    db.config = Object.assign({}, db.config, { lojaCat: Object.assign({}, db.config.lojaCat, { [k]: catId }) });
+  }
+  // Depois de editar uma despesa: guarda a escolha e diz se ela trocou uma categoria que já existia.
+  function trocouCatLoja(antes, desc, catId) {
+    if (!antes || !catId || antes.catId === catId) return false;
+    lembrarCatLoja(desc, catId);
+    return !!antes.catId && antes.catId !== SEM_CAT_ID && catId !== SEM_CAT_ID;
+  }
+  function escolhasPorLoja() {
+    const lojas = new Map(), mao = db.config.lojaCat || {}, despesa = new Set(db.categorias.filter(c => c.tipo === "despesa").map(c => c.id));
+    db.lancamentos.forEach(l => {
+      if (l.tipo !== "despesa" || l.pessoaId || l.catId === SEM_CAT_ID || !despesa.has(l.catId)) return;
+      const k = nomeLoja(l.desc); if (!k) return;
+      if (!lojas.has(k)) lojas.set(k, []);
+      lojas.get(k).push(l);
     });
-    return [...grupos.values()].sort((a, b) => a.parecida - b.parecida || b.itens.length - a.itens.length || a.loja.localeCompare(b.loja));
+    const escolhas = new Map(Object.entries(mao).filter(([, c]) => despesa.has(c)));
+    lojas.forEach((ls, k) => {
+      if (escolhas.has(k)) return;
+      const nova = ls.reduce((a, l) => (dataCompraL(l) > dataCompraL(a) ? l : a)), ym = normDateMonth(dataCompraL(nova));
+      // Duas categorias no mesmo mês: a mistura é de propósito, então não há uma escolha mais nova.
+      if (!ls.some(l => l.catId !== nova.catId && normDateMonth(dataCompraL(l)) === ym)) escolhas.set(k, nova.catId);
+    });
+    return { lojas, escolhas };
   }
-  function abrirSugestoesSemCat() {
-    const linhas = sugestoesSemCat().map(g => {
+  function sugestoesCat() {
+    const sem = db.lancamentos.filter(l => l.tipo === "despesa" && !l.pessoaId && l.catId === SEM_CAT_ID);
+    const { lojas, escolhas } = escolhasPorLoja(), manter = db.config.semSugestao || {}, grupos = new Map();
+    const por = (l, catId, parecida) => {
+      const k = [nomeLoja(l.desc), l.catId, catId, parecida].join("|");
+      if (!grupos.has(k)) grupos.set(k, { loja: String(l.desc || "").replace(RE_PARC, "$1").trim(), chave: nomeLoja(l.desc), atual: l.catId === SEM_CAT_ID ? "" : l.catId, catId, parecida, itens: [] });
+      grupos.get(k).itens.push(l);
+    };
+    const historico = sem.length ? montarHistorico() : null;
+    sem.forEach(l => {
+      const nova = escolhas.get(nomeLoja(l.desc)), exata = nova ? { catId: nova } : historico.achar("despesa", l.desc, ["k3", "k2"]);
+      const h = exata || historico.achar("despesa", l.desc, ["k1"]);
+      if (h && db.categorias.some(c => c.id === h.catId && c.tipo === "despesa")) por(l, h.catId, !exata);
+    });
+    lojas.forEach((ls, k) => {
+      const nova = escolhas.get(k);
+      if (nova && manter[k] !== nova) ls.forEach(l => { if (l.catId !== nova) por(l, nova, false); });
+    });
+    return [...grupos.values()].sort((a, b) => !!a.atual - !!b.atual || a.parecida - b.parecida || b.itens.length - a.itens.length || a.loja.localeCompare(b.loja));
+  }
+  function abrirSugestoesCat(soLoja) {
+    const nomeCat = (id, outra) => {
+      const c = db.categorias.find(x => x.id === id) || { nome: "Categoria removida" }, o = db.categorias.find(x => x.id === outra), g = grupoOf(c);
+      return o && normName(o.nome) === normName(c.nome) && g ? `${c.nome} (${nomeGrupoLongo(g)})` : c.nome;
+    };
+    const linhas = sugestoesCat().filter(g => !soLoja || g.chave === soLoja).map(g => {
       const ck = el("input"), sel = el("select", "input");
-      ck.type = "checkbox"; ck.checked = !g.parecida; ck.id = "semcat-" + g.itens[0].id;
+      ck.type = "checkbox"; ck.checked = !g.parecida && !g.atual; ck.id = "semcat-" + g.itens[0].id;
       sel.setAttribute("aria-label", "Categoria para " + g.loja);
       catOptions(sel, "despesa", g.catId);
       [...sel.options].filter(o => !o.value || o.value === SEM_CAT_ID).forEach(o => o.remove());
       sel.value = g.catId;
       const meses = [...new Set(g.itens.map(l => normDateMonth(l.data)))].sort().map(monthLabel).join(", ");
       const rot = el("label", "text-sm", el("b", "", g.loja), " ", g.parecida ? el("span", "pes-tag", "loja parecida") : "",
-        el("div", "text-xs muted", `${g.itens.length} despesa(s) · ${fmtBRL(g.itens.reduce((t, l) => t + (Number(l.cents) || 0), 0))} · ${meses}`));
+        el("div", "text-xs muted", `${g.itens.length} despesa(s) · ${fmtBRL(g.itens.reduce((t, l) => t + (Number(l.cents) || 0), 0))} · ${meses}`),
+        g.atual ? el("div", "text-xs", "Hoje em ", el("b", "", nomeCat(g.atual, g.catId)), " · sugestão: ", el("b", "", nomeCat(g.catId, g.atual))) : "");
       rot.htmlFor = ck.id;
       sel.addEventListener("change", () => { ck.checked = true; contar(); });
       ck.addEventListener("change", () => contar());
-      return { ids: new Set(g.itens.map(l => l.id)), ck, sel, no: el("div", "semcat-linha", ck, rot, sel) };
+      const x = { ids: new Set(g.itens.map(l => l.id)), ck, sel, no: el("div", "semcat-linha", ck, rot, sel) };
+      if (g.atual) x.no.append(btnPat("Manter como está", "ghost", () => {
+        const antes = db.config;
+        db.config = Object.assign({}, antes, { semSugestao: Object.assign({}, antes.semSugestao, { [g.chave]: g.catId }) });
+        if (!save()) { db.config = antes; $("#err-semcat").textContent = "Não foi possível salvar. Tente novamente."; return; }
+        renderAll();
+        linhas.filter(y => y.manter === g.chave).forEach(y => { y.ck.checked = false; y.no.remove(); });
+        if (!$("#semcat-lista").children.length) $("#dlg-semcat").close();
+        contar();
+      }));
+      x.manter = g.atual ? g.chave : "";
+      return x;
     });
+    if (!linhas.length) return;
     const bt = $("#semcat-aplicar");
     const contar = () => {
       const n = linhas.reduce((t, x) => t + (x.ck.checked ? x.ids.size : 0), 0);
@@ -9710,7 +9773,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       linhas.filter(x => x.ck.checked).forEach(x => x.ids.forEach(id => nova.set(id, db.categorias.find(c => c.id === x.sel.value))));
       db.lancamentos = antes.map(l => {
         const c = nova.get(l.id);
-        if (!c || l.catId !== SEM_CAT_ID) return l;
+        if (!c) return l;
         const y = Object.assign({}, l, { catId: c.id });
         if (c.budgetDefault) y.budget = c.budgetDefault; else delete y.budget;
         return y;
@@ -9725,7 +9788,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     contar();
     $("#dlg-semcat").showModal();
   }
-  $("#semcat-sug").addEventListener("click", abrirSugestoesSemCat);
+  $("#semcat-sug").addEventListener("click", () => abrirSugestoesCat());
   $("#semcat-ver").addEventListener("click", () => {
     const tab = document.querySelector('.nav-tab[data-view="lancamentos"]'); if (tab) tab.click();
     $("#filtro-grupo").value = "todos"; $("#filtro-conta").value = "todas"; $("#filtro-busca").value = ""; refreshListFilters();

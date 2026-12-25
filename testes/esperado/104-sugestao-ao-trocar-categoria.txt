@@ -1,0 +1,12 @@
+AVISO 1 despesa(s) estão numa categoria diferente da sua escolha mais recente para a mesma loja. Ver sugestões (1)
+ok   só a loja que mudou aparece
+ok   mostra a atual e a nova
+ok   vem desmarcada
+ok   manter como está tira a sugestão
+ok   vem preenchida com a antiga
+ok   importar não muda as antigas
+ok   troca só o confirmado
+ok   editar abre a sugestão só dessa loja
+ok   fechar não muda nada
+ok   a sugestão continua no Resumo
+ERRS []

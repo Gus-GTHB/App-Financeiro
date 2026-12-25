@@ -1,5 +1,5 @@
 ok   sem nada classificado, não há sugestão
-RESULTADO 5 lançamento(s) importado(s) para a fatura Nubank. 2 foram para "Sem categoria". Classifique quando puder: no Resumo aparece o aviso com o atalho. 3 despesa(s) em "Sem categoria", contando outras faturas, são de lojas que você já classificou. Ver sugestões 1 compra(s) parcelada(s) criada(s), com 2 parcela(s) prevista(s) nas próximas faturas. Fatura conferida: o banco e o app mostram R$ 315,00 na fatura que vence em dezembro de 2026.
+RESULTADO 5 lançamento(s) importado(s) para a fatura Nubank. 2 foram para "Sem categoria". Classifique quando puder: no Resumo aparece o aviso com o atalho. 3 despesa(s), contando outras faturas, têm sugestão de categoria pelo que você já classificou. Ver sugestões 1 compra(s) parcelada(s) criada(s), com 2 parcela(s) prevista(s) nas próximas faturas. Fatura conferida: o banco e o app mostram R$ 315,00 na fatura que vence em dezembro de 2026.
 ok   importar não muda as antigas
 LISTA [
   'Zyqx Comercio Ltda\n' +
