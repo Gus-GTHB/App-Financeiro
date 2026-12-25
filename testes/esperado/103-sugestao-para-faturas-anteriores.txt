@@ -1,0 +1,16 @@
+ok   sem nada classificado, não há sugestão
+RESULTADO 5 lançamento(s) importado(s) para a fatura Nubank. 2 foram para "Sem categoria". Classifique quando puder: no Resumo aparece o aviso com o atalho. 3 despesa(s), contando outras faturas, têm sugestão de categoria pelo que você já classificou. Ver sugestões 1 compra(s) parcelada(s) criada(s), com 2 parcela(s) prevista(s) nas próximas faturas. Fatura conferida: o banco e o app mostram R$ 315,00 na fatura que vence em dezembro de 2026.
+ok   importar não muda as antigas
+LISTA [
+  'Zyqx Comercio Ltda\n' +
+    '2 despesa(s) · R$ 20,00 · setembro de 2026, outubro de 2026',
+  'Zyqx Outra Filial loja parecida\n1 despesa(s) · R$ 10,00 · outubro de 2026'
+]
+ok   aviso do Resumo conta as sugestões
+ok   mesma loja vem marcada, com a categoria
+ok   loja parecida vem desmarcada
+ok   desconhecida não aparece
+ok   classifica só o que estava marcado
+ok   desfazer volta tudo
+ok   cabe no celular
+ERRS []

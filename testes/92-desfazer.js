@@ -47,6 +47,7 @@ const { chromium, APP } = require("./apoio");
   let d = await ler();
   ok("desfazer devolve na mesma ordem", d.lancamentos.map((l) => l.id).join() === "a,b");
   await acao("Beta", "Editar");
+  await p.waitForTimeout(80);
   await p.fill("#lanc-valor", "99,00");
   await p.click("#form-lanc [type=submit]");
   await p.waitForTimeout(300);
