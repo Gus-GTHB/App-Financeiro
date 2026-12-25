@@ -6,7 +6,7 @@ Nova 05/12/2026 | Pix - Recebido · Ciclano | + R$ 200,00 | Outras Receitas | -
 Nova 10/12/2026 | Pagto conta luz ENEL | − R$ 120,00 | Luz | Não informado
 == inter.csv: CSV do Banco Inter: 3 transação(ões) de 15/12/2026 a 17/12/2026.Categorias: sugeri 1 de 2 despesa(s) (1 por palavras certeiras, como posto e iFood). 1 ficaram sem sugestão: entram em "Sem categoria" para você classificar quando puder (o total continua batendo). Confira antes de importar, principalmente os palpites. Quando você troca a categoria de uma linha, as da mesma loja mudam junto, e da próxima vez o app já sabe.
 Nova 17/12/2026 | Pix enviado · FULANO DE TAL | − R$ 1.250,00 | Escolha a categoria… | Pix
-Nova 16/12/2026 | Compra no debito · IFOOD *RESTAURANTE | − R$ 45,90 | Bares e Restaurantes | Débito
+Nova 16/12/2026 | Compra no debito · IFOOD *RESTAURANTE | − R$ 45,90 | Delivery | Débito
 Nova 15/12/2026 | Pix recebido · EMPRESA X | + R$ 5.045,90 | Outras Receitas | -
 == inter.ofx: OFX do Banco Inter: 2 transação(ões) de 17/12/2026 a 17/12/2026. 1 parece(m) já estar no app e ficou(aram) desmarcada(s).Categorias: sugeri 0 de 1 despesa(s). 1 ficaram sem sugestão: entram em "Sem categoria" para você classificar quando puder (o total continua batendo). Confira antes de importar, principalmente os palpites. Quando você troca a categoria de uma linha, as da mesma loja mudam junto, e da próxima vez o app já sabe.
 Nova 17/12/2026 | Pix enviado: FULANO DE TAL | − R$ 1.250,00 | Escolha a categoria… | Pix
