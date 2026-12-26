@@ -1,0 +1,33 @@
+   Selic 12,50% IPCA 4,10% | Selic: 12,50% ao ano, desde 05/11/2026 IPCA: 4,10% em 12 meses até novembro de 2026 (no mês: -0,05%) Banco Central, conferido em 23/12/2026
+ok   aparece no topo
+ok   continua nas outras abas
+   Selic 12,00% IPCA 4,10% | Selic: 12,00% ao ano, desde 24/12/2026 IPCA: 4,10% em 12 meses até novembro de 2026 (no mês: -0,05%) Banco Central, conferido em 24/12/2026
+ok   valor novo entra sem recarregar
+ok   dado estragado não troca o que está na tela
+ok   não entra nos dados da pessoa
+   Selic 12,50% IPCA 4,10% Dólar 5,43 Euro 6,10 cotação 23/12 | Selic: 12,50% ao ano, desde 05/11/2026 IPCA: 4,10% em 12 meses até novembro de 2026 (no mês: -0,05%) Banco Central, conferido em 23/12/2026 Dólar: 5,4321 reais (24/12/2026 às 13:29) Euro: 6,1000 reais (23/12/2026 às 17:59) Franco suíço: 7,0100 reais (24/12/2026 às 13:29) Dólar can.: 4,1200 reais (24/12/2026 às 13:29) Dólar aus.: 3,7800 reais (24/12/2026 às 13:29) Iene: 0,0361 reais (24/12/2026 às 13:29) Cotação de venda (PTAX) do Banco Central, conferida em 24/12/2026 às 13:30
+ok   Selic e IPCA ficam, com dólar e euro ao lado
+ok   cada moeda com a bandeira
+ok   cotação estragada fica de fora
+   Selic 12,50% IPCA 4,10% Dólar 5,43 Iene 0,0361 cotação 13:29
+ok   só cotações de hoje: mostra a hora
+   Selic 12,50% IPCA 4,10% Dólar 5,43 Iene 0,0361 Dólar can. 4,12 cotação 13:29
+   Selic 12,50% IPCA 4,10% Dólar can. 4,12 Iene 0,0361 Dólar 5,43 cotação 13:29
+ok   repetida troca de lugar
+ok   sem moedas: Selic e IPCA continuam
+   Selic 12,50% IPCA 4,10% ⚠ | Selic: 12,50% ao ano, desde 05/11/2026 IPCA: 4,10% em 12 meses até novembro de 2026 (no mês: -0,05%) Selic e IPCA sem atualização desde 10/12/2026
+ok   parado há dias: avisa
+ok   sem valor gravado: não aparece
+ok   erro ao ler: não aparece
+ok   fora do Claude: não aparece
+ok   celular em pé: cabe
+ok   celular em pé, com aviso: cabe
+ok   celular médio: cabe
+ok   celular médio, com aviso: cabe
+ok   celular estreito: cabe
+ok   celular estreito, com aviso: cabe
+ok   celular deitado: cabe
+ok   celular deitado, com aviso: cabe
+ok   celular deitado pequeno: cabe
+ok   celular deitado pequeno, com aviso: cabe
+erros: nenhum

@@ -895,6 +895,43 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   main .period-controls { margin-bottom:.6rem; }
 }
 </style>
+<style id="indices-topo">
+/* Índices e cotações na barra do topo, ao lado do olho. Os detalhes abrem ao tocar. */
+.app-header .indices { margin-left: .5rem; padding: .2rem .7rem; height: auto; gap: .5rem; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; position: relative; }
+.app-header .indices[hidden], .indices [hidden] { display: none; }
+.app-header .indices:hover { background: #e2e8f0; color: #0f172a; filter: none; }
+:root[data-mode="dark"] .app-header .indices:hover { background: #334155; color: #f8fafc; }
+.app-header:has(#indices:not([hidden])) .stack { flex: 1 1 18rem; }
+/* Cada item: nome em cima, valor embaixo, um ao lado do outro. */
+#ind-itens { display: inline-flex; gap: .85rem; }
+.ind-item { display: grid; justify-items: start; line-height: 1.25; font-size: .72rem; }
+.ind-item b { font-size: .82rem; }
+.ind-nome { display: inline-flex; align-items: center; gap: .25rem; }
+.ind-hora { opacity: .75; }
+.bandeira { width: 1.05rem; height: .7rem; border-radius: 2px; flex: none; box-shadow: 0 0 0 1px rgba(100, 116, 139, .35); }
+.ind-moeda { display: flex; align-items: center; gap: .45rem; }
+.ind-lugares { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.ind-lugares label { display: grid; gap: .2rem; font-size: .75rem; min-width: 0; }
+@media (max-width: 640px) {
+  .app-header:has(#indices:not([hidden])) .shell-container::before { content: ""; order: 5; flex: 0 0 100%; } /* sempre na linha de baixo */
+  .app-header .indices { order: 5; flex: 0 0 100%; margin: 0; padding: .15rem .5rem; }
+  #ind-itens { flex: 1 1 auto; justify-content: space-between; gap: .3rem; }
+  .ind-item { font-size: .66rem; }
+  .ind-item b { font-size: .74rem; }
+}
+@media (max-width: 350px) { .app-header .indices .bandeira { width: .8rem; height: .54rem; } .ind-item { font-size: .6rem; } .ind-item b { font-size: .68rem; } .ind-hora { display: none; } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .app-header .btn.indices { order: 4; margin: 0; padding: 0 .4rem; }
+  #ind-itens { gap: .5rem; }
+  .ind-item { font-size: .58rem; line-height: 1.2; }
+  .ind-item b { font-size: .64rem; }
+  .ind-hora { display: none; }
+  .app-header .indices .bandeira { width: .8rem; height: .54rem; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 760px) {
+  .app-header:has(#indices:not([hidden])) .stack > .row { display: none; } /* sem o título, sobra lugar para as abas */
+}
+</style>
 <style id="botoes-neutros">
 /* MVP 55: Caixa/Competência, Diluir e Analisar mês em cinza neutro (opção B); passar o mouse nas opções não selecionadas fica cinza, sem vermelho */
 .mode-switch:not([data-flow]) button[aria-pressed="true"], .mode-switch:not([data-flow]) button[aria-pressed="true"]:hover { background: #1e293b; color: #fff; font-weight: 600; filter: none; }
@@ -913,6 +950,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       <span class="theme-label" id="theme-label">Modo noturno</span>
     </button>
     <button type="button" class="btn olho no-print" data-variant="outline" data-size="sm" data-olho id="btn-olho" style="margin-left:.5rem"></button>
+    <button type="button" class="btn indices no-print" data-variant="outline" data-size="sm" id="indices" aria-haspopup="dialog" hidden><span id="ind-itens"></span><span id="ind-velho" aria-hidden="true" hidden>⚠</span></button>
     <button type="button" class="btn no-print" data-variant="outline" data-size="sm" id="btn-cores" style="margin-right:auto;margin-left:.5rem">Cores</button>
     <div class="stack gap-1">
       <span class="pill-storage" id="storage-pill">🔒 Dados salvos apenas neste navegador/dispositivo</span>
@@ -1791,6 +1829,17 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   </form>
 </dialog>
 
+<dialog id="dlg-indices" class="dialog" aria-labelledby="dlg-indices-t">
+  <div>
+    <header><h2 id="dlg-indices-t">Índices e cotações</h2></header>
+    <section class="stack gap-2 mt-3" id="ind-det"></section>
+    <section class="mt-4">
+      <p class="m-0 mb-2 text-sm font-semibold">Moedas na barra do topo (até 3)</p>
+      <div class="ind-lugares" id="ind-lugares"></div>
+    </section>
+    <footer class="row justify-end mt-4"><button type="button" class="btn" data-variant="outline" data-dialog-close>Fechar</button></footer>
+  </div>
+</dialog>
 <dialog class="dialog" id="dlg-cores">
   <div>
     <header>
@@ -2997,6 +3046,121 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       .catch(() => { /* tenta na próxima mudança */ })
       .finally(() => { nuvem.gravando = false; if (nuvem.denovo) gravarNuvem(); });
   }
+  // ----- Índices e cotações na barra do topo -----
+  // A página não alcança a internet dentro do Claude: tarefas agendadas leem as fontes e gravam no banco do Artifact.
+  //   indices/atual:    {conferidoEm "AAAA-MM-DD", selic {valor, desde}, ipca {acum12, mes, ref "AAAA-MM"}}
+  //   indices/cotacoes: {atualizadoEm ISO, moedas {USD: {valor: reais por 1 unidade, em: ISO da cotação}, ...}}
+  // Não são dados da pessoa: ficam fora do db e do backup. Só a escolha das 3 moedas fica em db.config.moedasTopo.
+  const INDICES_DIAS = 4;
+  const MOEDAS_TOPO = [["USD", "Dólar", 2], ["EUR", "Euro", 2], ["GBP", "Libra", 2], ["CHF", "Franco suíço", 2], ["CAD", "Dólar can.", 2], ["AUD", "Dólar aus.", 2], ["JPY", "Iene", 4]];
+  const MOEDAS_PADRAO = ["USD", "EUR", "GBP"];
+  const moedaNome = (k) => (MOEDAS_TOPO.find(m => m[0] === k) || [])[1] || "";
+  // Bandeiras desenhadas: o Windows não mostra as de emoji.
+  const estrela = (x, y, e, cor = "#fc0") => `<path d="M0-3 .7-1 2.9-.9 1.1.4 1.8 2.4 0 1.2-1.8 2.4-1.1.4-2.9-.9-.7-1Z" fill="${cor}" transform="translate(${x} ${y}) scale(${e})"/>`;
+  const faixa = (cor, y, h) => `<path fill="${cor}" d="M0 ${y}h30v${h}H0z"/>`;
+  const BANDEIRAS = {
+    USD: faixa("#fff", 0, 20) + [0, 4, 8, 12, 16].map(y => faixa("#b22234", y, 2.2)).join("") + '<path fill="#3c3b6e" d="M0 0h13v10.2H0z"/>' + [2.5, 6.5, 10.5].flatMap(x => [2.6, 7.4].map(y => `<circle cx="${x}" cy="${y}" r="1" fill="#fff"/>`)).join(""),
+    EUR: faixa("#039", 0, 20) + [...Array(12)].map((_, i) => estrela((15 + 6.5 * Math.sin(i * Math.PI / 6)).toFixed(1), (10 - 6.5 * Math.cos(i * Math.PI / 6)).toFixed(1), .45)).join(""),
+    GBP: faixa("#012169", 0, 20) + '<path d="M0 0 30 20M30 0 0 20" stroke="#fff" stroke-width="4"/><path d="M0 0 30 20M30 0 0 20" stroke="#c8102e" stroke-width="1.6"/><path d="M15 0v20M0 10h30" stroke="#fff" stroke-width="6.6"/><path d="M15 0v20M0 10h30" stroke="#c8102e" stroke-width="4"/>',
+    CHF: faixa("#da291c", 0, 20) + '<path d="M15 4v12M9 10h12" stroke="#fff" stroke-width="4"/>',
+    JPY: faixa("#fff", 0, 20) + '<circle cx="15" cy="10" r="6" fill="#bc002d"/>',
+    CAD: faixa("#fff", 0, 20) + '<path fill="#d80621" d="M0 0h7.5v20H0zM22.5 0H30v20h-7.5zM15 3l1.5 2.8 1.6-.8-.6 4 2-1.9.5 1.2 2-.3-.8 2.2 1 .8-3.6 2.8.4 1.4-3.6-.5V17h-.8v-2.3l-3.6.5.4-1.4-3.6-2.8 1-.8L8 8l2 .3.5-1.2 2 1.9-.6-4 1.6.8Z"/>',
+    AUD: faixa("#00008b", 0, 20) + '<path d="M0 0l15 10M15 0 0 10" stroke="#fff" stroke-width="2"/><path d="M7.5 0v10M0 5h15" stroke="#fff" stroke-width="3.4"/><path d="M7.5 0v10M0 5h15" stroke="#e4002b" stroke-width="2"/>' + [[7.5, 15, 1], [23, 3.5, .6], [19.5, 8.5, .6], [26.5, 7.5, .6], [23, 16, .6]].map(([x, y, e]) => estrela(x, y, e, "#fff")).join("")
+  };
+  function bandeira(k) {
+    const t = document.createElement("template");
+    t.innerHTML = `<svg class="bandeira" viewBox="0 0 30 20" preserveAspectRatio="none" aria-hidden="true">${BANDEIRAS[k]}</svg>`;
+    return t.content.firstChild;
+  }
+  let indices = null, cotacoes = null;
+  const numEntre = (v, min, max) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+  const pctBR = (v) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%";
+  function lerIndices(d) {
+    const dia = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ""));
+    const s = d && d.selic, i = d && d.ipca;
+    if (!s || !i || !dia(d.conferidoEm) || !numEntre(s.valor, 0, 100) || !dia(s.desde)) return null;
+    if (!numEntre(i.acum12, -20, 200) || !numEntre(i.mes, -20, 100) || !/^\d{4}-\d{2}$/.test(String(i.ref || ""))) return null;
+    return d;
+  }
+  function lerCotacoes(d) {
+    const hora = (v) => typeof v === "string" && Number.isFinite(Date.parse(v));
+    if (!d || !hora(d.atualizadoEm) || !d.moedas) return null;
+    const moedas = {};
+    MOEDAS_TOPO.forEach(([k]) => { const m = d.moedas[k]; if (m && numEntre(m.valor, 1e-6, 1e8) && hora(m.em)) moedas[k] = { valor: m.valor, em: m.em }; });
+    return Object.keys(moedas).length ? { atualizadoEm: d.atualizadoEm, moedas } : null;
+  }
+  const moedasEscolhidas = () => MOEDAS_PADRAO.map((p, i) => { const t = db.config && db.config.moedasTopo, k = Array.isArray(t) ? t[i] : p; return moedaNome(k) ? k : ""; });
+  // Dia e hora no relógio de quem olha: "17:59" se foi hoje, "24/12" se foi antes.
+  function quandoCot(iso) {
+    const d = new Date(iso), p = (n) => String(n).padStart(2, "0"), hora = `${p(d.getHours())}:${p(d.getMinutes())}`;
+    const dia = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    return { dia, curto: dia === todayISO() ? hora : fmtDate(dia).slice(0, 5), longo: `${fmtDate(dia)} às ${hora}` };
+  }
+  function renderIndices() {
+    const cx = $("#indices");
+    cx.hidden = !indices && !cotacoes;
+    if (cx.hidden) return;
+    const itens = [], det = [], limite = maisDias(todayISO(), -INDICES_DIAS);
+    const linha = (t, tipo) => el("p", tipo === "velho" ? "m-0 text-sm font-semibold" : tipo ? "m-0 mb-2 text-xs muted" : "m-0 text-sm", t);
+    const item = (nome, valor, k) => el("span", "ind-item", el("span", "ind-nome", ...(k ? [bandeira(k)] : []), nome), el("b", "", valor));
+    let velho = false;
+    if (indices) {
+      const { selic, ipca, conferidoEm } = indices, parou = conferidoEm < limite;
+      itens.push(item("Selic", pctBR(selic.valor)), item("IPCA", pctBR(ipca.acum12)));
+      det.push(linha(`Selic: ${pctBR(selic.valor)} ao ano, desde ${fmtDate(selic.desde)}`),
+        linha(`IPCA: ${pctBR(ipca.acum12)} em 12 meses até ${monthLabel(ipca.ref)} (no mês: ${pctBR(ipca.mes)})`),
+        parou ? linha(`Selic e IPCA sem atualização desde ${fmtDate(conferidoEm)}`, "velho") : linha(`Banco Central, conferido em ${fmtDate(conferidoEm)}`, "fonte"));
+      velho = parou;
+    }
+    if (cotacoes) {
+      const conf = quandoCot(cotacoes.atualizadoEm), parou = conf.dia < limite;
+      const num = (v, casas) => v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+      const casasDe = (k) => MOEDAS_TOPO.find(m => m[0] === k)[2];
+      const escolhidas = moedasEscolhidas().filter(k => cotacoes.moedas[k]);
+      escolhidas.forEach(k => itens.push(item(moedaNome(k), num(cotacoes.moedas[k].valor, casasDe(k)), k)));
+      if (escolhidas.length) {
+        // Uma hora só para as moedas da barra: a da cotação mais antiga.
+        const q = quandoCot(escolhidas.map(k => cotacoes.moedas[k].em).sort((a, b) => Date.parse(a) - Date.parse(b))[0]);
+        itens.push(el("span", "ind-item ind-hora", el("span", "", "cotação"), el("span", "", q.curto)));
+        if (parou) velho = true;
+      }
+      MOEDAS_TOPO.forEach(([k, nome, casas]) => {
+        const m = cotacoes.moedas[k];
+        if (m) { const p = linha(`${nome}: ${num(m.valor, 4)} reais (${quandoCot(m.em).longo})`); p.classList.add("ind-moeda"); p.prepend(bandeira(k)); det.push(p); }
+      });
+      det.push(parou ? linha(`Cotações sem atualização desde ${conf.longo}`, "velho") : linha(`Cotação de venda (PTAX) do Banco Central, conferida em ${conf.longo}`, "fonte"));
+    }
+    $("#ind-itens").replaceChildren(...(itens.length ? itens : ["Cotações"]));
+    $("#ind-velho").hidden = !velho;
+    cx.title = det.map(p => p.textContent).join("\n");
+    cx.setAttribute("aria-label", "Índices e cotações: " + itens.map(i => [...i.children].map(x => x.textContent).join(" ")).join(", "));
+    $("#ind-det").replaceChildren(...det);
+  }
+  function renderLugares() {
+    $("#ind-lugares").replaceChildren(...moedasEscolhidas().map((atual, i) => {
+      const sel = el("select", "input"); sel.id = "ind-moeda-" + (i + 1);
+      sel.append(new Option("Nenhuma", ""), ...MOEDAS_TOPO.map(([k, n]) => new Option(n, k)));
+      sel.value = atual;
+      sel.addEventListener("change", () => {
+        const antes = db.config, topo = moedasEscolhidas(), ja = topo.indexOf(sel.value);
+        if (sel.value && ja >= 0) topo[ja] = topo[i]; // já estava em outro lugar: troca as duas
+        topo[i] = sel.value;
+        db.config = Object.assign({}, db.config, { moedasTopo: topo });
+        if (!save()) db.config = antes;
+        renderIndices(); renderLugares();
+        $("#ind-moeda-" + (i + 1)).focus();
+      });
+      return el("label", "", `${i + 1}ª moeda`, sel);
+    }));
+  }
+  function ouvirIndices() {
+    const ouvir = (id, ler) => {
+      try { nuvem.cdb.doc("indices/" + id).onSnapshot(sn => { ler(sn.exists ? sn.data() : null); renderIndices(); }, () => { /* fica o que já estava na tela */ }); }
+      catch (e) { /* sem os índices, o resto do app funciona igual */ }
+    };
+    ouvir("atual", d => { indices = lerIndices(d) || indices; });
+    ouvir("cotacoes", d => { cotacoes = lerCotacoes(d) || cotacoes; });
+  }
   // Voltou para o app: confere se há versão nova (a conexão pode ter dormido junto com a tela).
   function conferirConta() {
     if (nuvem.estado !== "nuvem") return;
@@ -3010,6 +3174,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     try { uid = user && typeof user.id === "function" ? await user.id() : null; } catch (e) { uid = null; }
     if (!cdb || !uid) { nuvem.estado = "local"; pillNuvem("local"); return; }
     nuvem.cdb = cdb; nuvem.base = "data/users/" + uid;
+    ouvirIndices();
     // Só decide com a resposta do servidor (não do cache): nunca grava por cima sem saber o que há lá.
     const meta = await new Promise(resolve => {
       let fim = false;
@@ -8667,6 +8832,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     $("#imp-go").textContent = "Importar selecionados";
   });
 
+  $("#indices").addEventListener("click", () => { renderLugares(); $("#dlg-indices").showModal(); });
   $("#btn-cores").addEventListener("click", () => { renderCoresDlg(); $("#dlg-cores").showModal(); });
   $("#cores-padrao").addEventListener("click", () => {
     db.config = Object.assign({}, db.config);
@@ -10171,6 +10337,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   function renderAll() {
     garantirListas();
     aplicarCores();
+    renderIndices();
     renderAvisoEstrutura();
     renderAvisosPessoas();
     TELAS[telaAberta()]();
