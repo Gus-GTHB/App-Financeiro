@@ -1,0 +1,14 @@
+ok   sem senha: arquivo legível
+    status: Backup exportado, sem senha.
+ok   sem senha: importar não pede senha
+ok   sem senha: tudo volta igual
+    vazio: Use pelo menos 8 caracteres.
+    diferentes: As duas senhas não são iguais.
+ok   com senha: nada legível
+    status: Backup exportado, protegido com senha.
+ok   cancelar não baixa arquivo
+    status: Exportação cancelada. Nenhum arquivo foi salvo.
+ok   importar com senha não mostra a opção sem senha
+    botão: Continuar
+ok   celular: botões dentro da janela
+errs []
