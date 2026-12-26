@@ -218,10 +218,13 @@ dialog.dialog > div { display: grid; gap: 16px; padding: 24px; }
 dialog.dialog > form { padding: 24px; }
 dialog.dialog header { display: grid; gap: 4px; }
 .semcat-linha { display: grid; grid-template-columns: auto 1fr minmax(9rem, 13rem); gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
-.semcat-linha .btn { grid-column: 2 / -1; justify-self: start; }
+.semcat-botoes { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
 .cheque-linha { padding: 12px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .semcat-linha label { min-width: 0; overflow-wrap: anywhere; }
-@media (max-width: 480px) { .semcat-linha { grid-template-columns: auto 1fr; } .semcat-linha select { grid-column: 2; } }
+.semcat-itens { grid-column: 1 / -1; margin: 0; padding: 0 0 0 12px; list-style: none; border-left: 2px solid var(--border); }
+.semcat-item { display: grid; grid-template-columns: auto 1fr minmax(9rem, 13rem); gap: 10px; align-items: center; padding: 8px 0; }
+.semcat-item + .semcat-item { border-top: 1px solid var(--border); }
+@media (max-width: 480px) { .semcat-linha, .semcat-item { grid-template-columns: auto 1fr; } .semcat-linha select { grid-column: 2; } }
 dialog.dialog header h2 { margin: 0; font-size: 18px; font-weight: 600; }
 dialog.dialog header p { margin: 0; color: var(--text-muted); font-size: 14px; }
 dialog.dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
@@ -2313,11 +2316,12 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   <div>
     <header>
       <h2 id="semcat-title">Sugestões de categoria</h2>
-      <p>Despesas de qualquer mês, pelo que você já escolheu para a mesma loja. As que já têm outra categoria vêm desmarcadas. Só muda o que estiver marcado.</p>
+      <p id="semcat-texto">Despesas de qualquer mês, pelo que você já escolheu para a mesma loja. As que já têm outra categoria vêm desmarcadas. Só muda o que estiver marcado.</p>
     </header>
     <div id="semcat-lista"></div>
     <p class="field-error m-0" id="err-semcat" role="alert"></p>
     <footer>
+      <button type="button" class="btn" data-variant="ghost" id="semcat-lanc">Abrir em Lançamentos</button>
       <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
       <button type="button" class="btn" id="semcat-aplicar">Aplicar</button>
     </footer>
@@ -10179,32 +10183,103 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     });
     return [...grupos.values()].sort((a, b) => !!a.atual - !!b.atual || a.parecida - b.parecida || b.itens.length - a.itens.length || a.loja.localeCompare(b.loja));
   }
-  function abrirSugestoesCat(soLoja) {
+  // Lançamentos de um grupo de sugestão, um item por compra: as parcelas da mesma compra ficam juntas, porque a categoria é da compra.
+  function comprasDoGrupo(itens) {
+    const porCompra = new Map();
+    itens.forEach(l => {
+      const k = l.parcela && l.parcela.grupo ? "g" + l.parcela.grupo : "l" + l.id;
+      if (!porCompra.has(k)) porCompra.set(k, []);
+      porCompra.get(k).push(l);
+    });
+    return [...porCompra.values()].map(ls => ({ ls: ls.sort((a, b) => a.data.localeCompare(b.data)), on: true, catId: "" }))
+      .sort((a, b) => dataCompraL(b.ls[0]).localeCompare(dataCompraL(a.ls[0])));
+  }
+  const periodoMeses = (ls) => {
+    const ms = [...new Set(ls.map(l => normDateMonth(l.data)))].sort();
+    return ms.length > 2 ? `${monthLabel(ms[0])} a ${monthLabel(ms[ms.length - 1])}` : ms.map(monthLabel).join(", ");
+  };
+  // Texto de uma compra: data e valor em cima; descrição, parcelas e onde foi paga embaixo.
+  function detalheCompra(ls) {
+    const l = ls[0], p = l.parcela, cart = l.pagamento === "credito" ? cartaoOf(l.cartaoId) : null, conta = l.contaId ? contaOf(l.contaId) : null;
+    const pago = [pagLabel(l), !cart && conta ? conta.nome : ""].filter(Boolean).join(" · ");
+    const ns = ls.map(x => x.parcela && Number(x.parcela.n)), parc = !p ? "" : ls.length > 1 ? `Parcelas ${ns[0]} a ${ns[ns.length - 1]} de ${p.total} · ${periodoMeses(ls)}` : `Parcela ${p.n} de ${p.total} · ${periodoMeses(ls)}`;
+    const linha = (t) => (t ? el("div", "text-xs muted", t) : "");
+    return [el("div", "", fmtDate(dataCompraL(l)), " · ", el("b", "", (ls.length > 1 ? ls.length + "x de " : "") + fmtBRL(l.cents))),
+      linha(l.desc || "Sem descrição"), linha(l.descBanco && l.descBanco !== l.desc ? "No banco: " + l.descBanco : ""), linha(parc), linha(pago)];
+  }
+  // Lojas em "Sem categoria" sem nenhuma sugestão: um grupo por loja, com a categoria em branco.
+  function semSugestaoCat(sugestoes) {
+    const vistos = new Set(sugestoes.flatMap(g => g.itens.map(l => l.id))), lojas = new Map();
+    db.lancamentos.filter(l => l.tipo === "despesa" && !l.pessoaId && l.catId === SEM_CAT_ID && !ehVolta(l) && !vistos.has(l.id)).forEach(l => {
+      const k = nomeLoja(l.desc) || l.id;
+      if (!lojas.has(k)) lojas.set(k, { loja: String(l.desc || "").replace(RE_PARC, "$1").trim() || "Sem descrição", chave: k, compra: "", atual: "", catId: "", parecida: false, itens: [] });
+      lojas.get(k).itens.push(l);
+    });
+    return [...lojas.values()].sort((a, b) => b.itens.length - a.itens.length || a.loja.localeCompare(b.loja));
+  }
+  // soLoja: só as sugestões dessa loja. classificar: tudo o que está em "Sem categoria", com ou sem sugestão.
+  function abrirSugestoesCat(soLoja, classificar) {
+    const sugestoes = sugestoesCat(), grupos = classificar ? sugestoes.filter(g => !g.atual) : sugestoes.filter(g => !soLoja || g.chave === soLoja);
+    if (classificar) grupos.push(...semSugestaoCat(sugestoes));
+    $("#semcat-title").textContent = classificar ? "Classificar despesas" : "Sugestões de categoria";
+    $("#semcat-texto").textContent = classificar ? 'Tudo o que está em "Sem categoria", por loja, de qualquer mês. As lojas conhecidas já vêm com sugestão. Só muda o que estiver marcado.'
+      : "Despesas de qualquer mês, pelo que você já escolheu para a mesma loja. As que já têm outra categoria vêm desmarcadas. Só muda o que estiver marcado.";
+    $("#semcat-lanc").hidden = !classificar;
     const nomeCat = (id, outra) => {
       const c = db.categorias.find(x => x.id === id) || { nome: "Categoria removida" }, o = db.categorias.find(x => x.id === outra), g = grupoOf(c);
       return o && normName(o.nome) === normName(c.nome) && g ? `${c.nome} (${nomeGrupoLongo(g)})` : c.nome;
     };
-    const linhas = sugestoesCat().filter(g => !soLoja || g.chave === soLoja).map(g => {
+    const soDespesas = (sel, catId) => {
+      catOptions(sel, "despesa", catId);
+      [...sel.options].filter(o => (!o.value && catId) || o.value === SEM_CAT_ID).forEach(o => o.remove());
+      sel.value = catId;
+    };
+    const linhas = grupos.map(g => {
       const ck = el("input"), sel = el("select", "input");
-      ck.type = "checkbox"; ck.checked = !g.parecida && !g.atual; ck.id = "semcat-" + g.itens[0].id;
+      ck.type = "checkbox"; ck.checked = !g.parecida && !g.atual && !!g.catId; ck.id = "semcat-" + g.itens[0].id;
       sel.setAttribute("aria-label", "Categoria para " + g.loja);
-      catOptions(sel, "despesa", g.catId);
-      [...sel.options].filter(o => !o.value || o.value === SEM_CAT_ID).forEach(o => o.remove());
-      sel.value = g.catId;
-      const meses = [...new Set(g.itens.map(l => normDateMonth(l.data)))].sort().map(monthLabel).join(", ");
+      soDespesas(sel, g.catId);
+      const meses = periodoMeses(g.itens);
       const rot = el("label", "text-sm", el("b", "", g.loja), " ", g.parecida ? el("span", "pes-tag", "loja parecida") : g.compra ? el("span", "pes-tag", "mesma compra") : "",
         el("div", "text-xs muted", `${g.itens.length} despesa(s) · ${fmtBRL(g.itens.reduce((t, l) => t + (Number(l.cents) || 0), 0))} · ${meses}`),
         g.atual ? el("div", "text-xs", "Hoje em ", el("b", "", nomeCat(g.atual, g.catId)), " · sugestão: ", el("b", "", nomeCat(g.catId, g.atual))) : "");
       rot.htmlFor = ck.id;
-      sel.addEventListener("change", () => { ck.checked = true; contar(); });
-      ck.addEventListener("change", () => contar());
-      const x = { ids: new Set(g.itens.map(l => l.id)), ck, sel, no: el("div", "semcat-linha", ck, rot, sel) };
-      if (g.atual) x.no.append(btnPat("Manter como está", "ghost", () => {
+      const itens = comprasDoGrupo(g.itens), lista = el("ul", "semcat-itens");
+      itens.forEach(i => { i.on = ck.checked; });
+      // A caixa do grupo acompanha as compras: marcada, desmarcada ou parcial.
+      const acertar = () => {
+        const n = itens.filter(i => i.on).length;
+        ck.checked = n === itens.length; ck.indeterminate = n > 0 && n < itens.length;
+        itens.forEach(i => { if (i.ck) { i.ck.checked = i.on; i.sel.value = i.catId || sel.value; } });
+        contar();
+      };
+      sel.addEventListener("change", () => { if (!itens.some(i => i.on)) itens.forEach(i => { i.on = true; }); acertar(); });
+      ck.addEventListener("change", () => { itens.forEach(i => { i.on = ck.checked; }); acertar(); });
+      lista.hidden = true; lista.id = ck.id + "-itens";
+      const rotVer = `Ver ${itens.length} ${itens.length > 1 ? "compras" : "compra"}`;
+      const ver = btnPat(rotVer, "outline", () => {
+        if (!lista.children.length) itens.forEach((i, n) => {
+          i.ck = el("input"); i.ck.type = "checkbox"; i.ck.id = `${ck.id}-i${n}`;
+          i.sel = el("select", "input"); i.sel.setAttribute("aria-label", `Categoria só para a compra de ${fmtDate(dataCompraL(i.ls[0]))}`);
+          soDespesas(i.sel, i.catId || sel.value);
+          i.ck.addEventListener("change", () => { i.on = i.ck.checked; acertar(); });
+          i.sel.addEventListener("change", () => { i.catId = i.sel.value === sel.value ? "" : i.sel.value; i.on = true; acertar(); });
+          const r = el("label", "text-sm", ...detalheCompra(i.ls)); r.htmlFor = i.ck.id;
+          lista.append(el("li", "semcat-item", i.ck, r, i.sel));
+        });
+        lista.hidden = !lista.hidden;
+        ver.textContent = lista.hidden ? rotVer : "Ocultar compras"; ver.setAttribute("aria-expanded", String(!lista.hidden));
+        acertar();
+      });
+      ver.setAttribute("aria-expanded", "false"); ver.setAttribute("aria-controls", lista.id);
+      const botoes = el("div", "semcat-botoes", ver);
+      const x = { itens, chave: g.compra ? "" : g.chave, ck, sel, no: el("div", "semcat-linha", ck, rot, sel, botoes, lista) };
+      if (g.atual) botoes.append(btnPat("Manter como está", "ghost", () => {
         const antes = db.config;
         db.config = Object.assign({}, antes, { semSugestao: Object.assign({}, antes.semSugestao, { [g.chave]: g.catId }) });
         if (!save()) { db.config = antes; $("#err-semcat").textContent = "Não foi possível salvar. Tente novamente."; return; }
         renderAll();
-        linhas.filter(y => y.manter === g.chave).forEach(y => { y.ck.checked = false; y.no.remove(); });
+        linhas.filter(y => y.manter === g.chave).forEach(y => { y.itens.forEach(i => { i.on = false; }); y.no.remove(); });
         if (!$("#semcat-lista").children.length) $("#dlg-semcat").close();
         contar();
       }));
@@ -10214,12 +10289,12 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (!linhas.length) return;
     const bt = $("#semcat-aplicar");
     const contar = () => {
-      const n = linhas.reduce((t, x) => t + (x.ck.checked ? x.ids.size : 0), 0);
+      const n = linhas.reduce((t, x) => t + x.itens.reduce((s, i) => s + (i.on && (i.catId || x.sel.value) ? i.ls.length : 0), 0), 0);
       bt.disabled = !n; bt.textContent = n ? `Classificar ${n} despesa(s)` : "Classificar";
     };
     bt.onclick = () => {
-      const antes = db.lancamentos, nova = new Map();
-      linhas.filter(x => x.ck.checked).forEach(x => x.ids.forEach(id => nova.set(id, db.categorias.find(c => c.id === x.sel.value))));
+      const antes = db.lancamentos, antesCfg = db.config, nova = new Map();
+      linhas.forEach(x => x.itens.filter(i => i.on && (i.catId || x.sel.value)).forEach(i => i.ls.forEach(l => nova.set(l.id, db.categorias.find(c => c.id === (i.catId || x.sel.value))))));
       db.lancamentos = antes.map(l => {
         const c = nova.get(l.id);
         if (!c) return l;
@@ -10227,7 +10302,14 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         if (c.budgetDefault) y.budget = c.budgetDefault; else delete y.budget;
         return y;
       });
-      if (!save()) { db.lancamentos = antes; $("#err-semcat").textContent = "Não foi possível salvar. Nada mudou. Tente novamente."; return; }
+      // Compra com categoria própria é escolha feita à mão: a loja misturada não volta como sugestão.
+      const mistas = linhas.filter(x => x.chave && x.itens.some(i => i.on && i.catId));
+      if (mistas.length) {
+        const { escolhas } = escolhasPorLoja(), sem = Object.assign({}, antesCfg.semSugestao);
+        mistas.forEach(x => { if (escolhas.has(x.chave)) sem[x.chave] = escolhas.get(x.chave); });
+        db.config = Object.assign({}, antesCfg, { semSugestao: sem });
+      }
+      if (!save()) { db.lancamentos = antes; db.config = antesCfg; $("#err-semcat").textContent = "Não foi possível salvar. Nada mudou. Tente novamente."; return; }
       $("#dlg-semcat").close();
       renderAll();
       toast(`${nova.size} despesa(s) classificada(s).`);
@@ -10264,7 +10346,9 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   }
   $("#cheque-ver").addEventListener("click", abrirCheques);
   $("#semcat-sug").addEventListener("click", () => abrirSugestoesCat());
-  $("#semcat-ver").addEventListener("click", () => {
+  $("#semcat-ver").addEventListener("click", () => abrirSugestoesCat("", true));
+  $("#semcat-lanc").addEventListener("click", () => {
+    $("#dlg-semcat").close();
     const tab = document.querySelector('.nav-tab[data-view="lancamentos"]'); if (tab) tab.click();
     $("#filtro-grupo").value = "todos"; $("#filtro-conta").value = "todas"; $("#filtro-busca").value = ""; refreshListFilters();
     $("#filtro-mes").value = ""; $("#filtro-mes").dispatchEvent(new Event("input"));

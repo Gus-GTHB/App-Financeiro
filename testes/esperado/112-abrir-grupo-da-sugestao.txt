@@ -1,0 +1,27 @@
+ok   o grupo abre fechado, com o número de compras
+COMPRAS [
+  '05/10/2026 · R$ 40,00\nZyqx Comercio Ltda\nPix',
+  '20/09/2026 · 3x de R$ 30,00\n' +
+    'Zyqx Comercio Ltda\n' +
+    'Parcelas 1 a 3 de 3 · setembro de 2026 a novembro de 2026\n' +
+    'Crédito · Nubank',
+  '05/09/2026 · R$ 10,00\n' +
+    'Zyqx Comercio Ltda\n' +
+    'No banco: ZYQX COMERCIO LTDA 0042\n' +
+    'Crédito · Nubank'
+]
+ok   parcelas da mesma compra ficam num item só
+ok   cabe na largura do celular
+ok   a caixa do grupo fica parcial
+ok   o botão conta só as marcadas
+ok   trocar a do grupo não mexe na escolhida à mão
+ok   fecha de novo
+DEPOIS {"a0":"Supermercado","a1":"Sem categoria","a2":"Farmácia","p1":"Academia","p2":"Academia","p3":"Academia"}
+ok   só mudou o que estava marcado
+ok   a loja misturada à mão não volta como troca
+ok   Desfazer volta tudo
+ok   loja sem sugestão aparece, desmarcada e sem categoria
+ok   sem categoria escolhida, não há o que classificar
+ok   dá para classificar uma só
+ok   só ela mudou
+ok   sem erros na página
