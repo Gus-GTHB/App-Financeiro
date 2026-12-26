@@ -215,6 +215,7 @@ dialog.dialog {
 }
 dialog.dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 dialog.dialog > div { display: grid; gap: 16px; padding: 24px; }
+dialog.dialog > form { padding: 24px; }
 dialog.dialog header { display: grid; gap: 4px; }
 .semcat-linha { display: grid; grid-template-columns: auto 1fr minmax(9rem, 13rem); gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .semcat-linha .btn { grid-column: 2 / -1; justify-self: start; }
@@ -1784,6 +1785,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     </section>
     <footer class="row justify-end gap-2 mt-4">
       <button type="button" class="btn" data-variant="ghost" id="senha-cancelar">Cancelar</button>
+      <button type="button" class="btn" data-variant="outline" id="senha-sem" hidden>Exportar sem senha</button>
       <button type="submit" class="btn" id="senha-ok">Continuar</button>
     </footer>
   </form>
@@ -8740,7 +8742,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const metas = db.categorias.filter(c => c.tipo === "despesa" && c.meta).length;
     itens.push({ k: "metas", t: `Metas de ${prox} definidas`, d: metas ? `${metas} categoria(s) com meta. Confira se valem para ${prox}.` : "Nenhuma meta ainda. O app sugere valores pela média dos últimos meses.",
       ir: ["Abrir Metas", () => { setResumoMonth(prox + "-01"); irPara("metas"); }] });
-    itens.push({ k: "backup", t: "Backup com senha exportado", d: "Guarde o arquivo e a senha em lugares diferentes.",
+    itens.push({ k: "backup", t: "Backup exportado", d: "Guarde o arquivo num lugar seguro. Se usar senha, guarde-a em outro lugar.",
       ir: ["Exportar backup", () => exportBackup()] });
     return itens;
   }
@@ -10500,15 +10502,18 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     } catch (e) { throw new Error("Senha incorreta, ou o arquivo foi alterado."); }
   }
   // Pede a senha num diálogo do app (o painel do Claude bloqueia prompt()).
-  function pedirSenha({ titulo, msg, confirmar }) {
+  // Com "opcional", mostra também "Exportar sem senha", que responde "" (cancelar responde null).
+  function pedirSenha({ titulo, msg, confirmar, opcional }) {
     return new Promise(resolve => {
       const dlg = $("#dlg-senha");
       $("#senha-titulo").textContent = titulo; $("#senha-msg").textContent = msg;
       $("#senha-2-wrap").hidden = !confirmar;
       $("#senha-1").value = ""; $("#senha-2").value = ""; $("#err-senha").textContent = "";
+      $("#senha-sem").hidden = !opcional;
+      $("#senha-ok").textContent = opcional ? "Exportar com senha" : "Continuar";
       $("#senha-1").autocomplete = confirmar ? "new-password" : "current-password";
       let feito = false;
-      const fim = (v) => { if (feito) return; feito = true; $("#form-senha").onsubmit = null; $("#senha-cancelar").onclick = null; dlg.close(); resolve(v); };
+      const fim = (v) => { if (feito) return; feito = true; $("#form-senha").onsubmit = null; $("#senha-cancelar").onclick = null; $("#senha-sem").onclick = null; dlg.close(); resolve(v); };
       $("#form-senha").onsubmit = (e) => {
         e.preventDefault();
         const a = $("#senha-1").value, b = $("#senha-2").value;
@@ -10518,6 +10523,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         fim(a);
       };
       $("#senha-cancelar").onclick = () => fim(null);
+      $("#senha-sem").onclick = () => fim("");
       dlg.addEventListener("close", () => fim(null), { once: true });
       dlg.showModal();
       setTimeout(() => $("#senha-1").focus(), 30);
@@ -10588,13 +10594,13 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         reparsed.contagens[c] === data[c].length
       ) && JSON.stringify(reparsed.colecoes) === JSON.stringify({ grupos: data.grupos, categorias: data.categorias, lancamentos: data.lancamentos, cartoes: data.cartoes, contas: data.contas, faturas: data.faturas, importacoes: data.importacoes, pulados: data.pulados, transfs: data.transfs, bens: data.bens, dividas: data.dividas, pessoas: data.pessoas, rendimentos: data.rendimentos });
       if (!ok || JSON.stringify(reparsed.config) !== JSON.stringify(data.config || {})) throw new Error("validação falhou");
-      const senha = await pedirSenha({ titulo: "Proteger o backup com senha",
-        msg: "O arquivo sai criptografado: sem a senha, ninguém consegue ler. Guarde a senha num lugar seguro, porque sem ela não dá para recuperar o backup.", confirmar: true });
+      const senha = await pedirSenha({ titulo: "Exportar backup",
+        msg: "A senha é opcional. Com senha, só quem a tem consegue ler o arquivo; se você a perder, não dá para recuperar o backup. Sem senha, qualquer pessoa com o arquivo consegue ver seus dados.", confirmar: true, opcional: true });
       if (senha === null) { status.textContent = "Exportação cancelada. Nenhum arquivo foi salvo."; return; }
-      const cifrado = await cifrarBackup(json, senha);
-      const r = await saveFile(`backup-financas-${stamp}.json`, cifrado, "application/json");
+      const conteudo = senha ? await cifrarBackup(json, senha) : json;
+      const r = await saveFile(`backup-financas-${stamp}.json`, conteudo, "application/json");
       if (r === "declined") { status.textContent = "Exportação cancelada. Nenhum arquivo foi salvo."; return; }
-      status.textContent = vazio ? "Backup vazio exportado (protegido com senha)." : "Backup exportado, protegido com senha.";
+      status.textContent = (vazio ? "Backup vazio exportado, " : "Backup exportado, ") + (senha ? "protegido com senha." : "sem senha.");
     } catch (e) {
       status.textContent = "Falha ao ler ou gerar o backup. Nenhum arquivo foi baixado. Tente novamente.";
     }
