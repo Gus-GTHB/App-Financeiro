@@ -14,7 +14,7 @@ Fora do Claude, os dados ficam neste navegador (localStorage). Dentro do Claude,
 - **Resumo**: despesas, receitas, investimentos e resgates do mês, por Caixa ou Competência, com detalhe por categoria, análise do mês e pendências.
 - **Lançamentos**: despesas (parceladas, diluídas, por conta de outra pessoa) e receitas (inclusive depósito dividido e cheque devolvido, que desconta da receita), com busca e filtros.
 - **Categorias**: tipo › grupo › categoria, e os cartões.
-- **Contas**: saldo inicial e final do mês, extrato e fatura editáveis, importação de OFX, CSV, PDF, foto ou texto colado.
+- **Contas**: saldo inicial e final do mês, extrato e fatura editáveis, importação de OFX, CSV, PDF, foto ou texto colado. Rendimento do mês da aplicação automática (saldo do banco − saldo do app), lançado como receita.
 - **Pessoas**, **Metas**, **Patrimônio** e **Virada do ano**.
 
 ## Como o código está organizado
