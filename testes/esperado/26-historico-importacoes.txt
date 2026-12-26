@@ -8,7 +8,7 @@ ERR
 2026-12-04 | FULANO TESTE · Pix - Enviado | −50,00 | Avulsas
 2026-12-24 | Venda de algo | +300,00 | Salário
 Entradas R$ 300,00 · Saídas R$ 1.250,00
-CONTA BBR$ 4.050,00Saldo hojeInicial · 01/12R$ 5.000,00→Hoje · 24/12R$ 4.050,00+ R$ 300,00− R$ 1.250,00PrevistoR$ 4.050,00Edit
+CONTA BBR$ 4.050,00Saldo hojeInicial · 01/12R$ 5.000,00→Hoje · 24/12R$ 4.050,00+ R$ 300,00− R$ 1.250,00PrevistoR$ 4.050,00Rend
 ver -> cartao:k<id> 2026-11
 confirm:
 

@@ -253,6 +253,15 @@ dialog.dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end
 .saldo-ponta { display: grid; }
 .saldo-ponta.fim { text-align: right; }
 .saldo-ponta strong { font-size: 17px; white-space: nowrap; }
+.rm-meses { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .4rem 1.25rem; }
+.rm-mes { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.rm-mes label::first-letter { text-transform: uppercase; }
+.rm-mes .input { width: 8.5rem; height: 2.4rem; text-align: right; }
+.rm-mes .field-error { flex-basis: 100%; text-align: right; }
+.rm-mes .field-error:empty { display: none; }
+#dlg-rendmes [hidden] { display: none; }
+#dlg-rendmes .linha { display: flex; justify-content: space-between; gap: .75rem; }
+#dlg-rendmes .linha .num { white-space: nowrap; }
 .saldo-fluxo { display: flex; justify-content: center; gap: 18px; border-top: 1px dashed var(--border, #cbd5e1); margin-top: 8px; padding-top: 6px; }
 </style>
 <style>
@@ -2139,6 +2148,55 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       <footer class="row justify-end gap-2 mt-4">
         <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
         <button type="submit" class="btn">Salvar</button>
+      </footer>
+    </form>
+  </div>
+</dialog>
+<dialog class="dialog" id="dlg-rendmes">
+  <div>
+    <header>
+      <h2 id="dlg-rendmes-title">Rendimento do mês</h2>
+      <p class="muted text-sm">Rendimento do dinheiro com liquidez diária (ex.: BB Rende Fácil). Entra como receita, um lançamento por mês.</p>
+    </header>
+    <form id="form-rendmes" novalidate>
+      <span class="lanc-seg mt-3" role="group" aria-label="O que fazer">
+        <button type="button" data-rm="calc" aria-pressed="true">Calcular o mês</button>
+        <button type="button" data-rm="meses" aria-pressed="false">Mês a mês</button>
+      </span>
+      <section class="stack gap-3 mt-3" id="rm-calc">
+        <div class="contas-mes" style="margin:0">
+          <button type="button" class="btn" data-variant="outline" data-size="sm" id="rm-ant" aria-label="Mês anterior">‹</button>
+          <strong id="rm-mes"></strong>
+          <button type="button" class="btn" data-variant="outline" data-size="sm" id="rm-prox" aria-label="Próximo mês">›</button>
+        </div>
+        <div class="shell-grid cols-2 gap-3 pag-grid">
+          <div class="field">
+            <label for="rm-saldo" class="text-sm font-medium" id="rm-saldo-lab"></label>
+            <input class="input" id="rm-saldo" type="text" inputmode="decimal" placeholder="0,00">
+          </div>
+          <div class="field">
+            <label for="rm-aplic" class="text-sm font-medium">Aplicado automático (opcional)</label>
+            <input class="input" id="rm-aplic" type="text" inputmode="decimal" placeholder="0,00">
+            <span class="text-xs muted">Se o banco mostra separado do saldo. Não inclua o que está em conta de investimento no app.</span>
+          </div>
+        </div>
+        <div class="lanc-prev stack gap-1" id="rm-res" role="status" hidden></div>
+      </section>
+      <section class="stack gap-3 mt-3" id="rm-hist" hidden>
+        <div class="contas-mes" style="margin:0">
+          <button type="button" class="btn" data-variant="outline" data-size="sm" id="rm-ano-ant" aria-label="Ano anterior">‹</button>
+          <strong id="rm-ano"></strong>
+          <button type="button" class="btn" data-variant="outline" data-size="sm" id="rm-ano-prox" aria-label="Próximo ano">›</button>
+        </div>
+        <div class="rm-meses" id="rm-lista"></div>
+        <div class="linha font-semibold"><span id="rm-total-rot"></span><span class="income" id="rm-total"></span></div>
+        <p class="text-xs muted m-0" id="rm-hist-nota"></p>
+      </section>
+      <p class="field-error m-0 mt-2" id="err-rm" role="alert"></p>
+      <footer class="row justify-end gap-2 mt-4" style="flex-wrap:wrap">
+        <button type="button" class="btn" data-variant="ghost" data-dialog-close>Cancelar</button>
+        <button type="button" class="btn" data-variant="outline" id="rm-partida" hidden>Usar como saldo de partida</button>
+        <button type="submit" class="btn" id="rm-ok">Lançar rendimento</button>
       </footer>
     </form>
   </div>
@@ -6581,6 +6639,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         el("div", "text-xs muted", ehInv ? "Saldo aplicado (pelo que entrou e saiu, sem rendimento)" : "Saldo hoje"),
         ehInv ? infoInvest(c, hoje, ym) : "",
         banco ? extratoMes(c) : "",
+        banco && rendsDoMes(c, ym).length ? el("div", "linha", el("span", "muted", `Rendimento em ${monthLabel(ym)}`), el("span", "income", fmtBRL(somaCents(rendsDoMes(c, ym))))) : "",
         !banco && aplMes ? el("div", "linha", el("span", "muted", `↓ Aplicado em ${monthLabel(ym)}`), el("span", "invest", fmtBRL(aplMes))) : "",
         !banco && resMes ? el("div", "linha", el("span", "muted", `↑ Resgatado em ${monthLabel(ym)}`), el("span", "resgate", fmtBRL(resMes))) : "",
         banco || (ehInv && !ent) ? "" : el("div", "linha", el("span", "muted", `Entradas em ${monthLabel(ym)}`), el("span", "income", fmtBRL(ent))),
@@ -6589,6 +6648,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         el("div", "linha", el("span", "muted", "Previsto"), el("span", "", fmtSigned(sPrev))),
         banco ? "" : el("div", "linha", el("span", "muted", "Saldo inicial"), el("span", "", `${fmtSigned(Number(c.saldoInicial) || 0)} em ${fmtDate(c.dataSaldo)}`)),
         ehInv ? el("div", "row gap-1 mt-1", btnPat("Atualizar saldo", "outline", () => abrirValor("conta", c.id)), btnPat("Lançar rendimento", "outline", () => abrirRend(c.id))) : "",
+        banco ? el("div", "row gap-1 mt-1", btnPat("Rendimento do mês", "outline", () => abrirRendMes(c.id, ym))) : "",
         ehInv ? painelRends(c) : "",
         c.prev ? painelPrev(c, hoje) : "",
         el("div", "row gap-1 mt-1", ed, imp, del)));
@@ -8891,7 +8951,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         d: (c.prev ? "Previdência: importe o extrato ou use Atualizar saldo com o valor do app da instituição em 31/12." : ehInv ? "Importe o extrato ou atualize o saldo com o valor do app do banco em 31/12." : ultImp ? `Último extrato importado vai até ${fmtDate(ultImp)}.` : "Nenhum extrato importado ainda nesta conta.")
           + (fim > hoje ? " Faça depois do dia 31." : ""),
         ir: ehInv ? ["Atualizar saldo", () => irPara("contas", () => abrirValor("conta", c.id))] : ["Importar extrato", () => irPara("contas", () => openImport(c.id))],
-        ir2: ehInv ? ["Importar extrato", () => irPara("contas", () => openImport(c.id))] : ["Ver extrato de dezembro", () => irFatura("conta:" + c.id, dez)] });
+        ir2: ehInv ? ["Importar extrato", () => irPara("contas", () => openImport(c.id))] : ["Ver extrato de dezembro", () => irFatura("conta:" + c.id, dez)],
+        ir3: ehInv ? null : ["Calcular rendimento", () => abrirRendMes(c.id, dez, viradaDados().saldos[c.id])] });
     });
     db.cartoes.forEach(k => {
       const n = db.lancamentos.filter(l => l.pagamento === "credito" && l.cartaoId === k.id && l.tipo === "despesa" && mesCaixa(l) === dez).length;
@@ -8958,7 +9019,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         corpo.append(el("div", "vir-saldo", el("span", "text-xs muted", "Saldo no banco em 31/12:"), inp, res));
       }
       const acoes = el("div", "row gap-1");
-      [i.ir, i.ir2].filter(Boolean).forEach(([txt, fn]) => acoes.append(btnPat(txt, "outline", fn)));
+      [i.ir, i.ir2, i.ir3].filter(Boolean).forEach(([txt, fn]) => acoes.append(btnPat(txt, "outline", fn)));
       lista.append(el("div", "vir-item" + (feitos[i.k] ? " feito" : ""), ck, corpo, acoes));
     });
   }
@@ -9156,6 +9217,205 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     det.append(box);
     return det;
   }
+
+  // ---------- MVP 99: rendimento da aplicação automática (liquidez diária) ----------
+  // É receita: um lançamento por conta e por mês, na categoria de liquidez diária (l.rendMes = "AAAA-MM").
+  // Cálculo do fechamento: saldo do banco − saldo do app sem esse lançamento.
+  const somaCents = (l) => l.reduce((s, x) => s + (Number(x.cents) || 0), 0);
+  // A categoria pode ter sido criada ou renomeada pela pessoa: vale a guardada ou a que fala em liquidez diária.
+  function catRend(criar) {
+    const recs = db.categorias.filter(c => c.tipo === "receita");
+    let c = recs.find(x => x.id === (db.config || {}).catRend) || recs.find(x => /liquidez diaria/.test(normName(x.nome)));
+    if (!c && criar) {
+      const irma = recs.find(x => normName(x.nome) === "rendimentos - renda fixa");
+      c = { id: "rc-liquidezdiaria", nome: "Rendimentos - Liquidez diária", tipo: "receita", grupoId: (irma && irma.grupoId) || null, budgetDefault: null, classeRec: (irma && irma.classeRec) || "variavel" };
+      db.categorias = db.categorias.concat(c);
+    }
+    if (c && criar) db.config = Object.assign({}, db.config, { catRend: c.id });
+    return c || null;
+  }
+  function rendsDoMes(c, ym) {
+    const cat = catRend();
+    return cat ? db.lancamentos.filter(l => l.tipo === "receita" && l.contaId === c.id && !l.partes && normDateMonth(l.data) === ym && recCatOf(l) === cat) : [];
+  }
+  // O lançamento que o app pode atualizar. Linha importada do extrato não muda.
+  const rendEditavel = (l) => l.find(x => x.rendMes) || l.find(x => !x.importId) || null;
+  const fimRend = (ym) => { const h = todayISO(); return ym === h.slice(0, 7) ? h : fimDoMes(ym); };
+  function calcRend(c, ym, banco) {
+    const ini = ym + "-01", fim = fimRend(ym), desde = c.dataSaldo || "0000-00-00";
+    if (desde > fim) return { semBase: true, desde, fim };
+    const doMes = rendsDoMes(c, ym), meu = rendEditavel(doMes);
+    const noSaldo = meu && meu.data >= desde && meu.data <= fim ? Number(meu.cents) || 0 : 0;
+    const app = contaSaldo(c, fim) - noSaldo;
+    let soma = 0, dias = 0;
+    for (let d = desde > ini ? desde : ini; d <= fim; d = maisDias(d, 1)) { soma += contaSaldo(c, d) - (meu && noSaldo && meu.data <= d ? noSaldo : 0); dias++; }
+    const media = Math.max(0, Math.round(soma / dias));
+    // Meses anteriores sem rendimento: a diferença de agora junta o deles.
+    const faltam = [];
+    if (c.dataSaldo) for (let m = c.dataSaldo.slice(0, 7); m < ym; m = ymMais(m, 1)) if (!rendsDoMes(c, m).length) faltam.push(m);
+    const taxa = indices ? indices.selic.valor / 100 / 12 * 1.3 : 0.015;
+    const valor = banco - app;
+    return { fim, app, valor, media, faltam, meu, outros: doMes.filter(x => x !== meu), grande: valor > Math.max(200, media * taxa * (1 + faltam.length)) };
+  }
+  // Grava os rendimentos de vários meses de uma vez: {"AAAA-MM": centavos, ou 0 para tirar o lançamento}.
+  function gravarRends(c, valores) {
+    const antes = { lancamentos: db.lancamentos, categorias: db.categorias, config: db.config };
+    const cat = catRend(true);
+    let lista = db.lancamentos.slice();
+    Object.keys(valores).forEach((ym, i) => {
+      const cents = valores[ym], meu = rendEditavel(rendsDoMes(c, ym));
+      if (!cents) { if (meu) lista = lista.filter(x => x !== meu); return; }
+      if (meu) lista = lista.map(x => (x === meu ? Object.assign({}, x, { cents, data: x.rendMes ? fimRend(ym) : x.data }) : x));
+      else lista.push({ id: "r" + Date.now() + "_" + i + Math.floor(Math.random() * 1000), tipo: "receita", cents, data: fimRend(ym), categoria: cat.nome, catId: cat.id, desc: "Rendimento " + c.nome, budget: null, contaId: c.id, rendMes: ym });
+    });
+    db.lancamentos = lista;
+    if (save()) return true;
+    Object.assign(db, antes);
+    return false;
+  }
+  let rm = null; // {contaId, modo, ym, ano, edit {ym: texto digitado}}
+  function abrirRendMes(contaId, ym, saldo) {
+    const c = contaOf(contaId), mesHoje = todayISO().slice(0, 7);
+    if (!c) return;
+    const mes = ym && ym < mesHoje ? ym : mesHoje;
+    rm = { contaId, modo: "calc", ym: mes, ano: Number(mes.slice(0, 4)), edit: {} };
+    $("#dlg-rendmes-title").textContent = `Rendimento do mês: ${c.nome}`;
+    $("#rm-saldo").value = saldo == null ? "" : (saldo < 0 ? "-" : "") + centsToInput(Math.abs(saldo));
+    $("#rm-aplic").value = "";
+    renderRendMes();
+    $("#dlg-rendmes").showModal();
+    setTimeout(() => $("#rm-saldo").focus(), 30);
+  }
+  function renderRendMes() {
+    const calc = rm.modo === "calc";
+    document.querySelectorAll("[data-rm]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.rm === rm.modo)));
+    $("#rm-calc").hidden = !calc; $("#rm-hist").hidden = calc;
+    $("#err-rm").textContent = "";
+    if (calc) renderRendCalc(); else renderRendHist();
+  }
+  // null = campo vazio ou inválido (o inválido traz erro).
+  function saldoRend() {
+    const a = $("#rm-saldo").value.trim(), b = $("#rm-aplic").value.trim();
+    if (!a && !b) return { v: null };
+    const x = parseSignedCents(a), y = parseSignedCents(b);
+    return x === null || y === null ? { v: null, erro: true } : { v: x + y };
+  }
+  function renderRendCalc() {
+    const c = contaOf(rm.contaId), ym = rm.ym, hoje = todayISO(), fim = fimRend(ym), res = $("#rm-res"), ok = $("#rm-ok"), partida = $("#rm-partida");
+    $("#rm-mes").textContent = monthLabel(ym);
+    $("#rm-prox").disabled = ym >= hoje.slice(0, 7);
+    $("#rm-saldo-lab").textContent = `Saldo no banco em ${fmtDate(fim)}`;
+    const { v: banco, erro } = saldoRend();
+    $("#err-rm").textContent = erro ? "Valor inválido. Exemplo: 1.234,56" : "";
+    partida.hidden = true; ok.disabled = true; ok.textContent = "Lançar rendimento";
+    const linha = (rot, val, cls) => el("div", "linha", el("span", "", rot), el("span", "num " + (cls || ""), val));
+    const nota = (txt) => el("p", "text-sm m-0", txt);
+    const r = calcRend(c, ym, banco || 0);
+    rm.calc = null;
+    if (r.semBase) {
+      res.hidden = false;
+      res.replaceChildren(nota(`O saldo desta conta no app começa em ${fmtDate(r.desde)}, então não dá para calcular ${monthLabel(ym)}. Se você sabe quanto rendeu, use "Mês a mês".`));
+      return;
+    }
+    res.hidden = banco === null;
+    if (banco === null) return;
+    rm.calc = Object.assign({ banco }, r);
+    const itens = [linha("Saldo no banco", fmtSigned(banco)), linha("Saldo no app" + (r.meu ? ", sem o rendimento já lançado" : ""), fmtSigned(r.app)),
+      linha("Diferença", fmtSigned(r.valor), "font-semibold " + (r.valor < 0 ? "expense" : "income"))];
+    const jaIgual = r.meu && Number(r.meu.cents) === r.valor;
+    if (r.valor < 0) {
+      itens.push(nota("O app tem dinheiro a mais que o banco, então isso não é rendimento. Confira se falta alguma despesa ou se uma entrada foi lançada duas vezes."));
+      partida.hidden = false;
+    } else if (r.valor === 0) itens.push(nota("O app bate com o banco. Não há rendimento a lançar."));
+    else if (r.grande) {
+      itens.push(nota(`Diferença alta para um rendimento: o saldo médio no app foi ${fmtBRL(r.media)}. Pode faltar uma receita, ou o saldo inicial da conta não está certo.`));
+      partida.hidden = false;
+      ok.disabled = jaIgual; ok.textContent = "Lançar mesmo assim";
+    } else {
+      if (r.media > 0) itens.push(nota(`Rendeu ${pctBR(r.valor / r.media * 100)} do saldo médio de ${fmtBRL(r.media)}.`));
+      ok.disabled = jaIgual;
+      ok.textContent = r.meu ? "Atualizar rendimento" : "Lançar rendimento";
+    }
+    if (jaIgual) itens.push(nota("Este rendimento já está lançado."));
+    else if (r.meu && r.valor > 0) itens.push(nota(`Troca os ${fmtBRL(Number(r.meu.cents))} já lançados neste mês.`));
+    if (r.outros.length) itens.push(nota(`Já há ${fmtBRL(somaCents(r.outros))} em outro(s) lançamento(s) de rendimento neste mês. A diferença é o que falta.`));
+    if (r.faltam.length && r.valor > 0) itens.push(nota(`Sem rendimento lançado em ${r.faltam.length === 1 ? monthLabel(r.faltam[0]) : r.faltam.length + " meses anteriores"}: a diferença junta tudo. Para separar, preencha antes em "Mês a mês".`));
+    if (!partida.hidden) itens.push(nota(`"Usar como saldo de partida" não lança rendimento: a conta passa a começar com ${fmtSigned(banco)}, e contam os lançamentos a partir de ${fmtDate(maisDias(fim, 1))}.`));
+    if (fim === hoje && fim !== fimDoMes(ym)) itens.push(nota("O mês ainda não terminou. Refaça no último dia: o app atualiza o mesmo lançamento."));
+    res.replaceChildren(...itens);
+  }
+  function renderRendHist() {
+    const c = contaOf(rm.contaId), ano = rm.ano, mesHoje = todayISO().slice(0, 7), lista = $("#rm-lista");
+    $("#rm-ano").textContent = String(ano);
+    $("#rm-ano-prox").disabled = ano >= Number(mesHoje.slice(0, 4));
+    $("#rm-ok").disabled = false; $("#rm-ok").textContent = "Salvar"; $("#rm-partida").hidden = true;
+    lista.replaceChildren();
+    const total = () => {
+      let t = 0;
+      for (let m = 1; m <= 12; m++) {
+        const ym = `${ano}-${String(m).padStart(2, "0")}`;
+        t += ym in rm.edit ? parseSignedCents(rm.edit[ym]) || 0 : somaCents(rendsDoMes(c, ym));
+      }
+      $("#rm-total").textContent = fmtBRL(t);
+    };
+    for (let m = 1; m <= 12; m++) {
+      const ym = `${ano}-${String(m).padStart(2, "0")}`;
+      if (ym > mesHoje) break;
+      const ls = rendsDoMes(c, ym), lab = el("label", "text-sm", MONTHS_PT[m - 1]);
+      // Mais de um lançamento ou linha do extrato: aqui só mostra, para não apagar nada sem querer.
+      if (ls.length > 1 || (ls[0] && ls[0].importId)) {
+        lista.append(el("div", "rm-mes", lab, el("span", "text-sm num", fmtBRL(somaCents(ls)) + (ls.length > 1 ? ` (${ls.length} lançamentos)` : " (extrato)"))));
+        continue;
+      }
+      const inp = el("input", "input"), er = el("span", "field-error");
+      inp.id = "rm-" + ym; inp.type = "text"; inp.inputMode = "decimal"; inp.placeholder = "0,00"; lab.htmlFor = inp.id;
+      const salvo = ls[0] ? centsToInput(ls[0].cents) : "";
+      inp.value = ym in rm.edit ? rm.edit[ym] : salvo;
+      inp.addEventListener("input", () => { if (inp.value.trim() === salvo) delete rm.edit[ym]; else rm.edit[ym] = inp.value; er.textContent = ""; total(); });
+      lista.append(el("div", "rm-mes", lab, inp, er));
+    }
+    $("#rm-total-rot").textContent = `Total de ${ano}`;
+    $("#rm-hist-nota").textContent = "Cada valor vira uma receita no último dia do mês. Apagar o valor tira o lançamento. " +
+      (c.dataSaldo ? `Só o que for a partir de ${fmtDate(c.dataSaldo)} soma no saldo da conta; antes disso, conta só como receita do mês.` : "");
+    total();
+  }
+  document.querySelectorAll("[data-rm]").forEach(b => b.addEventListener("click", () => { rm.modo = b.dataset.rm; renderRendMes(); }));
+  const mudaMesRend = (k) => { rm.ym = ymMais(rm.ym, k); $("#rm-saldo").value = ""; $("#rm-aplic").value = ""; renderRendMes(); };
+  $("#rm-ant").addEventListener("click", () => mudaMesRend(-1));
+  $("#rm-prox").addEventListener("click", () => mudaMesRend(1));
+  $("#rm-ano-ant").addEventListener("click", () => { rm.ano--; renderRendMes(); });
+  $("#rm-ano-prox").addEventListener("click", () => { rm.ano++; renderRendMes(); });
+  ["#rm-saldo", "#rm-aplic"].forEach(q => $(q).addEventListener("input", renderRendCalc));
+  $("#rm-partida").addEventListener("click", () => {
+    if (!rm.calc) return;
+    const antes = db.contas, { banco, fim } = rm.calc;
+    db.contas = antes.map(c => (c.id === rm.contaId ? Object.assign({}, c, { saldoInicial: banco, dataSaldo: maisDias(fim, 1) }) : c));
+    if (!save()) { db.contas = antes; $("#err-rm").textContent = "Não foi possível salvar. Nada foi alterado."; return; }
+    $("#dlg-rendmes").close(); renderAll();
+    toast("Saldo de partida atualizado.");
+  });
+  $("#form-rendmes").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if ($("#rm-ok").disabled) return;
+    const c = contaOf(rm.contaId), valores = {};
+    if (rm.modo === "calc") { if (!rm.calc || rm.calc.valor <= 0) return; valores[rm.ym] = rm.calc.valor; }
+    else {
+      for (const ym of Object.keys(rm.edit).sort()) {
+        const v = parseSignedCents(rm.edit[ym]);
+        if (v === null || v < 0) {
+          rm.ano = Number(ym.slice(0, 4)); renderRendMes();
+          const inp = document.getElementById("rm-" + ym);
+          inp.nextSibling.textContent = "Valor inválido. Exemplo: 152,30"; inp.focus();
+          return;
+        }
+        valores[ym] = v;
+      }
+      if (!Object.keys(valores).length) { $("#dlg-rendmes").close(); return; }
+    }
+    if (!gravarRends(c, valores)) { $("#err-rm").textContent = "Não foi possível salvar. Nada foi alterado."; return; }
+    $("#dlg-rendmes").close(); renderAll();
+    toast(rm.modo === "calc" ? `Rendimento de ${monthLabel(rm.ym)}: ${fmtBRL(rm.calc.valor)}.` : "Rendimentos salvos.");
+  });
 
   // ---------- Patrimônio: bens, dívidas e patrimônio líquido ----------
   // db.bens [{id, nome, tipo: veiculo|imovel|outro, dataCompra, valorCompra, valores:[{data, cents, fonte, ref}], correcao, fipe:{tipo, codigo, ano, nome}, dataVenda}]
