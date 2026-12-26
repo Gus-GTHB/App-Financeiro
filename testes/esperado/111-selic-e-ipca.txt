@@ -1,0 +1,13 @@
+   Selic 12,50% ao ano, desde 05/11/2026 IPCA 4,10% em 12 meses até novembro de 2026 (no mês: -0,05%) Banco Central, conferido em 23/12/2026
+ok   aparece no Resumo
+   Selic 12,00% ao ano, desde 24/12/2026 IPCA 4,10% em 12 meses até novembro de 2026 (no mês: -0,05%) Banco Central, conferido em 24/12/2026
+ok   valor novo entra sem recarregar
+ok   dado estragado não troca o que está na tela
+ok   não entra nos dados da pessoa
+   Selic 12,50% ao ano, desde 05/11/2026 IPCA 4,10% em 12 meses até novembro de 2026 (no mês: -0,05%) Sem atualização desde 10/12/2026
+ok   parado há dias: avisa
+ok   sem valor gravado: não aparece
+ok   erro ao ler: não aparece
+ok   fora do Claude: não aparece
+ok   cabe no celular
+erros: nenhum

@@ -286,6 +286,12 @@ img, svg, canvas, video { max-width: 100%; }
 }
 .panel, .card, .cat-item { min-width: 0; max-width: 100%; }
 .shell-grid > * { min-width: 0; }
+.indices { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem 1.75rem; padding: .6rem 1rem; font-size: .875rem; }
+.indices[hidden] { display: none; }
+.indice-v { font-weight: 600; }
+.indice-data { margin-left: auto; }
+.indice-data.velho { color: var(--text); font-weight: 600; }
+@media (max-width: 640px) { .indice-data { margin-left: 0; } }
 :root {
   --accent: #f43f5e;
   --accent-text: #fda4af;
@@ -986,6 +992,12 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         <button class="btn" data-variant="outline" data-size="sm" id="btn-print">Imprimir / PDF</button>
         <button type="button" class="btn" data-size="sm" id="btn-analisar-mes">Analisar mês</button>
       </div>
+    </div>
+
+    <div class="panel indices mb-4 no-print" id="indices" role="group" aria-label="Selic e IPCA" hidden>
+      <span class="indice"><b>Selic</b> <span class="indice-v mono" id="ind-selic"></span> <span class="muted text-xs" id="ind-selic-det"></span></span>
+      <span class="indice"><b>IPCA</b> <span class="indice-v mono" id="ind-ipca"></span> <span class="muted text-xs" id="ind-ipca-det"></span></span>
+      <span class="muted text-xs indice-data" id="ind-data"></span>
     </div>
 
     <div class="shell-grid cols-1 gap-4 mb-6">
@@ -2997,6 +3009,39 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       .catch(() => { /* tenta na próxima mudança */ })
       .finally(() => { nuvem.gravando = false; if (nuvem.denovo) gravarNuvem(); });
   }
+  // ----- Selic e IPCA -----
+  // A página não alcança a internet dentro do Claude: uma tarefa agendada lê o Banco Central e grava indices/atual
+  // no banco do Artifact. Não são dados da pessoa: ficam fora do db, do backup e do histórico de desfazer.
+  const INDICES_DOC = "indices/atual", INDICES_DIAS = 4;
+  let indices = null;
+  function lerIndices(d) {
+    const num = (v, min, max) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+    const dia = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ""));
+    const s = d && d.selic, i = d && d.ipca;
+    if (!s || !i || !dia(d.conferidoEm) || !num(s.valor, 0, 100) || !dia(s.desde)) return null;
+    if (!num(i.acum12, -20, 200) || !num(i.mes, -20, 100) || !/^\d{4}-\d{2}$/.test(String(i.ref || ""))) return null;
+    return d;
+  }
+  function renderIndices() {
+    const cx = $("#indices");
+    cx.hidden = !indices;
+    if (!indices) return;
+    const { selic, ipca, conferidoEm } = indices;
+    const pct = (v) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%";
+    $("#ind-selic").textContent = pct(selic.valor);
+    $("#ind-selic-det").textContent = `ao ano, desde ${fmtDate(selic.desde)}`;
+    $("#ind-ipca").textContent = pct(ipca.acum12);
+    $("#ind-ipca-det").textContent = `em 12 meses até ${monthLabel(ipca.ref)} (no mês: ${pct(ipca.mes)})`;
+    // Parou de atualizar: o número continua, mas a data diz que pode estar velho.
+    const velho = maisDias(conferidoEm, INDICES_DIAS) < todayISO();
+    $("#ind-data").textContent = velho ? `Sem atualização desde ${fmtDate(conferidoEm)}` : `Banco Central, conferido em ${fmtDate(conferidoEm)}`;
+    $("#ind-data").classList.toggle("velho", velho);
+  }
+  function ouvirIndices() {
+    try {
+      nuvem.cdb.doc(INDICES_DOC).onSnapshot(sn => { indices = lerIndices(sn.exists ? sn.data() : null) || indices; renderIndices(); }, () => { /* fica o que já estava na tela */ });
+    } catch (e) { /* sem os índices, o resto do app funciona igual */ }
+  }
   // Voltou para o app: confere se há versão nova (a conexão pode ter dormido junto com a tela).
   function conferirConta() {
     if (nuvem.estado !== "nuvem") return;
@@ -3010,6 +3055,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     try { uid = user && typeof user.id === "function" ? await user.id() : null; } catch (e) { uid = null; }
     if (!cdb || !uid) { nuvem.estado = "local"; pillNuvem("local"); return; }
     nuvem.cdb = cdb; nuvem.base = "data/users/" + uid;
+    ouvirIndices();
     // Só decide com a resposta do servidor (não do cache): nunca grava por cima sem saber o que há lá.
     const meta = await new Promise(resolve => {
       let fim = false;
@@ -10158,7 +10204,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   }
   // Só a tela aberta é desenhada: as outras são refeitas quando a pessoa entra nelas (showView chama renderAll).
   const TELAS = {
-    resumo: () => { renderSemCat(); renderCheques(); renderPendencias(); renderSummary(); },
+    resumo: () => { renderIndices(); renderSemCat(); renderCheques(); renderPendencias(); renderSummary(); },
     lancamentos: () => { refreshPagFilter(); refreshListFilters(); renderLancList(); },
     categorias: () => { renderCartoes(); renderCats(); },
     contas: () => renderContas(),
