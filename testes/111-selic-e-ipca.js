@@ -1,4 +1,4 @@
-// Selic e IPCA no Resumo: vêm do banco do Artifact (gravados pela tarefa agendada) e mostram a data.
+// Selic e IPCA na barra do topo, ao lado do olho: vêm do banco do Artifact (gravados pela tarefa agendada) e mostram a data.
 const { chromium, APP, temp } = require("./apoio");
 const BOM = { conferidoEm: "2026-12-23", selic: { valor: 12.5, desde: "2026-11-05" }, ipca: { acum12: 4.1, mes: -0.05, ref: "2026-11" } };
 (async () => {
@@ -33,12 +33,20 @@ const BOM = { conferidoEm: "2026-12-23", selic: { valor: 12.5, desde: "2026-11-0
     await p.waitForTimeout(700);
     return p;
   };
-  const texto = async (p) => (await p.innerText("#indices")).replace(/\s+/g, " ").trim();
+  const texto = async (p) => {
+    await p.click("#indices");
+    const t = (await p.innerText("#ind-det")).replace(/\s+/g, " ").trim();
+    await p.click("#dlg-indices [data-dialog-close]");
+    return (await p.innerText("#indices")).replace(/\s+/g, " ").trim() + " | " + t;
+  };
   const some = async (p) => !(await p.isVisible("#indices"));
 
   const p = await abrir(BOM);
   console.log("  ", await texto(p));
-  ok("aparece no Resumo", await p.isVisible("#indices"));
+  ok("aparece no topo", await p.isVisible("#indices"));
+  await p.click("[data-view=contas]");
+  ok("continua nas outras abas", await p.isVisible("#indices"));
+  await p.click("[data-view=resumo]");
   await p.screenshot({ path: temp("111-pc.png") });
   await p.evaluate((d) => __indice(d), { ...BOM, selic: { valor: 12, desde: "2026-12-24" }, conferidoEm: "2026-12-24" });
   console.log("  ", await texto(p));
@@ -54,9 +62,21 @@ const BOM = { conferidoEm: "2026-12-23", selic: { valor: 12.5, desde: "2026-11-0
   ok("erro ao ler: não aparece", await some(await abrir("erro")));
   ok("fora do Claude: não aparece", await some(await abrir(undefined)));
 
-  const c = await abrir(BOM, { width: 390, height: 844 });
-  await c.screenshot({ path: temp("111-celular.png") });
-  ok("cabe no celular", await c.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  // Celular em pé, estreito e deitado: tudo dentro da tela e sem um botão por cima do outro.
+  const telas = [["em pé", 390, 844], ["médio", 360, 740], ["estreito", 320, 640], ["deitado", 844, 390], ["deitado pequeno", 667, 375]];
+  for (const [nome, width, height, dia] of telas.flatMap((t) => [[...t, "2026-12-23"], [t[0] + ", com aviso", t[1], t[2], "2026-12-10"]])) {
+    const c = await abrir({ ...BOM, conferidoEm: dia }, { width, height });
+    await c.screenshot({ path: temp(`111-${width}-${dia.slice(-2)}.png`) });
+    ok(
+      `celular ${nome}: cabe`,
+      await c.evaluate(() => {
+        const r = ["#indices", "#btn-olho", "#btn-cores", "#theme-toggle", ".app-header h1"].map((x) => document.querySelector(x).getBoundingClientRect());
+        const bate = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+        const h1 = document.querySelector(".app-header h1");
+        return h1.scrollWidth <= h1.clientWidth && document.documentElement.scrollWidth <= innerWidth && r.every((a, i) => a.width > 0 && a.right <= innerWidth && r.every((b, k) => k <= i || !bate(a, b)));
+      }),
+    );
+  }
   console.log("erros:", errs.length ? errs : "nenhum");
   await b.close();
 })();

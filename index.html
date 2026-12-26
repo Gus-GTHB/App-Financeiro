@@ -286,12 +286,6 @@ img, svg, canvas, video { max-width: 100%; }
 }
 .panel, .card, .cat-item { min-width: 0; max-width: 100%; }
 .shell-grid > * { min-width: 0; }
-.indices { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem 1.75rem; padding: .6rem 1rem; font-size: .875rem; }
-.indices[hidden] { display: none; }
-.indice-v { font-weight: 600; }
-.indice-data { margin-left: auto; }
-.indice-data.velho { color: var(--text); font-weight: 600; }
-@media (max-width: 640px) { .indice-data { margin-left: 0; } }
 :root {
   --accent: #f43f5e;
   --accent-text: #fda4af;
@@ -901,6 +895,23 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   main .period-controls { margin-bottom:.6rem; }
 }
 </style>
+<style id="indices-topo">
+/* Selic e IPCA na barra do topo, ao lado do olho. Os detalhes abrem ao tocar. */
+.app-header .indices { margin-left: .5rem; gap: .6rem; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.app-header .indices[hidden], .indices [hidden] { display: none; }
+.app-header .indices:hover { background: #e2e8f0; color: #0f172a; filter: none; }
+:root[data-mode="dark"] .app-header .indices:hover { background: #334155; color: #f8fafc; }
+@media (max-width: 640px) {
+  .app-header:has(#indices:not([hidden])) .shell-container::before { content: ""; order: 5; flex: 0 0 100%; } /* Selic e IPCA sempre na linha de baixo */
+  .app-header .indices { order: 5; margin: 0; padding: .1rem .55rem; min-height: 1.6rem; height: auto; align-self: stretch; font-size: .7rem; gap: .45rem; }
+  .app-header .indices:not([hidden]) ~ .stack .pill-storage { flex: 1 1 9.5rem; min-width: 0; white-space: normal; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .app-header .btn.indices { order: 4; margin: 0; padding: 0 .45rem; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; font-size: .64rem; line-height: 1.25; position: relative; }
+  .app-header .btn.indices:has(#ind-velho:not([hidden])) { padding-right: 1.15rem; }
+  .app-header .indices #ind-velho { position: absolute; top: 0; right: .15rem; }
+}
+</style>
 <style id="botoes-neutros">
 /* MVP 55: Caixa/Competência, Diluir e Analisar mês em cinza neutro (opção B); passar o mouse nas opções não selecionadas fica cinza, sem vermelho */
 .mode-switch:not([data-flow]) button[aria-pressed="true"], .mode-switch:not([data-flow]) button[aria-pressed="true"]:hover { background: #1e293b; color: #fff; font-weight: 600; filter: none; }
@@ -919,6 +930,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       <span class="theme-label" id="theme-label">Modo noturno</span>
     </button>
     <button type="button" class="btn olho no-print" data-variant="outline" data-size="sm" data-olho id="btn-olho" style="margin-left:.5rem"></button>
+    <button type="button" class="btn indices no-print" data-variant="outline" data-size="sm" id="indices" aria-haspopup="dialog" hidden><span>Selic <b id="ind-selic"></b></span><span>IPCA <b id="ind-ipca"></b></span><span id="ind-velho" aria-hidden="true" hidden>⚠</span></button>
     <button type="button" class="btn no-print" data-variant="outline" data-size="sm" id="btn-cores" style="margin-right:auto;margin-left:.5rem">Cores</button>
     <div class="stack gap-1">
       <span class="pill-storage" id="storage-pill">🔒 Dados salvos apenas neste navegador/dispositivo</span>
@@ -992,12 +1004,6 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         <button class="btn" data-variant="outline" data-size="sm" id="btn-print">Imprimir / PDF</button>
         <button type="button" class="btn" data-size="sm" id="btn-analisar-mes">Analisar mês</button>
       </div>
-    </div>
-
-    <div class="panel indices mb-4 no-print" id="indices" role="group" aria-label="Selic e IPCA" hidden>
-      <span class="indice"><b>Selic</b> <span class="indice-v mono" id="ind-selic"></span> <span class="muted text-xs" id="ind-selic-det"></span></span>
-      <span class="indice"><b>IPCA</b> <span class="indice-v mono" id="ind-ipca"></span> <span class="muted text-xs" id="ind-ipca-det"></span></span>
-      <span class="muted text-xs indice-data" id="ind-data"></span>
     </div>
 
     <div class="shell-grid cols-1 gap-4 mb-6">
@@ -1803,6 +1809,13 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   </form>
 </dialog>
 
+<dialog id="dlg-indices" class="dialog" aria-labelledby="dlg-indices-t">
+  <div>
+    <header><h2 id="dlg-indices-t">Selic e IPCA</h2></header>
+    <section class="stack gap-2 mt-3" id="ind-det"></section>
+    <footer class="row justify-end mt-4"><button type="button" class="btn" data-variant="outline" data-dialog-close>Fechar</button></footer>
+  </div>
+</dialog>
 <dialog class="dialog" id="dlg-cores">
   <div>
     <header>
@@ -3029,13 +3042,16 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const { selic, ipca, conferidoEm } = indices;
     const pct = (v) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%";
     $("#ind-selic").textContent = pct(selic.valor);
-    $("#ind-selic-det").textContent = `ao ano, desde ${fmtDate(selic.desde)}`;
     $("#ind-ipca").textContent = pct(ipca.acum12);
-    $("#ind-ipca-det").textContent = `em 12 meses até ${monthLabel(ipca.ref)} (no mês: ${pct(ipca.mes)})`;
-    // Parou de atualizar: o número continua, mas a data diz que pode estar velho.
+    // Parou de atualizar: o número continua, mas o aviso e a data dizem que pode estar velho.
     const velho = maisDias(conferidoEm, INDICES_DIAS) < todayISO();
-    $("#ind-data").textContent = velho ? `Sem atualização desde ${fmtDate(conferidoEm)}` : `Banco Central, conferido em ${fmtDate(conferidoEm)}`;
-    $("#ind-data").classList.toggle("velho", velho);
+    const det = [`Selic: ${pct(selic.valor)} ao ano, desde ${fmtDate(selic.desde)}`,
+      `IPCA: ${pct(ipca.acum12)} em 12 meses até ${monthLabel(ipca.ref)} (no mês: ${pct(ipca.mes)})`,
+      velho ? `Sem atualização desde ${fmtDate(conferidoEm)}` : `Banco Central, conferido em ${fmtDate(conferidoEm)}`];
+    $("#ind-velho").hidden = !velho;
+    cx.title = det.join("\n");
+    cx.setAttribute("aria-label", det.join(". "));
+    $("#ind-det").replaceChildren(...det.map((t, i) => el("p", i === 2 && !velho ? "m-0 text-sm muted" : i === 2 ? "m-0 text-sm font-semibold" : "m-0", t)));
   }
   function ouvirIndices() {
     try {
@@ -8713,6 +8729,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     $("#imp-go").textContent = "Importar selecionados";
   });
 
+  $("#indices").addEventListener("click", () => $("#dlg-indices").showModal());
   $("#btn-cores").addEventListener("click", () => { renderCoresDlg(); $("#dlg-cores").showModal(); });
   $("#cores-padrao").addEventListener("click", () => {
     db.config = Object.assign({}, db.config);
@@ -10204,7 +10221,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   }
   // Só a tela aberta é desenhada: as outras são refeitas quando a pessoa entra nelas (showView chama renderAll).
   const TELAS = {
-    resumo: () => { renderIndices(); renderSemCat(); renderCheques(); renderPendencias(); renderSummary(); },
+    resumo: () => { renderSemCat(); renderCheques(); renderPendencias(); renderSummary(); },
     lancamentos: () => { refreshPagFilter(); refreshListFilters(); renderLancList(); },
     categorias: () => { renderCartoes(); renderCats(); },
     contas: () => renderContas(),
@@ -10217,6 +10234,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   function renderAll() {
     garantirListas();
     aplicarCores();
+    renderIndices();
     renderAvisoEstrutura();
     renderAvisosPessoas();
     TELAS[telaAberta()]();
