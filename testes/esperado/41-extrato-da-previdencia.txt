@@ -23,6 +23,6 @@ DEPOIS DESFAZER [
   'Valor hoje (aplicado + rendimentos lançados)R$ 20.995,00',
   'Rendimentos, taxas e IR lançados (1)'
 ]
-BB BBR$ 4.000,00Saldo hojeInicial · 01/12R$ 5.000,00→Hoje · 24/12R$ 4.000,00+ R$ 0,00− R$ 1.000,00PrevistoR$ 4.000,00Editar
+BB BBR$ 4.000,00Saldo hojeInicial · 01/12R$ 5.000,00→Hoje · 24/12R$ 4.000,00+ R$ 0,00− R$ 1.000,00PrevistoR$ 4.000,00Rendim
 RELOAD [ 'Rendimentos, taxas e IR lançados (1)' ]
 ERRS []

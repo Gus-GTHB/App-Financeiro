@@ -1,0 +1,35 @@
+ok   só nas contas bancárias dos totais
+ok   abre no mês da tela
+   Saldo no banco R$ 9.085,00 Saldo no app R$ 9.000,00 Diferença R$ 85,00 Rendeu 0,89% do saldo médio de R$ 9.500,00.
+   [ '2026-11-30 8500 Rendimentos - Liquidez diária' ]
+ok   aparece na conta
+ok   mesmo saldo: já lançado
+   Saldo no banco R$ 9.090,00 Saldo no app, sem o rendimento já lançado R$ 9.000,00 Diferença R$ 90,00 Rendeu 0,95% do saldo médio de R$ 9.500,00. Troca os R$ 85,00 já lançados neste mês.
+ok   continua um só lançamento
+ok   mês futuro não abre
+   Saldo no banco R$ 9.150,00 Saldo no app R$ 9.090,00 Diferença R$ 60,00 Rendeu 0,66% do saldo médio de R$ 9.090,00. O mês ainda não terminou. Refaça no último dia: o app atualiza o mesmo lançamento.
+   Saldo no banco R$ 9.000,00 Saldo no app R$ 9.090,00 Diferença − R$ 90,00 O app tem dinheiro a mais que o banco, então isso não é rendimento. Confira se falta alguma despesa ou se uma entrada foi lançada duas vezes. "Usar como saldo de partida" não lança rendimento: a conta passa a começar com R$ 9.000,00, e contam os lançamentos a partir de 25/12/2026. O mês ainda não terminou. Refaça no último dia: o app atualiza o mesmo lançamento.
+ok   app a mais não vira rendimento
+ok   valor inválido
+   Saldo no banco R$ 5.000,00 Saldo no app R$ 0,00 Diferença R$ 5.000,00 Diferença alta para um rendimento: o saldo médio no app foi R$ 0,00. Pode faltar uma receita, ou o saldo inicial da conta não está certo. "Usar como saldo de partida" não lança rendimento: a conta passa a começar com R$ 5.000,00, e contam os lançamentos a partir de 25/12/2026. O mês ainda não terminou. Refaça no último dia: o app atualiza o mesmo lançamento.
+ok   diferença alta avisa
+ok   saldo de partida
+ok   dá para desfazer
+ok   novembro já preenchido
+ok   troca de ano guarda o digitado
+   R$ 1.241,75
+ok   erro mostra o mês
+   [
+  '2025-12-31 5000 Rendimentos - Liquidez diária',
+  '2026-09-30 7120 Rendimentos - Liquidez diária',
+  '2026-10-31 108055 Rendimentos - Liquidez diária',
+  '2026-11-30 9000 Rendimentos - Liquidez diária'
+]
+ok   mês antes do saldo inicial não muda o saldo
+ok   receita no Resumo
+ok   apagar tira só aquele
+   Saldo no banco R$ 10.040,00 Saldo no app, sem o rendimento já lançado R$ 10.000,00 Diferença R$ 40,00 Rendeu 0,40% do saldo médio de R$ 10.000,00. Troca os R$ 30,00 já lançados neste mês.
+ok   atualiza o lançamento dela, sem categoria repetida
+ok   virada leva o saldo
+ok   sem rolagem lateral
+erros: nenhum

@@ -27,7 +27,7 @@ RES 5 lançamento(s) importado(s) para a fatura Nubank.1 compra(s) parcelada(s) 
 [x] Nova 10/11/2026 | Farmacia Exemplo | − R$ 80,00 | Farmácia | Crédito · Ourocard
 [x] Nova 11/11/2026 | Padaria Exemplo | − R$ 30,00 | Padaria | Crédito · Ourocard
 [ ] Pagamento da fatura 12/11/2026 | Pagamento recebido | + R$ 500,00 | Outras Receitas | —
-CONTAS BBR$ 3.715,44Saldo hojeInicial · 01/12R$ 5.000,00→Hoje · 24/12R$ 3.715,44+ R$ 0,00− R$ 1.284,56PrevistoR$ 3.715,44EditarImportar extratoExcluir
+CONTAS BBR$ 3.715,44Saldo hojeInicial · 01/12R$ 5.000,00→Hoje · 24/12R$ 3.715,44+ R$ 0,00− R$ 1.284,56PrevistoR$ 3.715,44Rendimento do mêsEditarImportar extratoExcluir
 FATURAS Pagamentos de faturaSaem do saldo da conta, mas não contam como despesa: as compras entram pela fatura do cartão.DataContaCartãoValor03/12/2026BBNubankR$ 1.234,56Excluir
 lanc: 2026-11-20 15230 credito conta:-; 2026-11-21 2390 credito conta:-; 2026-11-21 2390 credito conta:-; 2026-12-01 4500 credito conta:-; 2026-11-25 10000 credito conta:-; 2026-12-25 10000 credito conta:-; 2027-01-25 10000 credito conta:-; 2027-02-25 10000 credito conta:-
 []
