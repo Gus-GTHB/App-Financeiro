@@ -46,6 +46,7 @@ const { chromium, APP, dado } = require("./apoio");
   console.log("AVISO", await p.isVisible("#semcat-aviso"), await T("#semcat-aviso-t"), "| KPI", await T("#kpi-expense"));
   console.log("BYCAT", (await T("#expense-by-cat")).slice(0, 200));
   await p.click("#semcat-ver");
+  await p.click("#semcat-lanc");
   await p.waitForTimeout(250);
   const rows = await p.$$eval("#lanc-tbody tr, #lanc-list tbody tr", (t) => t.map((r) => r.textContent.replace(/\s+/g, " ").trim().slice(0, 60)));
   console.log("LISTA", rows);

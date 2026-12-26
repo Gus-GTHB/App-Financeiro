@@ -43,7 +43,7 @@ const { chromium, APP, dado, temp } = require("./apoio");
   ok("só a loja que mudou aparece", (await p.locator(".semcat-linha").count()) === 1 && (await linha("Nova Escolha").count()) === 1);
   ok("mostra a atual e a nova", /Hoje em Padaria · sugestão: Supermercado/.test(await T(".semcat-linha")));
   ok("vem desmarcada", !(await p.isChecked(".semcat-linha input")) && (await p.isDisabled("#semcat-aplicar")));
-  await p.click(".semcat-linha button");
+  await p.click('.semcat-linha button:has-text("Manter como está")');
   await p.waitForTimeout(150);
   ok("manter como está tira a sugestão", !(await p.isVisible("#dlg-semcat")) && !(await p.isVisible("#semcat-aviso")));
 
