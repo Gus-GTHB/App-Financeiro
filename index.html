@@ -253,6 +253,13 @@ dialog.dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end
 .saldo-ponta { display: grid; }
 .saldo-ponta.fim { text-align: right; }
 .saldo-ponta strong { font-size: 17px; white-space: nowrap; }
+.rel-op { display: grid; grid-template-columns: auto 1fr; gap: .6rem; align-items: start; cursor: pointer; }
+.rel-op input { margin-top: .25rem; }
+.carteira > details { margin: .35rem 0 .35rem .75rem; }
+.carteira summary { cursor: pointer; }
+.carteira summary .linha { display: inline-flex; width: calc(100% - 1.4rem); vertical-align: top; }
+.carteira .num { white-space: nowrap; text-align: right; }
+.carteira-ganho { display: block; font-size: .72rem; }
 .rm-meses { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .4rem 1.25rem; }
 .rm-mes { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
 .rm-mes label::first-letter { text-transform: uppercase; }
@@ -1779,7 +1786,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         <input class="input" id="imp-meunome" type="text" maxlength="60" autocomplete="off" placeholder="Nome e sobrenome">
         <span class="text-xs muted">Serve para reconhecer Pix entre as suas contas e tratar como transferência. Fica guardado junto com os seus dados.</span>
       </div>
-      <p class="text-xs muted m-0">Extrato de conta: Banco do Brasil e Inter são reconhecidos automaticamente; exporte em OFX ou CSV. Fatura de cartão: escolha o cartão acima e use o CSV ou OFX da fatura (o Nubank manda o CSV da fatura). Rendimento do mês (ex.: BB): escolha a conta e o PDF do extrato de investimentos.</p>
+      <p class="text-xs muted m-0">Extrato de conta: Banco do Brasil e Inter são reconhecidos automaticamente; exporte em OFX ou CSV. Fatura de cartão: escolha o cartão acima e use o CSV ou OFX da fatura (o Nubank manda o CSV da fatura). Rendimento do mês (ex.: BB): escolha a conta e o PDF do extrato de investimentos. Inter: o PDF do Relatório Consolidado atualiza o saldo dos investimentos, a carteira e o rendimento.</p>
       <div class="field" id="imp-foto-box">
         <label for="imp-foto" class="text-sm font-medium" id="imp-foto-label">Foto ou PDF do extrato</label>
         <input class="input" id="imp-foto" type="file" accept="application/pdf,.pdf" multiple>
@@ -6639,8 +6646,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       del.addEventListener("click", () => confirmDeleteConta(c.id));
       list.append(el("div", "panel p-4 conta-card stack gap-2",
         el("div", "row between items-center", el("div", "font-semibold", c.nome), c.foraTotais ? el("span", "imp-tag nova", "Fora dos totais") : c.prev ? el("span", "imp-tag inv", "Previdência · " + (c.prev.plano || "VGBL")) : ehInv ? el("span", "imp-tag inv", "Investimentos") : ""),
-        el("div", "saldo " + (ehInv ? "invest" : sHoje < 0 ? "expense" : ""), fmtSigned(sHoje)),
-        el("div", "text-xs muted", ehInv ? "Saldo aplicado (pelo que entrou e saiu, sem rendimento)" : "Saldo hoje"),
+        el("div", "saldo " + (ehInv ? "invest" : sHoje < 0 ? "expense" : ""), fmtSigned(c.carteira ? valorInvest(c, hoje) : sHoje)),
+        el("div", "text-xs muted", c.carteira ? "Valor hoje (último saldo informado, com o que entrou e saiu depois)" : ehInv ? "Saldo aplicado (pelo que entrou e saiu, sem rendimento)" : "Saldo hoje"),
         ehInv ? infoInvest(c, hoje, ym) : "",
         banco ? extratoMes(c) : "",
         banco && rendsDoMes(c, ym).length ? el("div", "linha", el("span", "muted", `Rendimento em ${monthLabel(ym)}`), el("span", "income", fmtBRL(somaCents(rendsDoMes(c, ym))))) : "",
@@ -6649,11 +6656,12 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         banco || (ehInv && !ent) ? "" : el("div", "linha", el("span", "muted", `Entradas em ${monthLabel(ym)}`), el("span", "income", fmtBRL(ent))),
         banco || (ehInv && !sai) ? "" : el("div", "linha", el("span", "muted", `Saídas em ${monthLabel(ym)}`), el("span", "expense", fmtBRL(sai))),
         !banco && fatMes ? el("div", "linha", el("span", "muted", `Faturas pagas em ${monthLabel(ym)}`), el("span", "", fmtBRL(fatMes))) : "",
-        el("div", "linha", el("span", "muted", "Previsto"), el("span", "", fmtSigned(sPrev))),
-        banco ? "" : el("div", "linha", el("span", "muted", "Saldo inicial"), el("span", "", `${fmtSigned(Number(c.saldoInicial) || 0)} em ${fmtDate(c.dataSaldo)}`)),
+        c.carteira ? "" : el("div", "linha", el("span", "muted", "Previsto"), el("span", "", fmtSigned(sPrev))),
+        banco || c.carteira ? "" : el("div", "linha", el("span", "muted", "Saldo inicial"), el("span", "", `${fmtSigned(Number(c.saldoInicial) || 0)} em ${fmtDate(c.dataSaldo)}`)),
         ehInv ? el("div", "row gap-1 mt-1", btnPat("Atualizar saldo", "outline", () => abrirValor("conta", c.id)), btnPat("Lançar rendimento", "outline", () => abrirRend(c.id))) : "",
         banco ? el("div", "row gap-1 mt-1", btnPat("Rendimento do mês", "outline", () => abrirRendMes(c.id, ym))) : "",
         ehInv ? painelRends(c) : "",
+        c.carteira ? painelCarteira(c) : "",
         c.prev ? painelPrev(c, hoje) : "",
         el("div", "row gap-1 mt-1", ed, imp, del)));
     });
@@ -7832,6 +7840,12 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         }
         const texto = await textoDoPdf(doc);
         if (texto.replace(/\s/g, "").length > 40) {
+          const rel = lerRelatorio(texto);
+          if (rel) {
+            const cInv = contaDoRelatorio(dest);
+            if (!cInv) throw { code: "pdf", message: "Este é um relatório de investimentos. Escolha em \"Para onde\" a conta de investimentos e abra o PDF de novo." };
+            fim(""); mostrarRelatorio(cInv, rel); return;
+          }
           const rends = contaDeRend(dest) ? lerResumoInv(texto) : [];
           if (rends.length) lido = { linhas: [], rends };
           else if (leitor) lido = linhasDaLeitura(await viaClaude(texto, null));
@@ -9082,6 +9096,16 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         partes ? el("div", "text-xs muted", "Já descontados: " + partes) : "");
     };
     const fimMes = fimDoMes(ym) < hoje ? fimDoMes(ym) : hoje;
+    // Com o relatório do banco, os ganhos são os dele: o app não conhece o que foi aplicado antes da data do saldo inicial.
+    if (c.carteira && ult) {
+      const k = c.carteira, doMes = (c.valores || []).find(v => v.data.slice(0, 7) === ym && v.ganho != null);
+      const ganho = (rot, v) => (v == null ? "" : el("div", "linha", el("span", "muted", rot), el("span", v < 0 ? "expense" : "income", fmtSigned(v))));
+      return el("div", "stack gap-1",
+        el("div", "linha", el("span", "muted", `Saldo informado em ${fmtDate(ult.data)}`), el("span", "invest font-semibold", fmtBRL(Number(ult.cents)))),
+        doMes ? ganho(`Ganho em ${monthLabel(ym)}, com proventos`, doMes.ganho) : el("div", "linha", el("span", "muted", `Ganho em ${monthLabel(ym)}`), el("span", "text-xs muted", "importe o relatório do mês")),
+        ganho(`Ganho em ${k.data.slice(0, 4)}, até ${fmtDate(k.data).slice(0, 5)}`, k.ganhoAno),
+        ganho(k.desde ? `Ganho desde ${fmtDate(k.desde)}` : "Ganho desde o início", k.ganhoTotal));
+    }
     return el("div", "stack gap-1",
       ult ? el("div", "linha", el("span", "muted", `Saldo informado em ${fmtDate(ult.data)}`), el("span", "invest font-semibold", fmtBRL(Number(ult.cents)))) : "",
       el("div", "linha", el("span", "muted", ult ? "Valor hoje (com o que entrou e saiu depois)" : "Valor hoje (aplicado + rendimentos lançados)"), el("span", "invest", fmtSigned(valor))),
@@ -9307,11 +9331,14 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   const contaDeRend = (dest) => { const c = dest.contaId ? contaOf(dest.contaId) : null; return c && c.tipo !== "investimento" && !c.foraTotais ? c : null; };
   // Mostra o que o extrato trouxe; só grava depois de confirmar. l.rendDe guarda quanto veio de cada produto,
   // para o extrato de outro fundo somar no mesmo mês e o mesmo extrato não contar duas vezes.
-  function mostrarRendExtrato(c, itens) {
+  function limparLeitura() {
     imp = null;
     ["#imp-map", "#imp-tools"].forEach(q => { $(q).hidden = true; });
     ["#imp-info", "#imp-preview"].forEach(q => $(q).replaceChildren());
     $("#imp-go").disabled = true; $("#imp-file").value = "";
+  }
+  function mostrarRendExtrato(c, itens) {
+    limparLeitura();
     const meses = {}, valores = {}, origens = {}, box = $("#imp-result"), notas = [];
     itens.forEach(x => { const m = meses[x.ym] = meses[x.ym] || {}, k = impNorm(x.produto); m[k] = (m[k] || 0) + x.cents; });
     Object.keys(meses).sort().forEach(ym => {
@@ -9333,6 +9360,129 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       ...notas.map(t => el("p", "text-sm m-0", t[0].toUpperCase() + t.slice(1)))),
       Object.keys(valores).length ? el("div", "", lanca) : "");
     box.scrollIntoView({ block: "nearest" });
+  }
+  // ---------- MVP 101: Relatório Consolidado de investimentos (Inter) ----------
+  // conta.carteira = {data, ganhoAno, ganhoTotal, desde, itens [{g: estratégia, n: ativo, cents, ganho}]}: só a do relatório mais novo.
+  // conta.valores recebe o saldo do fim do mês, com ganho = quanto a carteira rendeu no mês.
+  const VAL_REL = "-?\\s?\\d{1,3}(?:\\.\\d{3})*,\\d{2}";
+  function lerRelatorio(texto) {
+    // No PDF do Inter, parênteses, menos e mais saem como o caractere 0.
+    const limpo = String(texto || "").replace(/\s*\0\s*(\d\d\/\d\d\/\d{4})\s*\0/g, " ($1)").replace(/IPCA\s*\0/g, "IPCA+").replace(/\0/g, "-");
+    const linhas = limpo.split(/\r?\n/).map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean), tudo = linhas.join("\n");
+    const pat = tudo.match(/Patrim[oô]nio em (\d\d\/\d\d\/20\d\d)/);
+    if (!/Relat[oó]rio Consolidado/i.test(tudo) || !pat) return null;
+    const data = parseDataBR(pat[1]), num = (t) => parseValor(String(t).replace(/\s/g, ""));
+    // Linha da posição: nome, saldo anterior, aplicações, resgates, eventos, saldo bruto e, depois, os percentuais.
+    const reLinha = new RegExp("^(.*?)\\s*(" + Array(5).fill(VAL_REL).join(")\\s+(") + ")\\s+(?:-?\\s?\\d+(?:\\.\\d{3})*,\\d+|-)(?:\\s|$)");
+    const itens = [], subs = {}, movs = [];
+    let grupo = [], total = null, solta = "", dia = "", emMovs = false, emPosicao = false, liquidez = null, ganhos = null;
+    linhas.forEach(l => {
+      const cab = l.match(/^(\d{1,2}) de (\p{L}+) de (20\d\d)$/u);
+      if (/^Movimenta[cç][oõ]es no m[eê]s/i.test(l)) { emMovs = true; return; }
+      if (emMovs) {
+        const mes = cab ? MONTHS_PT.indexOf(cab[2].toLowerCase()) : -1;
+        if (mes >= 0) { dia = `${cab[3]}-${String(mes + 1).padStart(2, "0")}-${cab[1].padStart(2, "0")}`; return; }
+        const m = dia && l.match(/^(.+?)\s+-?\s?R\$\s?([\d.]+,\d{2})$/);
+        if (m) movs.push({ data: dia, desc: m[1].replace(/\s+/g, " "), cents: num(m[2]), provento: /evento b3|juros/i.test(m[1]) });
+        return;
+      }
+      // Tabela "Ganhos financeiros": mês, ano, 3, 6 e 12 meses, desde o início.
+      const g = l.match(new RegExp("^(Liquidez|TOTAL)\\s+(" + Array(6).fill("(?:-\\s?)?" + VAL_REL.replace("-?\\s?", "")).join(")\\s+(") + ")$"));
+      if (g) { if (g[1] === "TOTAL") ganhos = { ano: num(g[3]), total: num(g[7]) }; else liquidez = num(g[2]); return; }
+      if (/^Posi[cç][aã]o detalhada/i.test(l)) emPosicao = true;
+      const r = emPosicao && l.match(reLinha);
+      if (!r) { solta = l; return; }
+      const v = r.slice(2, 7).map(num), nome = r[1].replace(/\s*Isento$/, "").trim();
+      const x = { cents: v[4], ganho: v[4] - v[0] - v[1] + v[2] + v[3], ant: v[0] };
+      if (/^Sub-?total/i.test(nome)) {
+        const est = nome.replace(/^Sub-?total\s*/i, "");
+        grupo.forEach(y => itens.push(Object.assign(y, { g: est })));
+        subs[est] = { lido: x.cents, soma: somaCents(grupo) };
+        grupo = [];
+      } else if (/^Total$/i.test(nome)) total = x;
+      else grupo.push({ n: (nome || solta.replace(/\s*Isento$/, "")).slice(0, 80) || "Ativo", cents: x.cents, ganho: x.ganho });
+    });
+    if (!total || !data) return null;
+    const desde = tudo.match(/Desde (\d\d\/\d\d\/20\d\d)/);
+    return { data, cents: total.cents, ant: total.ant, ganhoMes: total.ganho, ganhoAno: ganhos ? ganhos.ano : null, ganhoTotal: ganhos ? ganhos.total : null,
+      desde: desde ? parseDataBR(desde[1]) : "", itens: itens.filter(x => x.cents), movs,
+      liquidez: liquidez != null ? liquidez : somaCents(itens.filter(x => x.g === "Liquidez").map(x => ({ cents: x.ganho }))),
+      confere: !grupo.length && Object.values(subs).every(k => k.lido === k.soma) && somaCents(itens) === total.cents };
+  }
+  function contaDoRelatorio(dest) {
+    const c = dest.contaId ? contaOf(dest.contaId) : null, invs = db.contas.filter(k => k.tipo === "investimento" && !k.prev && !k.foraTotais);
+    if (c && invs.includes(c)) return c;
+    const doInter = invs.filter(k => /\binter\b/.test(impNorm(k.nome)));
+    return doInter.length === 1 ? doInter[0] : invs.length === 1 ? invs[0] : null;
+  }
+  // Movimentos do relatório que o app não tem (mesmo valor, até 5 dias de diferença). Cada lançamento serve para um só.
+  function faltamDoRelatorio(movs) {
+    const usados = new Set(), dias = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5;
+    const todos = db.lancamentos.filter(l => l.tipo === "receita").concat(db.transfs);
+    return movs.filter(m => {
+      const x = todos.filter(t => !usados.has(t) && Number(t.cents) === m.cents && dias(t.data, m.data) <= 5).sort((a, b) => dias(a.data, m.data) - dias(b.data, m.data))[0];
+      if (x) usados.add(x);
+      return !x;
+    });
+  }
+  function mostrarRelatorio(c, rel) {
+    limparLeitura();
+    const ym = rel.data.slice(0, 7), box = $("#imp-result"), linha = (rot, v, cls) => el("div", "linha", el("span", "", rot), el("span", "num " + cls, fmtSigned(v)));
+    const opcao = (rot, v, cls, nota, marcado) => {
+      const ck = el("input"); ck.type = "checkbox"; ck.checked = marcado;
+      return { ck, no: el("label", "rel-op", ck, el("span", "", el("span", "linha", el("span", "font-medium", rot), el("span", "num " + cls, fmtSigned(v))), el("span", "text-xs muted", nota))) };
+    };
+    const velho = c.carteira && c.carteira.data > rel.data, atual = (c.valores || []).find(v => v.data === rel.data);
+    const saldo = opcao(`Saldo em ${fmtDate(rel.data)}`, rel.cents, "invest",
+      (atual && Number(atual.cents) !== rel.cents ? `Troca o saldo de ${fmtBRL(Number(atual.cents))} já informado nesta data. ` : "") +
+      (!rel.confere ? "A soma dos ativos não bateu com o total, então a lista de ativos fica de fora." : velho ? "A lista de ativos continua a do relatório mais novo." : `Com a lista de ${rel.itens.length} ativos por estratégia.`), true);
+    // A liquidez diária é receita; fica nesta conta, porque o dinheiro continua aplicado.
+    const meu = rendEditavel(rendsDoMes(c, ym)), cat = catRend();
+    const outra = cat && db.lancamentos.find(l => l.tipo === "receita" && l.contaId !== c.id && normDateMonth(l.data) === ym && recCatOf(l) === cat && Math.abs(Number(l.cents) - rel.liquidez) <= rel.liquidez * 0.3);
+    const rend = rel.liquidez > 0 ? opcao("Rendimento da liquidez diária", rel.liquidez, "income",
+      "Entra como receita. Valor bruto: o IR só sai no resgate." +
+      (meu ? (Number(meu.cents) === rel.liquidez ? " Já lançado." : ` Troca os ${fmtBRL(Number(meu.cents))} já lançados neste mês.`) : "") +
+      (outra ? ` Desmarcado: já há ${fmtBRL(Number(outra.cents))} de rendimento neste mês em ${nomeLocal(outra.contaId)}.` : ""), !outra) : null;
+    const prov = rel.movs.filter(m => m.provento), semProv = faltamDoRelatorio(prov), semMov = faltamDoRelatorio(rel.movs.filter(m => !m.provento));
+    const falta = semProv.concat(semMov);
+    const lista = falta.length ? el("details", "", el("summary", "text-sm", `Ver o que falta (${falta.length})`), ...falta.map(m => linha(`${fmtDate(m.data).slice(0, 5)} · ${m.desc}`, m.cents, ""))) : "";
+    const go = btnPat("Confirmar", "", () => {
+      const antes = db.contas, valores = {};
+      if (saldo.ck.checked) {
+        const anterior = vesperaISO(ym + "-01"), tem = (d) => (c.valores || []).some(v => v.data === d);
+        const vs = (c.valores || []).filter(v => v.data !== rel.data).concat({ data: rel.data, cents: rel.cents, ganho: rel.ganhoMes });
+        if (rel.ant > 0 && !tem(anterior)) vs.push({ data: anterior, cents: rel.ant });
+        const novo = Object.assign({}, contaOf(c.id), { valores: vs });
+        if (!velho && rel.confere) novo.carteira = { data: rel.data, ganhoAno: rel.ganhoAno, ganhoTotal: rel.ganhoTotal, desde: rel.desde, itens: rel.itens };
+        db.contas = antes.map(k => (k.id === c.id ? novo : k));
+      }
+      if (rend && rend.ck.checked) valores[ym] = rel.liquidez;
+      if (!saldo.ck.checked && !valores[ym]) { toast("Marque o que você quer guardar.", "error"); return; }
+      const certo = valores[ym] ? gravarRends(c, valores, { [ym]: { "liquidez diaria": rel.liquidez } }) : save();
+      if (!certo) { db.contas = antes; toast("Não foi possível salvar. Nada foi alterado.", "error"); return; }
+      renderAll();
+      go.remove(); [saldo, rend].forEach(o => { if (o) o.ck.disabled = true; });
+      box.append(el("p", "text-sm m-0 income", `Relatório de ${monthLabel(ym)} guardado em ${c.nome}.`));
+    });
+    box.replaceChildren(el("div", "lanc-prev stack gap-2", el("b", "", `Relatório de ${monthLabel(ym)} · ${c.nome}`), saldo.no, rend ? rend.no : "",
+      linha("Ganho da carteira no mês (só para consulta)", rel.ganhoMes, rel.ganhoMes < 0 ? "expense" : "income"),
+      el("p", "text-sm m-0", prov.length ? (semProv.length ? `${prov.length - semProv.length} de ${prov.length} proventos já estão no app. Os outros entram com o extrato (OFX) da conta corrente, não por aqui.` : `Os ${prov.length} proventos do mês já estão no app. Nada se repete.`) : "Sem proventos no mês."),
+      semMov.length ? el("p", "text-sm m-0", `${semMov.length} aplicação(ões) ou resgate(s) do relatório não estão no app. Importe o extrato da conta corrente.`) : "",
+      lista), el("div", "", go));
+    box.scrollIntoView({ block: "nearest" });
+  }
+  // Ativos do último relatório, por estratégia.
+  function painelCarteira(c) {
+    const k = c.carteira, total = somaCents(k.itens) || 1, est = {};
+    k.itens.forEach(x => { (est[x.g] = est[x.g] || []).push(x); });
+    const det = el("details", "carteira", el("summary", "text-sm font-medium", `Carteira em ${fmtDate(k.data)} (${k.itens.length} ativos)`));
+    Object.keys(est).sort((a, b) => somaCents(est[b]) - somaCents(est[a])).forEach(g => {
+      const v = somaCents(est[g]);
+      det.append(el("details", "", el("summary", "text-sm", el("span", "linha", el("span", "", `${g} · ${(v / total * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`), el("span", "num invest", fmtBRL(v)))),
+        ...est[g].slice().sort((a, b) => b.cents - a.cents).map(x => el("div", "linha text-sm", el("span", "", x.n), el("span", "num", fmtBRL(x.cents), el("span", "carteira-ganho " + (x.ganho < 0 ? "expense" : "income"), fmtSigned(x.ganho)))))));
+    });
+    det.append(el("p", "text-xs muted m-0", "O valor menor é o ganho do mês, com proventos."));
+    return det;
   }
   // Grava os rendimentos de vários meses de uma vez: {"AAAA-MM": centavos, ou 0 para tirar o lançamento}.
   function gravarRends(c, valores, origens) {
