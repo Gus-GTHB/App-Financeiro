@@ -695,6 +695,35 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
 .vir-item.feito .vir-titulo { text-decoration: line-through; color: var(--ui-muted); }
 .vir-saldo { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .35rem; }
 .vir-saldo .input { width: 9rem; height: 2.25rem; }
+/* Investimentos */
+.inv-tot { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); }
+.inv-grid { display: grid; grid-template-columns: minmax(18rem, 25rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.inv-grupo { border: 1px solid var(--ui-border); border-radius: .6rem; background: var(--ui-surface); padding: .6rem .75rem; }
+.inv-grupo summary { cursor: pointer; font-size: .9rem; }
+.inv-grupo summary .linha { display: inline-flex; justify-content: space-between; gap: .5rem; width: calc(100% - 1.4rem); vertical-align: top; }
+.inv-grupo .num, .inv-item .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.inv-barra { display: block; height: 4px; margin-top: .4rem; border-radius: 4px; background: var(--ui-track); }
+.inv-barra i { display: block; height: 100%; border-radius: 4px; background: var(--ui-inv); }
+.inv-item { display: flex; justify-content: space-between; gap: .75rem; width: 100%; min-height: 44px; margin-top: .3rem; padding: .4rem .5rem; border: 1px solid transparent; border-radius: .5rem; font-size: .875rem; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.inv-item:hover { background: var(--ui-hover); }
+.inv-item[aria-current="true"] { border-color: var(--ui-text); }
+.inv-dados { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .9rem 1rem; margin-top: 1rem; }
+.inv-cols { display: flex; gap: 2px; height: 150px; margin-top: .5rem; }
+.inv-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: 0; border-radius: .3rem; }
+button.inv-col { cursor: pointer; } button.inv-col:hover { background: var(--ui-hover); }
+.inv-col-a { flex: 1; width: 100%; max-width: 2.5rem; display: flex; align-items: flex-end; }
+.inv-col-a i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--ui-inv); }
+.inv-col-a i.rec { background: var(--ui-income); }
+.inv-col-v, .inv-col-r { font-size: 11px; color: var(--ui-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.inv-filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .5rem; }
+.inv-escolha { display: flex; gap: .5rem; align-items: center; margin-top: .35rem; } .inv-esc { max-width: 20rem; }
+.inv-mes::first-letter { text-transform: uppercase; }
+.inv-somas { display: flex; flex-wrap: wrap; gap: .2rem 1rem; }
+.inv-rola { overflow-x: auto; } .inv-matriz tbody th { font-size: .875rem; color: inherit; min-width: 7rem; }
+.inv-matriz th:first-child { position: sticky; left: 0; background: var(--surface); }
+.inv-matriz .n { padding-left: .8rem; } .inv-matriz td:nth-child(2), .inv-total > * { font-weight: 700 !important; }
+@media (max-width: 820px) { .inv-grid { grid-template-columns: minmax(0, 1fr); } #inv-ficha { scroll-margin-top: 7rem; } }
+@media (max-width: 600px) { .inv-tot { grid-template-columns: 1fr 1fr; gap: .5rem; } .inv-tot .panel { padding: .75rem; } .inv-tot .text-2xl { font-size: 1.05rem; } .inv-col-v { display: none; } .inv-col-r { font-size: 10px; } .inv-col-ano { display: none; } }
 /* Patrimônio */
 .pat-linhas { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .35rem 1rem; font-size: .9rem; max-width: 34rem; }
 .pat-linhas .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -983,6 +1012,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       <button class="nav-tab" data-view="resumo" aria-current="page">Resumo</button>
       <button class="nav-tab" data-view="lancamentos">Lançamentos</button>
       <button class="nav-tab" data-view="contas">Contas</button>
+      <button class="nav-tab" data-view="investimentos">Investimentos</button>
       <button class="nav-tab" data-view="pessoas">Pessoas<span class="pes-badge" id="nav-pes-badge" hidden></span></button>
       <button class="nav-tab" data-view="patrimonio">Patrimônio</button>
       <button class="nav-tab" data-view="categorias">Categorias</button>
@@ -1295,6 +1325,24 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     </div>
     <div class="panel p-4 mb-4" id="virada-progresso"></div>
     <div class="panel p-4 stack gap-3" id="virada-lista"></div>
+  </section>
+
+  <!-- INVESTIMENTOS -->
+  <section class="view" id="view-investimentos" aria-label="Investimentos">
+    <div class="row between items-center mb-4 metas-head">
+      <div>
+        <h2 class="text-2xl font-bold m-0">Investimentos</h2>
+        <p class="muted text-sm mt-1 mb-0">Cada ativo, quanto rendeu e tudo o que entrou e saiu dele.</p>
+      </div>
+      <div class="row gap-2 no-print"><button class="btn" data-variant="outline" id="btn-inv-importar">Importar relatório</button></div>
+    </div>
+    <div class="inv-tot mb-4" id="inv-tot"></div>
+    <div class="mode-switch mb-4" id="inv-abas" role="group" aria-label="Partes da página">
+      <button type="button" data-ia="carteira" aria-pressed="true">Carteira</button>
+      <button type="button" data-ia="movs" aria-pressed="false">Lançamentos</button>
+      <button type="button" data-ia="prov" aria-pressed="false">Proventos</button>
+    </div>
+    <div id="inv-corpo"></div>
   </section>
 
   <!-- PATRIMÔNIO -->
@@ -9393,19 +9441,22 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       const r = emPosicao && l.match(reLinha);
       if (!r) { solta = l; return; }
       const v = r.slice(2, 7).map(num), nome = r[1].replace(/\s*Isento$/, "").trim();
-      const x = { cents: v[4], ganho: v[4] - v[0] - v[1] + v[2] + v[3], ant: v[0] };
+      // Depois dos valores: rentabilidade no mês, em 12 meses e desde o início, e a participação.
+      const p = (l.slice(l.indexOf(r[6], l.indexOf(r[1]) + r[1].length)).replace(/-\s(?=\d)/g, "-").match(/-?\d+(?:\.\d{3})*,\d+/g) || []).slice(-4).map(t => Number(t.replace(/\./g, "").replace(",", ".")));
+      const x = { cents: v[4], ganho: v[4] - v[0] - v[1] + v[2] + v[3], ant: v[0], apl: v[1], res: v[2], ev: v[3] };
+      if (p.length === 4) Object.assign(x, { pm: p[0], p12: p[1], pi: p[2] });
       if (/^Sub-?total/i.test(nome)) {
         const est = nome.replace(/^Sub-?total\s*/i, "");
         grupo.forEach(y => itens.push(Object.assign(y, { g: est })));
         subs[est] = { lido: x.cents, soma: somaCents(grupo) };
         grupo = [];
       } else if (/^Total$/i.test(nome)) total = x;
-      else grupo.push({ n: (nome || solta.replace(/\s*Isento$/, "")).slice(0, 80) || "Ativo", cents: x.cents, ganho: x.ganho });
+      else grupo.push(Object.assign({ n: (nome || solta.replace(/\s*Isento$/, "")).slice(0, 80) || "Ativo" }, x));
     });
     if (!total || !data) return null;
     const desde = tudo.match(/Desde (\d\d\/\d\d\/20\d\d)/);
     return { data, cents: total.cents, ant: total.ant, ganhoMes: total.ganho, ganhoAno: ganhos ? ganhos.ano : null, ganhoTotal: ganhos ? ganhos.total : null,
-      desde: desde ? parseDataBR(desde[1]) : "", itens: itens.filter(x => x.cents), movs,
+      desde: desde ? parseDataBR(desde[1]) : "", itens: itens.filter(x => x.cents), todos: itens, pct: total.pm != null ? [total.pm, total.p12, total.pi] : null, movs,
       liquidez: liquidez != null ? liquidez : somaCents(itens.filter(x => x.g === "Liquidez").map(x => ({ cents: x.ganho }))),
       confere: !grupo.length && Object.values(subs).every(k => k.lido === k.soma) && somaCents(itens) === total.cents };
   }
@@ -9435,7 +9486,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const velho = c.carteira && c.carteira.data > rel.data, atual = (c.valores || []).find(v => v.data === rel.data);
     const saldo = opcao(`Saldo em ${fmtDate(rel.data)}`, rel.cents, "invest",
       (atual && Number(atual.cents) !== rel.cents ? `Troca o saldo de ${fmtBRL(Number(atual.cents))} já informado nesta data. ` : "") +
-      (!rel.confere ? "A soma dos ativos não bateu com o total, então a lista de ativos fica de fora." : velho ? "A lista de ativos continua a do relatório mais novo." : `Com a lista de ${rel.itens.length} ativos por estratégia.`), true);
+      (!rel.confere ? "A soma dos ativos não bateu com o total, então a lista de ativos fica de fora." : velho ? "Entra no histórico de cada ativo; a carteira atual continua a do relatório mais novo." : `Com a lista de ${rel.itens.length} ativos por estratégia.`), true);
     // A liquidez diária é receita; fica nesta conta, porque o dinheiro continua aplicado.
     const meu = rendEditavel(rendsDoMes(c, ym)), cat = catRend();
     const outra = cat && db.lancamentos.find(l => l.tipo === "receita" && l.contaId !== c.id && normDateMonth(l.data) === ym && recCatOf(l) === cat && Math.abs(Number(l.cents) - rel.liquidez) <= rel.liquidez * 0.3);
@@ -9453,7 +9504,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         const vs = (c.valores || []).filter(v => v.data !== rel.data).concat({ data: rel.data, cents: rel.cents, ganho: rel.ganhoMes });
         if (rel.ant > 0 && !tem(anterior)) vs.push({ data: anterior, cents: rel.ant });
         const novo = Object.assign({}, contaOf(c.id), { valores: vs });
-        if (!velho && rel.confere) novo.carteira = { data: rel.data, ganhoAno: rel.ganhoAno, ganhoTotal: rel.ganhoTotal, desde: rel.desde, itens: rel.itens };
+        if (!velho && rel.confere) novo.carteira = { data: rel.data, ganhoAno: rel.ganhoAno, ganhoTotal: rel.ganhoTotal, desde: rel.desde, itens: rel.itens.map(x => ({ g: x.g, n: x.n, cents: x.cents, ganho: x.ganho })) };
+        if (rel.confere) novo.relatorios = (c.relatorios || []).filter(r => r.data !== rel.data).concat({ data: rel.data, cents: rel.cents, ganho: rel.ganhoMes, pct: rel.pct, itens: rel.todos, movs: rel.movs });
         db.contas = antes.map(k => (k.id === c.id ? novo : k));
       }
       if (rend && rend.ck.checked) valores[ym] = rel.liquidez;
@@ -9484,6 +9536,250 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     det.append(el("p", "text-xs muted m-0", "O valor menor é o ganho do mês, com proventos."));
     return det;
   }
+  // ---------- MVP 102: aba Investimentos ----------
+  // Junta o último relatório do banco (posição) com o que já está no app (aplicações, resgates, proventos, juros).
+  // Só mostra: nada aqui vira receita ou despesa. Movimento que só existe no relatório aparece com essa marca.
+  // conta.relatorios = [{data, cents, ganho, pct, itens (com ant, apl, res, ev, pm, p12, pi), movs}], um por mês.
+  // x.ativo (lançamento ou transferência) = ativo escolhido à mão; vale mais que o reconhecido pelo texto.
+  let invAba = "carteira", invSel = "", invAno = "", invTipo = "todos", invMesSel = "", invBusca = "";
+  const RE_TICKER = /\b([A-Z][A-Z0-9]{3}(?:3|4|5|6|11|12))\b/;
+  const INV_TIPOS = { aplicacao: ["Aplicação", "invest"], resgate: ["Resgate", "resgate"], provento: ["Provento", "income"], juros: ["Juros", "income"], rendimento: ["Rendimento", "income"] };
+  const chaveAtivo = (n) => { const t = String(n).toUpperCase().match(RE_TICKER); return t ? t[1] : impNorm(n); };
+  const invContas = () => db.contas.filter(c => c.tipo === "investimento" && !c.prev && !c.foraTotais);
+  const relsDe = (c) => (c.relatorios || []).slice().sort((a, b) => a.data.localeCompare(b.data));
+  // Palavras que descrevem o produto, sem as da operação e as do banco.
+  const INV_RUIDO = new Set("credito debito evento eventos b3 prov renda fixa rf rec juros pagamento vencimento resgate aplicacao online td prot banco inter tesouro pos di sa s a e de do da".split(" "));
+  const palavrasInv = (t) => impNorm(t).split(" ").filter(w => w && !INV_RUIDO.has(w));
+  const TIPOS_RF = ["cdb", "rdb", "lci", "lca", "lcd", "lig", "cri", "cra", "debenture", "tpf"];
+  const tipoRF = (ws) => TIPOS_RF.find(t => ws.some(w => w.startsWith(t))) || "";
+  function invAtivos() {
+    const m = new Map();
+    invContas().forEach(c => {
+      const rs = relsDe(c), novo = rs.length ? rs[rs.length - 1] : c.carteira;
+      rs.forEach(r => r.itens.forEach(x => { const k = chaveAtivo(x.n); m.set(k, Object.assign(m.get(k) || { hist: [] }, { k, n: x.n, g: x.g, conta: c, cents: 0 })); m.get(k).hist.push(Object.assign({ data: r.data }, x)); }));
+      if (novo) novo.itens.forEach(x => { const k = chaveAtivo(x.n); m.set(k, Object.assign(m.get(k) || { hist: [] }, x, { k, conta: c, data: novo.data })); });
+    });
+    m.forEach(a => { a.ws = palavrasInv(a.n); a.bolsa = RE_TICKER.test(a.k); });
+    return m;
+  }
+  // Devolve {k, provavel}. A ordem importa: escolha à mão, código da bolsa, valor do relatório, nome e, por último, valor parecido.
+  function acharAtivo(m, ativos, vencidos) {
+    if (m.ref && m.ref.ativo) return { k: m.ref.ativo };
+    const tk = m.texto.toUpperCase().match(RE_TICKER);
+    if (tk) return { k: tk[1] };
+    const todos = [...ativos.values()], mov = m.tipo === "aplicacao" ? "apl" : m.tipo === "resgate" ? "res" : "", ym = m.data.slice(0, 7);
+    const noMes = mov ? todos.filter(a => a.hist.some(h => h.data.slice(0, 7) === ym && h[mov] > 0)) : [];
+    const valorMes = (a) => a.hist.find(h => h.data.slice(0, 7) === ym)[mov];
+    if (/nota bov/i.test(m.texto)) {
+      const bolsa = noMes.filter(a => a.bolsa);   // a nota soma as taxas da corretora
+      return bolsa.length === 1 && Math.abs(valorMes(bolsa[0]) - m.cents) <= m.cents * 0.01 ? { k: bolsa[0].k } : { k: "" };
+    }
+    const ws = palavrasInv(m.texto), tipo = tipoRF(ws);
+    const igual = noMes.filter(a => valorMes(a) === m.cents && (!tipo || tipoRF(a.ws) === tipo));
+    if (igual.length === 1) return { k: igual[0].k };
+    const bate = (w, x) => w === x || (w.length > 2 && x.startsWith(w)) || (x.length > 2 && w.startsWith(x));
+    let cand = ws.filter(w => w !== tipo).length || tipo === "cdb" ? todos.filter(a => !a.bolsa && ws.every(w => a.ws.some(x => bate(w, x)))) : [];
+    if (cand.length === 1) return { k: cand[0].k };
+    // Título que venceu depois desta aplicação não é o que está na carteira hoje.
+    if (m.tipo === "aplicacao" && tipo && !((vencidos.get(ws.join(" ")) || "") >= m.data)) {
+      const base = cand.length ? cand : todos.filter(a => tipoRF(a.ws) === tipo);
+      cand = base.filter(a => a.cents >= m.cents * 0.995 && a.cents <= m.cents * 1.2);
+      if (cand.length === 1) return { k: cand[0].k, provavel: true };
+    }
+    return { k: "", fora: ws.length ? m.texto.replace(/^.*?:\s*/, "").replace(/^.*\b(?=(CDB|RDB|LC[AID]|LIG|CR[AI]|DEB|TPF)\b)/i, "").replace(/\s*BANCO INTER.*$/i, "").trim() : "" };
+  }
+  function movsInvest(ativos) {
+    const out = [], cats = new Set(PROVENTOS_CATS.map(normName)), contas = invContas(), ids = new Set(contas.map(c => c.id)), cRend = catRend();
+    db.transfs.forEach(t => {
+      const tipo = transfKind(t);
+      if ((tipo === "aplicacao" && ids.has(t.destino)) || (tipo === "resgate" && ids.has(t.origem))) out.push({ data: t.data, tipo, cents: Number(t.cents), texto: t.descBanco || t.desc || "", ref: t, transf: true });
+    });
+    db.lancamentos.filter(l => l.tipo === "receita" && !l.partes).forEach(l => {
+      const cat = recCatOf(l), texto = l.descBanco || l.desc || "", liq = !!cat && cat === cRend;
+      if (liq ? !ids.has(l.contaId) : !(cat && cats.has(normName(cat.nome)))) return;
+      const tipo = liq ? "rendimento" : /renda fixa/.test(normName(cat.nome)) ? "juros" : "provento";
+      out.push({ data: l.data, tipo, cents: Number(l.cents), texto: liq ? "CDB liquidez diaria" : texto, rot: tipo === "provento" ? String(l.desc || "").replace(/ [A-Z]{4}\d+$/, "") : "", ref: l });
+    });
+    contas.forEach(c => relsDe(c).forEach(r => {
+      faltamDoRelatorio(r.movs || []).forEach(m => {
+        const b3 = resumoB3(m.desc), n = impNorm(m.desc);
+        out.push({ data: m.data, cents: m.cents, texto: m.desc, so: true, rot: b3.replace(/ [A-Z]{4}\d+$/, ""),
+          tipo: b3 ? "provento" : /juros/.test(n) ? "juros" : /^(vencimento|resgate|credito)/.test(n) ? "resgate" : "aplicacao" });
+      });
+    }));
+    const vencidos = new Map();
+    out.filter(m => m.tipo === "resgate" && /^vencimento/i.test(m.texto)).forEach(m => { const k = palavrasInv(m.texto).join(" "); if ((vencidos.get(k) || "") < m.data) vencidos.set(k, m.data); });
+    out.forEach(m => {
+      const a = acharAtivo(m, ativos, vencidos);
+      m.provavel = !!a.provavel;
+      m.k = a.k || (a.fora ? impNorm(a.fora) : "");
+      m.nome = (ativos.get(m.k) || {}).n || (a.k && RE_TICKER.test(a.k) ? a.k : a.fora) || "";
+      const q = m.tipo === "provento" && m.texto.match(/ (\d[\d.]*) [A-Z]{4}\d+$/i);
+      if (q) m.qtd = Number(q[1].replace(/\./g, ""));
+    });
+    return out.sort((a, b) => b.data.localeCompare(a.data));
+  }
+  const invPct = (v) => (v == null ? "—" : (v < 0 ? "− " : "") + Math.abs(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%");
+  const corGanho = (v) => (v < 0 ? "expense" : v > 0 ? "income" : "muted");
+  const ehRenda = (m) => m.tipo === "provento" || m.tipo === "juros";
+  const rotMov = (m) => m.rot || INV_TIPOS[m.tipo][0];
+  const mesCurto = (ym) => MONTHS_PT[Number(ym.slice(5)) - 1].slice(0, 3) + "/" + ym.slice(2, 4);
+  // Colunas simples; tocar numa coluna chama fn(mês).
+  function invColunas(itens, cls, fn) {
+    const max = Math.max(1, ...itens.map(x => x.v));
+    return el("div", "inv-cols", ...itens.map(x => {
+      const b = el("i", cls); b.style.height = Math.max(x.v ? 2 : 0, x.v / max * 100) + "%";
+      const n = el(fn ? "button" : "div", "inv-col", el("span", "inv-col-v", x.v ? fmtBRL(Math.round(x.v / 100) * 100).replace(/,00$/, "") : ""), el("span", "inv-col-a", b), el("span", "inv-col-r", mesCurto(x.ym).slice(0, 3), el("span", "inv-col-ano", "/" + x.ym.slice(2, 4))));
+      if (fn) { n.type = "button"; n.setAttribute("aria-label", `${monthLabel(x.ym)}: ${fmtBRL(x.v)}. Ver os lançamentos`); n.addEventListener("click", () => fn(x.ym)); }
+      return n;
+    }));
+  }
+  function renderInvest() {
+    const box = $("#inv-corpo"), contas = invContas(), ativos = invAtivos(), movs = movsInvest(ativos);
+    const pos = [...ativos.values()].filter(a => a.cents), c = contas.find(k => (k.relatorios || []).length || k.carteira);
+    const rel = c && (relsDe(c).pop() || { data: c.carteira.data, cents: somaCents(c.carteira.itens), ganho: somaCents(c.carteira.itens.map(x => ({ cents: x.ganho }))) });
+    document.querySelectorAll("#inv-abas [data-ia]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ia === invAba)));
+    const ano = (rel ? rel.data : todayISO()).slice(0, 4), renda = movs.filter(m => ehRenda(m) && m.data.slice(0, 4) === ano), nMes = new Set(renda.map(m => m.data.slice(0, 7))).size;
+    const card = (rot, v, cls, sub) => el("div", "panel p-4", el("div", "text-xs muted", rot), el("div", "text-2xl font-bold mt-1 " + cls, v), el("div", "text-xs muted mt-1", sub));
+    $("#inv-tot").replaceChildren(
+      rel ? card("CARTEIRA", fmtBRL(rel.cents), "invest", `Em ${fmtDate(rel.data)}, pelo relatório do banco`) : card("CARTEIRA", fmtBRL(contas.reduce((s, k) => s + valorInvest(k, todayISO()), 0)), "invest", "Importe o relatório para ver os ativos"),
+      rel ? card("GANHO NO MÊS", fmtSigned(rel.ganho), corGanho(rel.ganho), (rel.pct ? invPct(rel.pct[0]) + " em " : "Em ") + monthLabel(rel.data.slice(0, 7))) : "",
+      c && c.carteira && c.carteira.ganhoAno != null ? card("GANHO EM " + c.carteira.data.slice(0, 4), fmtSigned(c.carteira.ganhoAno), corGanho(c.carteira.ganhoAno), c.carteira.ganhoTotal != null ? `${fmtSigned(c.carteira.ganhoTotal)} desde o início` : "") : "",
+      card("PROVENTOS E JUROS EM " + ano, fmtBRL(somaCents(renda)), "income", nMes ? `Média de ${fmtBRL(Math.round(somaCents(renda) / nMes))} por mês` : "Nada recebido ainda"));
+    if (!contas.length) { box.replaceChildren(el("p", "text-sm muted m-0", "Cadastre uma conta de investimentos na aba Contas para começar.")); return; }
+    if (invAba === "carteira") invCarteira(box, ativos, pos, movs);
+    else if (invAba === "movs") invMovs(box, ativos, movs);
+    else invProventos(box, movs);
+  }
+  function abrirAtivo(k) {
+    invSel = k; invAba = "carteira"; renderInvest();
+    const f = $("#inv-ficha");
+    if (f && innerWidth <= 820) f.scrollIntoView({ block: "start" });
+  }
+  function invCarteira(box, ativos, pos, movs) {
+    const total = somaCents(pos) || 1, est = {}, lista = el("div", "stack gap-2");
+    pos.forEach(a => { (est[a.g] = est[a.g] || []).push(a); });
+    // Quem tem movimento e não está mais no relatório: título vencido, ação vendida.
+    const fora = new Map();
+    movs.forEach(m => { if (m.k && m.nome && !(ativos.get(m.k) || {}).cents) fora.set(m.k, { k: m.k, n: m.nome, cents: 0 }); });
+    const sel = ativos.has(invSel) || fora.has(invSel) ? invSel : (pos.slice().sort((a, b) => b.cents - a.cents)[0] || [...fora.values()][0] || {}).k || "";
+    const item = (a) => {
+      const b = el("button", "inv-item", el("span", "", a.n), el("span", "num", a.cents ? fmtBRL(a.cents) : "", a.cents && a.ganho != null ? el("span", "carteira-ganho " + corGanho(a.ganho), fmtSigned(a.ganho) + (a.pm != null ? ` (${invPct(a.pm)})` : "")) : ""));
+      b.type = "button"; b.setAttribute("aria-current", String(a.k === sel));
+      b.addEventListener("click", () => abrirAtivo(a.k));
+      return b;
+    };
+    const grupo = (titulo, dir, itens, frac) => {
+      const d = el("details", "inv-grupo", el("summary", "", el("span", "linha", el("b", "", titulo), el("span", "num", dir)), frac ? el("span", "inv-barra", el("i")) : ""), ...itens.map(item));
+      if (frac) d.querySelector(".inv-barra i").style.width = frac * 100 + "%";
+      d.open = itens.some(a => a.k === sel) || invAbertos.has(titulo);
+      d.querySelector("summary").addEventListener("click", () => { if (d.open) invAbertos.delete(titulo); else invAbertos.add(titulo); });
+      return d;
+    };
+    Object.keys(est).sort((a, b) => somaCents(est[b]) - somaCents(est[a])).forEach(g => {
+      const v = somaCents(est[g]);
+      lista.append(grupo(g, `${fmtBRL(v)} · ${(v / total * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`, est[g].sort((a, b) => b.cents - a.cents), v / total));
+    });
+    if (fora.size) lista.append(grupo("Fora da carteira hoje", String(fora.size), [...fora.values()].sort((a, b) => a.n.localeCompare(b.n))));
+    if (!pos.length) lista.prepend(el("p", "text-sm muted m-0", "Importe o Relatório Consolidado do banco para ver cada ativo com valor e ganho."));
+    const ficha = el("div", "panel p-4"); ficha.id = "inv-ficha";
+    ficha.append(...fichaAtivo(ativos.get(sel) || fora.get(sel), movs.filter(m => m.k && m.k === sel)));
+    box.replaceChildren(el("div", "inv-grid", lista, ficha));
+  }
+  const invAbertos = new Set();
+  function fichaAtivo(a, ms) {
+    if (!a) return [el("p", "text-sm muted m-0", "Escolha um ativo para ver a ficha dele.")];
+    const out = [el("div", "row between items-center gap-2", el("div", "", el("h3", "text-lg font-semibold m-0", a.n), el("div", "text-xs muted", a.g || "Não está no último relatório")), a.cents ? el("div", "text-xl font-bold invest", fmtBRL(a.cents)) : "")];
+    const dado = (rot, v, cls, sub) => el("div", "", el("div", "text-xs muted", rot), el("div", "font-semibold " + (cls || ""), v), sub ? el("div", "text-xs muted", sub) : "");
+    const comQtd = ms.find(m => m.qtd), renda = ms.filter(ehRenda), ano = (a.data || todayISO()).slice(0, 4), rAno = somaCents(renda.filter(m => m.data.slice(0, 4) === ano));
+    const g = el("div", "inv-dados");
+    if (a.cents) {
+      g.append(dado("Ganho no mês", fmtSigned(a.ganho || 0), corGanho(a.ganho), a.pm != null ? invPct(a.pm) : ""));
+      if (a.p12 != null) g.append(dado("Em 12 meses", invPct(a.p12), corGanho(a.p12)), dado("Desde o início", invPct(a.pi), corGanho(a.pi)));
+      if (comQtd) {
+        // O preço só sai quando nada foi comprado ou vendido entre o provento e o relatório.
+        const certo = comQtd.data.slice(0, 7) === a.data.slice(0, 7) && !a.apl && !a.res;
+        g.append(dado("Quantidade", comQtd.qtd.toLocaleString("pt-BR"), "", certo ? `${fmtBRL(Math.round(a.cents / comQtd.qtd))} cada` : `no provento de ${fmtDate(comQtd.data)}`));
+      }
+    }
+    if (renda.length) g.append(dado("Recebido em " + ano, fmtBRL(rAno), "income", a.cents && rAno ? `${invPct(rAno / a.cents * 100)} do valor atual` : ""));
+    if (g.childElementCount) out.push(g);
+    const h = (a.hist || []).filter(x => x.cents).slice(-12);
+    if (h.length > 1) out.push(el("div", "text-xs muted mt-4", "Valor no fim de cada mês, pelos relatórios"), invColunas(h.map(x => ({ ym: x.data.slice(0, 7), v: x.cents })), "inv"));
+    // Compra e venda em bolsa que o relatório informa por ativo, mas a nota de corretagem não.
+    const extra = a.bolsa ? (a.hist || []).flatMap(x => [["apl", "aplicacao", "Compra no mês"], ["res", "resgate", "Venda no mês"]].filter(([q, t]) => x[q] > 0 && !ms.some(m => m.tipo === t && m.data.slice(0, 7) === x.data.slice(0, 7))).map(([q, t, rot]) => ({ data: x.data, tipo: t, rot, cents: x[q], so: true }))) : [];
+    const todos = ms.concat(extra).sort((x, y) => y.data.localeCompare(x.data));
+    out.push(el("h4", "font-semibold m-0 mt-4", `Histórico (${todos.length})`));
+    out.push(todos.length ? invTabela(todos, false) : el("p", "text-sm muted m-0 mt-1", "Nenhum lançamento deste ativo no app. O que aconteceu antes do primeiro extrato importado não aparece."));
+    return out;
+  }
+  function invTabela(ms, comNome, ativos) {
+    const tb = el("tbody");
+    ms.forEach(m => {
+      const [, cls] = INV_TIPOS[m.tipo], cel = el("td", "", el("div", "", comNome ? m.nome || "Ativo não identificado" : rotMov(m)), comNome ? el("div", "text-xs muted", rotMov(m)) : "",
+        m.so ? el("span", "pes-tag", "Só no relatório") : "", m.provavel ? el("span", "pes-tag", "Provável, pelo valor") : "");
+      const tr = el("tr", "", el("td", "", fmtDate(m.data)), cel, el("td", "n " + cls, fmtBRL(m.cents)));
+      if (comNome && m.nome && !m.provavel) { tr.className = "lin"; tr.addEventListener("click", () => abrirAtivo(m.k)); }
+      else if (!comNome && m.ref && !m.transf) { tr.className = "lin"; tr.addEventListener("click", () => openRec(m.ref.id)); }
+      if (comNome && m.ref && (!m.nome || m.provavel)) cel.append(escolherAtivo(m, ativos));
+      tb.append(tr);
+    });
+    return el("table", "pes-kdx", el("thead", "", el("tr", "", el("th", "", "Data"), el("th", "", comNome ? "Ativo" : "Movimento"), el("th", "n", "Valor"))), tb);
+  }
+  function escolherAtivo(m, ativos) {
+    const s = el("select", "input inv-esc"), op = (v, t) => { const o = el("option", "", t); o.value = v; return o; };
+    s.setAttribute("aria-label", `Ativo do movimento de ${fmtDate(m.data)}, ${fmtBRL(m.cents)}`);
+    s.append(op("", "Escolher o ativo"), ...[...ativos.values()].sort((a, b) => a.n.localeCompare(b.n)).map(a => op(a.k, a.n)));
+    if (m.provavel) s.value = m.k;
+    const grava = () => {
+      const col = m.transf ? "transfs" : "lancamentos", antes = db[col];
+      db[col] = antes.map(x => (x.id === m.ref.id ? Object.assign({}, x, { ativo: s.value }) : x));
+      if (!save()) { db[col] = antes; toast("Não foi possível salvar.", "error"); return; }
+      toast("Ativo guardado neste movimento."); renderAll();
+    };
+    s.addEventListener("change", () => { if (s.value) grava(); });
+    return el("div", "inv-escolha", s, m.provavel ? btnPat("Confirmar", "outline", grava) : "");
+  }
+  function invMovs(box, ativos, movs) {
+    const anos = [...new Set(movs.map(m => m.data.slice(0, 4)))];
+    if (!anos.includes(invAno)) invAno = anos[0] || "";
+    const sel = (rot, itens, v, fn) => { const s = el("select", "input"); s.setAttribute("aria-label", rot); itens.forEach(([k, t]) => { const o = el("option", "", t); o.value = k; s.append(o); }); s.value = v; s.addEventListener("change", () => { fn(s.value); renderInvest(); }); return s; };
+    const busca = el("input", "input"); busca.type = "search"; busca.placeholder = "Buscar ativo"; busca.setAttribute("aria-label", "Buscar ativo"); busca.value = invBusca;
+    const corpo = el("div", "stack gap-4 mt-4");
+    const lista = () => {
+      const q = impNorm(invBusca);
+      const vis = movs.filter(m => m.data.startsWith(invAno) && (!invMesSel || m.data.slice(5, 7) === invMesSel) && (invTipo === "todos" || (invTipo === "falta" ? m.ref && (!m.nome || m.provavel) : m.tipo === invTipo)) && (!q || impNorm(m.nome + " " + m.texto).includes(q)));
+      const meses = {};
+      vis.forEach(m => { (meses[m.data.slice(0, 7)] = meses[m.data.slice(0, 7)] || []).push(m); });
+      corpo.replaceChildren(...Object.keys(meses).map(ym => {
+        const tot = Object.keys(INV_TIPOS).map(t => [t, somaCents(meses[ym].filter(m => m.tipo === t))]).filter(([, v]) => v);
+        return el("div", "panel p-4", el("div", "row between items-center gap-2", el("h3", "font-semibold m-0 inv-mes", monthLabel(ym)), el("div", "inv-somas text-sm", ...tot.map(([t, v]) => el("span", "", INV_TIPOS[t][0] + " ", el("b", INV_TIPOS[t][1], fmtBRL(v)))))), invTabela(meses[ym], true, ativos));
+      }));
+      if (!vis.length) corpo.append(el("p", "text-sm muted m-0", "Nenhum movimento com estes filtros."));
+    };
+    busca.addEventListener("input", () => { invBusca = busca.value; lista(); });
+    const nFalta = movs.filter(m => m.ref && (!m.nome || m.provavel)).length;
+    box.replaceChildren(el("div", "inv-filtros", sel("Ano", anos.map(a => [a, a]), invAno, v => { invAno = v; }),
+      sel("Mês", [["", "Todos os meses"]].concat(MONTHS_PT.map((n, i) => [String(i + 1).padStart(2, "0"), n[0].toUpperCase() + n.slice(1)])), invMesSel, v => { invMesSel = v; }),
+      sel("Tipo", [["todos", "Todos os tipos"], ...Object.entries(INV_TIPOS).map(([k, v]) => [k, v[0]]), ["falta", `Falta identificar (${nFalta})`]], invTipo, v => { invTipo = v; }), busca), corpo);
+    lista();
+  }
+  function invProventos(box, movs) {
+    const renda = movs.filter(ehRenda), fim = renda.length ? renda[0].data.slice(0, 7) : todayISO().slice(0, 7);
+    const meses = Array.from({ length: 12 }, (_, i) => ymMais(fim, i - 11)).filter(ym => ym >= (renda.length ? renda[renda.length - 1].data.slice(0, 7) : fim));
+    const por = new Map();
+    renda.filter(m => m.data.slice(0, 7) >= meses[0]).forEach(m => { const k = m.k || "?"; if (!por.has(k)) por.set(k, { k: m.k, n: m.nome || "Não identificado", v: {}, t: 0 }); const x = por.get(k), ym = m.data.slice(0, 7); x.v[ym] = (x.v[ym] || 0) + m.cents; x.t += m.cents; });
+    const linhas = [...por.values()].sort((a, b) => b.t - a.t), num = (v) => { const td = el("td", "n", v ? fmtBRL(v).replace("R$ ", "") : "–"); if (v) td.setAttribute("data-valor", ""); return td; };
+    const soma = (ym) => linhas.reduce((s, x) => s + (x.v[ym] || 0), 0);
+    if (!linhas.length) { box.replaceChildren(el("p", "text-sm muted m-0", "Nenhum provento ou juro no app ainda. Eles entram com o extrato da conta corrente.")); return; }
+    const tb = el("tbody", "", ...linhas.map(x => { const tr = el("tr", "lin", el("th", "", x.n), num(x.t), ...meses.slice().reverse().map(ym => num(x.v[ym] || 0))); tr.addEventListener("click", () => { if (x.k) abrirAtivo(x.k); }); return tr; }),
+      el("tr", "inv-total", el("th", "", "Total"), num(linhas.reduce((s, x) => s + x.t, 0)), ...meses.slice().reverse().map(ym => num(soma(ym)))));
+    box.replaceChildren(el("div", "panel p-4 mb-4", el("h3", "font-semibold m-0", "Recebido por mês"), el("p", "text-xs muted m-0 mt-1", "Dividendos, JCP, rendimentos de fundos e juros pagos. Toque num mês para ver os lançamentos."),
+      invColunas(meses.map(ym => ({ ym, v: soma(ym) })), "rec", (ym) => { invAba = "movs"; invAno = ym.slice(0, 4); invMesSel = ym.slice(5); invTipo = "todos"; invBusca = ""; renderInvest(); })),
+      el("div", "panel p-4", el("h3", "font-semibold m-0", "Por ativo, em reais"), el("div", "inv-rola", el("table", "pes-kdx inv-matriz", el("thead", "", el("tr", "", el("th", "", "Ativo"), el("th", "n", "Total"), ...meses.slice().reverse().map(ym => el("th", "n", mesCurto(ym))))), tb))));
+  }
+  document.querySelectorAll("#inv-abas [data-ia]").forEach(b => b.addEventListener("click", () => { invAba = b.dataset.ia; invMesSel = ""; renderInvest(); }));
+  $("#btn-inv-importar").addEventListener("click", () => { const c = invContas()[0]; openImport(c ? c.id : ""); });
   // Grava os rendimentos de vários meses de uma vez: {"AAAA-MM": centavos, ou 0 para tirar o lançamento}.
   function gravarRends(c, valores, origens) {
     const antes = { lancamentos: db.lancamentos, categorias: db.categorias, config: db.config };
@@ -10906,6 +11202,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     lancamentos: () => { refreshPagFilter(); refreshListFilters(); renderLancList(); },
     categorias: () => { renderCartoes(); renderCats(); },
     contas: () => renderContas(),
+    investimentos: () => renderInvest(),
     pessoas: () => renderPessoas(),
     metas: () => renderMetas(),
     patrimonio: () => renderPatrimonio(),

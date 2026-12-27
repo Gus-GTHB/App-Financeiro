@@ -1,0 +1,15 @@
+   CARTEIRA R$ 78.122,56 Em 30/11/2026, pelo relatório do banco GANHO NO MÊS R$ 1.160,94 1,49% em novembro de 2026 GANHO EM 2026 R$ 7.955,16 R$ 27.843,06 desde o início PROVENTOS E JUROS EM 2026 R$ 2.762,64 Média de R$ 251,15 por mês
+   ABCD4 Renda Variável R$ 5.329,01 Ganho no mês R$ 401,68 8,04% Em 12 meses 14,09% Desde o início 23,95% Quantidade 250 no provento de 15/11/2026 Recebido em 2026 R$ 259,50 4,87% do valor atual Valor no fim de cada mês, pelos relatórios ago set out nov Histórico (5) Data Movimento Valor 15/11/2026 Dividendos R$ 67,50 06/11/2026 Aplicação R$ 964,32 15/08/2026 Dividendos R$ 66,00 15/05/2026 Dividendos R$ 70,00 15/02/2026 Dividendos R$ 56,00
+ok   nota de corretagem vai para a única compra do mês
+ok   compra não aparece duas vezes
+ok   quantidade vem do provento
+ok   título que venceu fica fora da carteira, com entrada e saída
+ok   provento que só existe no relatório vem marcado
+ok   ativo achado só pelo valor pede confirmação
+ok   depois de confirmar, nada falta
+ok   a escolha fica na aplicação
+ok   abrir a aba não lança nada
+ok   provento só do relatório entra na soma
+ok   tocar no mês abre os lançamentos dele
+ok   sem rolagem lateral
+erros: nenhum
