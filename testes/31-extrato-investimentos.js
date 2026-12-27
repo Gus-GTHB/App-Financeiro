@@ -81,7 +81,7 @@ const { chromium, APP, dado, temp } = require("./apoio");
   await p.click("#btn-analisar-mes");
   await p.waitForTimeout(300);
   const t = await p.evaluate(() => document.body.innerText);
-  console.log("ANAL", (t.match(/Investimentos\n[\s\S]{0,200}/) || [""])[0].replace(/\s+/g, " "));
+  console.log("ANAL", (t.match(/Investimentos\nR\$[\s\S]{0,198}/) || [""])[0].replace(/\s+/g, " "));
   console.log(errs);
   await b.close();
 })();
