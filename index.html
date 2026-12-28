@@ -705,6 +705,7 @@ dialog.dialog.drill-dlg { width: min(760px, calc(100vw - 1.5rem)); max-width: ca
 .inv-barra { display: block; height: 4px; margin-top: .4rem; border-radius: 4px; background: var(--ui-track); }
 .inv-barra i { display: block; height: 100%; border-radius: 4px; background: var(--ui-inv); }
 .inv-item { display: flex; justify-content: space-between; gap: .75rem; width: 100%; min-height: 44px; margin-top: .3rem; padding: .4rem .5rem; border: 1px solid transparent; border-radius: .5rem; font-size: .875rem; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.inv-preco { display: block; font-size: .72rem; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
 .inv-item:hover { background: var(--ui-hover); }
 .inv-item[aria-current="true"] { border-color: var(--ui-text); }
 .inv-dados { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .9rem 1rem; margin-top: 1rem; }
@@ -3193,7 +3194,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     t.innerHTML = `<svg class="bandeira" viewBox="0 0 30 20" preserveAspectRatio="none" aria-hidden="true">${BANDEIRAS[k]}</svg>`;
     return t.content.firstChild;
   }
-  let indices = null, cotacoes = null;
+  //   indices/precos:   {atualizadoEm ISO, relatorio "AAAA-MM-DD", ativos {código ou nome: {preco, em, ref (preço no dia do relatório), fonte, virou, fator}}}
+  let indices = null, cotacoes = null, precos = null;
   const numEntre = (v, min, max) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
   const pctBR = (v) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%";
   function lerIndices(d) {
@@ -3209,6 +3211,17 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     const moedas = {};
     MOEDAS_TOPO.forEach(([k]) => { const m = d.moedas[k]; if (m && numEntre(m.valor, 1e-6, 1e8) && hora(m.em)) moedas[k] = { valor: m.valor, em: m.em }; });
     return Object.keys(moedas).length ? { atualizadoEm: d.atualizadoEm, moedas } : null;
+  }
+  function lerPrecos(d) {
+    const dia = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ""));
+    if (!d || !dia(d.relatorio) || !d.ativos || typeof d.ativos !== "object") return null;
+    const ativos = new Map();
+    Object.keys(d.ativos).forEach(n => {
+      const x = d.ativos[n];
+      if (!x || !numEntre(x.preco, 1e-4, 1e6) || !numEntre(x.ref, 1e-4, 1e6) || !dia(x.em)) return;
+      ativos.set(chaveAtivo(n), { preco: x.preco, em: x.em, ref: x.ref, fonte: String(x.fonte || ""), virou: String(x.virou || ""), fator: numEntre(x.fator, 1e-6, 1e6) ? x.fator : 0 });
+    });
+    return ativos.size ? { relatorio: d.relatorio, ativos } : null;
   }
   const moedasEscolhidas = () => MOEDAS_PADRAO.map((p, i) => { const t = db.config && db.config.moedasTopo, k = Array.isArray(t) ? t[i] : p; return moedaNome(k) ? k : ""; });
   // Dia e hora no relógio de quem olha: "17:59" se foi hoje, "24/12" se foi antes.
@@ -3281,6 +3294,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     };
     ouvir("atual", d => { indices = lerIndices(d) || indices; });
     ouvir("cotacoes", d => { cotacoes = lerCotacoes(d) || cotacoes; });
+    ouvir("precos", d => { precos = lerPrecos(d) || precos; if (!$("#view-investimentos").hidden) renderInvest(); });
   }
   // Voltou para o app: confere se há versão nova (a conexão pode ter dormido junto com a tela).
   function conferirConta() {
@@ -9619,6 +9633,26 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     });
     return out.sort((a, b) => b.data.localeCompare(a.data));
   }
+  // Preço de mercado (indices/precos) em cada ativo do último relatório. O relatório traz o valor, não a quantidade:
+  // ela sai do valor ÷ preço daquele dia, se der número inteiro, ou do último provento. Sem quantidade certa,
+  // o valor do relatório acompanha a variação do preço. Só mostra: Patrimônio e contas seguem com o relatório.
+  function porPrecos(ativos, movs) {
+    const qProv = new Map();
+    movs.forEach(m => { if (m.qtd && !qProv.has(m.k)) qProv.set(m.k, m.qtd); });   // movs vem do mais novo para o mais antigo
+    ativos.forEach(a => {
+      a.hoje = a.cents;
+      const x = a.cents && precos && precos.relatorio === a.data && precos.ativos.get(a.k);
+      // Salto de mais de 40% costuma ser desdobramento ou grupamento, que o preço não desconta: fica o relatório.
+      if (!x || Math.abs(x.preco / x.ref - 1) > 0.4) return;
+      const v = a.cents / 100, q = Math.round(v / x.ref), p = qProv.get(a.k);
+      const sobra = Math.abs(q * x.ref - v), prov = p ? v / p / x.ref - 1 : 1;
+      // Em fundos, o relatório pode já ter descontado o provento do mês (até uns 3% abaixo do preço): aí vale a quantidade do provento.
+      if (a.bolsa) a.qtd = q && sobra <= 0.02 ? q : prov <= 1e-4 && prov >= -0.03 ? p : q && sobra <= v * 1e-4 ? q : 0;
+      a.px = x;
+      a.hoje = a.qtd ? Math.round(a.qtd * x.preco * 100) : Math.round(a.cents * x.preco / x.ref);
+    });
+  }
+  const fmtPreco = (v) => fmtBRL(Math.round(v * 100));
   const invPct = (v) => (v == null ? "—" : (v < 0 ? "− " : "") + Math.abs(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%");
   const corGanho = (v) => (v < 0 ? "expense" : v > 0 ? "income" : "muted");
   const ehRenda = (m) => m.tipo === "provento" || m.tipo === "juros";
@@ -9636,13 +9670,17 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   }
   function renderInvest() {
     const box = $("#inv-corpo"), contas = invContas(), ativos = invAtivos(), movs = movsInvest(ativos);
+    porPrecos(ativos, movs);
     const pos = [...ativos.values()].filter(a => a.cents), c = contas.find(k => (k.relatorios || []).length || k.carteira);
     const rel = c && (relsDe(c).pop() || { data: c.carteira.data, cents: somaCents(c.carteira.itens), ganho: somaCents(c.carteira.itens.map(x => ({ cents: x.ganho }))) });
     document.querySelectorAll("#inv-abas [data-ia]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ia === invAba)));
     const ano = (rel ? rel.data : todayISO()).slice(0, 4), renda = movs.filter(m => ehRenda(m) && m.data.slice(0, 4) === ano), nMes = new Set(renda.map(m => m.data.slice(0, 7))).size;
     const card = (rot, v, cls, sub) => el("div", "panel p-4", el("div", "text-xs muted", rot), el("div", "text-2xl font-bold mt-1 " + cls, v), el("div", "text-xs muted mt-1", sub));
+    const comPx = pos.filter(a => a.px), pxAntes = somaCents(comPx), pxDif = comPx.reduce((t, a) => t + a.hoje - a.cents, 0), pxEm = comPx.map(a => a.px.em).sort().pop();
     $("#inv-tot").replaceChildren(
-      rel ? card("CARTEIRA", fmtBRL(rel.cents), "invest", `Em ${fmtDate(rel.data)}, pelo relatório do banco`) : card("CARTEIRA", fmtBRL(contas.reduce((s, k) => s + valorInvest(k, todayISO()), 0)), "invest", "Importe o relatório para ver os ativos"),
+      rel && pxAntes ? card("CARTEIRA", fmtBRL(rel.cents + pxDif), "invest", `Bolsa e Tesouro a preço de ${fmtDate(pxEm)}; o resto, pelo relatório de ${fmtDate(rel.data)}`) : "",
+      rel && pxAntes ? card("BOLSA E TESOURO", fmtSigned(pxDif), corGanho(pxDif), `${invPct(pxDif / pxAntes * 100)} desde ${fmtDate(rel.data)}, sem contar proventos`) : "",
+      rel && pxAntes ? "" : rel ? card("CARTEIRA", fmtBRL(rel.cents), "invest", `Em ${fmtDate(rel.data)}, pelo relatório do banco`) : card("CARTEIRA", fmtBRL(contas.reduce((s, k) => s + valorInvest(k, todayISO()), 0)), "invest", "Importe o relatório para ver os ativos"),
       rel ? card("GANHO NO MÊS", fmtSigned(rel.ganho), corGanho(rel.ganho), (rel.pct ? invPct(rel.pct[0]) + " em " : "Em ") + monthLabel(rel.data.slice(0, 7))) : "",
       c && c.carteira && c.carteira.ganhoAno != null ? card("GANHO EM " + c.carteira.data.slice(0, 4), fmtSigned(c.carteira.ganhoAno), corGanho(c.carteira.ganhoAno), c.carteira.ganhoTotal != null ? `${fmtSigned(c.carteira.ganhoTotal)} desde o início` : "") : "",
       card("PROVENTOS E JUROS EM " + ano, fmtBRL(somaCents(renda)), "income", nMes ? `Média de ${fmtBRL(Math.round(somaCents(renda) / nMes))} por mês` : "Nada recebido ainda"));
@@ -9657,14 +9695,15 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (f && innerWidth <= 820) f.scrollIntoView({ block: "start" });
   }
   function invCarteira(box, ativos, pos, movs) {
-    const total = somaCents(pos) || 1, est = {}, lista = el("div", "stack gap-2");
+    const somaHoje = (as) => as.reduce((t, a) => t + a.hoje, 0), total = somaHoje(pos) || 1, est = {}, lista = el("div", "stack gap-2");
     pos.forEach(a => { (est[a.g] = est[a.g] || []).push(a); });
     // Quem tem movimento e não está mais no relatório: título vencido, ação vendida.
     const fora = new Map();
     movs.forEach(m => { if (m.k && m.nome && !(ativos.get(m.k) || {}).cents) fora.set(m.k, { k: m.k, n: m.nome, cents: 0 }); });
-    const sel = ativos.has(invSel) || fora.has(invSel) ? invSel : (pos.slice().sort((a, b) => b.cents - a.cents)[0] || [...fora.values()][0] || {}).k || "";
+    const sel = ativos.has(invSel) || fora.has(invSel) ? invSel : (pos.slice().sort((a, b) => b.hoje - a.hoje)[0] || [...fora.values()][0] || {}).k || "";
     const item = (a) => {
-      const b = el("button", "inv-item", el("span", "", a.n), el("span", "num", a.cents ? fmtBRL(a.cents) : "", a.cents && a.ganho != null ? el("span", "carteira-ganho " + corGanho(a.ganho), fmtSigned(a.ganho) + (a.pm != null ? ` (${invPct(a.pm)})` : "")) : ""));
+      const dif = a.px ? a.hoje - a.cents : 0;
+      const b = el("button", "inv-item", el("span", "", a.n, a.px ? el("span", "inv-preco", (a.qtd ? a.qtd.toLocaleString("pt-BR") + " × " : "") + fmtPreco(a.px.preco)) : ""), el("span", "num", a.cents ? fmtBRL(a.hoje) : "", a.px ? el("span", "carteira-ganho " + corGanho(dif), `${fmtSigned(dif)} (${invPct(dif / a.cents * 100)})`) : a.cents && a.ganho != null ? el("span", "carteira-ganho " + corGanho(a.ganho), fmtSigned(a.ganho) + (a.pm != null ? ` (${invPct(a.pm)})` : "")) : ""));
       b.type = "button"; b.setAttribute("aria-current", String(a.k === sel));
       b.addEventListener("click", () => abrirAtivo(a.k));
       return b;
@@ -9676,10 +9715,12 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       d.querySelector("summary").addEventListener("click", () => { if (d.open) invAbertos.delete(titulo); else invAbertos.add(titulo); });
       return d;
     };
-    Object.keys(est).sort((a, b) => somaCents(est[b]) - somaCents(est[a])).forEach(g => {
-      const v = somaCents(est[g]);
-      lista.append(grupo(g, `${fmtBRL(v)} · ${(v / total * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`, est[g].sort((a, b) => b.cents - a.cents), v / total));
+    Object.keys(est).sort((a, b) => somaHoje(est[b]) - somaHoje(est[a])).forEach(g => {
+      const v = somaHoje(est[g]);
+      lista.append(grupo(g, `${fmtBRL(v)} · ${(v / total * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`, est[g].sort((a, b) => b.hoje - a.hoje), v / total));
     });
+    const px = pos.find(a => a.px);
+    if (px) lista.append(el("p", "text-xs muted m-0", `Com preço de mercado: a variação é desde o relatório de ${fmtDate(px.data)}. Nos outros: valor e ganho do mês pelo relatório.`));
     if (fora.size) lista.append(grupo("Fora da carteira hoje", String(fora.size), [...fora.values()].sort((a, b) => a.n.localeCompare(b.n))));
     if (!pos.length) lista.prepend(el("p", "text-sm muted m-0", "Importe o Relatório Consolidado do banco para ver cada ativo com valor e ganho."));
     const ficha = el("div", "panel p-4"); ficha.id = "inv-ficha";
@@ -9689,20 +9730,27 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   const invAbertos = new Set();
   function fichaAtivo(a, ms) {
     if (!a) return [el("p", "text-sm muted m-0", "Escolha um ativo para ver a ficha dele.")];
-    const out = [el("div", "row between items-center gap-2", el("div", "", el("h3", "text-lg font-semibold m-0", a.n), el("div", "text-xs muted", a.g || "Não está no último relatório")), a.cents ? el("div", "text-xl font-bold invest", fmtBRL(a.cents)) : "")];
+    const out = [el("div", "row between items-center gap-2", el("div", "", el("h3", "text-lg font-semibold m-0", a.n), el("div", "text-xs muted", a.g || "Não está no último relatório")), a.cents ? el("div", "text-xl font-bold invest", fmtBRL(a.hoje)) : "")];
     const dado = (rot, v, cls, sub) => el("div", "", el("div", "text-xs muted", rot), el("div", "font-semibold " + (cls || ""), v), sub ? el("div", "text-xs muted", sub) : "");
     const comQtd = ms.find(m => m.qtd), renda = ms.filter(ehRenda), ano = (a.data || todayISO()).slice(0, 4), rAno = somaCents(renda.filter(m => m.data.slice(0, 4) === ano));
     const g = el("div", "inv-dados");
+    if (a.px) {
+      const dif = a.hoje - a.cents;
+      g.append(dado("Preço", fmtPreco(a.px.preco), "", `${fmtDate(a.px.em)} · ${a.px.fonte}`));
+      if (a.qtd) g.append(dado("Quantidade", a.qtd.toLocaleString("pt-BR"), "", `no relatório de ${fmtDate(a.data)}`));
+      g.append(dado("Desde o relatório", fmtSigned(dif), corGanho(dif), `${invPct(dif / a.cents * 100)} sobre ${fmtBRL(a.cents)}`));
+      if (a.px.virou) out.push(el("p", "text-sm m-0 mt-1", `Virou ${a.px.virou}: ${a.px.fator.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} cota para cada cota antiga. O preço já considera a troca.`));
+    }
     if (a.cents) {
-      g.append(dado("Ganho no mês", fmtSigned(a.ganho || 0), corGanho(a.ganho), a.pm != null ? invPct(a.pm) : ""));
+      g.append(dado(a.px ? "Ganho em " + monthLabel(a.data.slice(0, 7)).toLowerCase() : "Ganho no mês", fmtSigned(a.ganho || 0), corGanho(a.ganho), a.pm != null ? invPct(a.pm) : ""));
       if (a.p12 != null) g.append(dado("Em 12 meses", invPct(a.p12), corGanho(a.p12)), dado("Desde o início", invPct(a.pi), corGanho(a.pi)));
-      if (comQtd) {
+      if (comQtd && !a.qtd) {
         // O preço só sai quando nada foi comprado ou vendido entre o provento e o relatório.
         const certo = comQtd.data.slice(0, 7) === a.data.slice(0, 7) && !a.apl && !a.res;
         g.append(dado("Quantidade", comQtd.qtd.toLocaleString("pt-BR"), "", certo ? `${fmtBRL(Math.round(a.cents / comQtd.qtd))} cada` : `no provento de ${fmtDate(comQtd.data)}`));
       }
     }
-    if (renda.length) g.append(dado("Recebido em " + ano, fmtBRL(rAno), "income", a.cents && rAno ? `${invPct(rAno / a.cents * 100)} do valor atual` : ""));
+    if (renda.length) g.append(dado("Recebido em " + ano, fmtBRL(rAno), "income", a.cents && rAno ? `${invPct(rAno / a.hoje * 100)} do valor atual` : ""));
     if (g.childElementCount) out.push(g);
     const h = (a.hist || []).filter(x => x.cents).slice(-12);
     if (h.length > 1) out.push(el("div", "text-xs muted mt-4", "Valor no fim de cada mês, pelos relatórios"), invColunas(h.map(x => ({ ym: x.data.slice(0, 7), v: x.cents })), "inv"));

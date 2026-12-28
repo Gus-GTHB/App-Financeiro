@@ -26,6 +26,7 @@ Tudo está no `index.html`: estilos, HTML das telas e um script dividido em seç
 - As migrações em `migrar()` ficam: um backup antigo restaurado ainda passa por elas.
 - Nada de `confirm()`, `alert()` ou `download` direto: dentro do Claude são bloqueados. Use `askConfirm` e `saveFile`.
 - Selic, IPCA e cotações na barra do topo vêm dos documentos `indices/atual` e `indices/cotacoes` do banco do Artifact, gravados por tarefas agendadas do projeto. Fora do Claude, eles não aparecem.
+- Os preços da bolsa e do Tesouro na aba Investimentos vêm do documento `indices/precos`, também gravado por tarefa agendada. Só mostram: Patrimônio e contas seguem com o relatório do banco.
 - Não coloque extratos nem dados reais no repositório.
 
 ## Testes

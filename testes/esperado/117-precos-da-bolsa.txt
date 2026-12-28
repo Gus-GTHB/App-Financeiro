@@ -1,0 +1,14 @@
+   CARTEIRA R$ 78.546,74 Bolsa e Tesouro a preço de 23/12/2026; o resto, pelo relatório de 30/11/2026 BOLSA E TESOURO R$ 424,18 2,10% desde 30/11/2026, sem contar proventos GANHO NO MÊS R$ 1.160,94 1,49% em novembro de 2026 GANHO EM 2026 R$ 7.955,16 R$ 27.843,06 desde o início PROVENTOS E JUROS EM 2026 R$ 2.762,64 Média de R$ 251,15 por mês
+   IJKL4 150 × R$ 15,00 R$ 2.250,00 R$ 98,80 (4,59%) | IJKL4 Renda Variável R$ 2.250,00 Preço R$ 15,00 23/12/2026 · Fonte X Quantidade 150 no relatório de 30/11/2026 Desde o relatório R$ 98,80 4,59% sobre R$ 2.151,20 Ganho em novembro de 2026 R$ 221,92 11,50% Em 12 meses 19,55% Desde o início 33,23% Recebido em 2026 R$ 43,50 1,93% do valor atual Valor no fim de cada mês, pelos relatórios ago set out nov Histórico (1) Data Movimento Valor 09/10/2026 Dividendos Só no relatório R$ 43,50
+ok   quantidade sai do valor do relatório ÷ preço do dia
+ok   ficha diz o preço, o dia e a fonte
+ok   relatório que já descontou o provento usa a quantidade do provento
+ok   fundo incorporado diz no que virou
+ok   salto que parece desdobramento fica com o relatório
+ok   preço estragado fica com o relatório
+ok   Tesouro acompanha a variação, sem quantidade
+ok   sem rolagem lateral
+ok   preços de outro relatório não se misturam com este
+ok   documento que some não apaga os preços da tela
+ok   sem preços, a aba fica como antes
+erros: nenhum
