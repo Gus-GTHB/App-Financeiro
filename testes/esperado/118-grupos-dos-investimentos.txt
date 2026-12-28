@@ -1,0 +1,7 @@
+ok   FI-Infra tem grupo próprio
+ok   ETFs juntos, inclusive o que vinha em Renda Variável
+ok   Renda Variável fica com as ações
+ok   código desconhecido continua no grupo do banco
+ok   mesmos grupos na aba Contas
+ok   o dado guardado não muda
+erros: nenhum

@@ -9540,7 +9540,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   // Ativos do último relatório, por estratégia.
   function painelCarteira(c) {
     const k = c.carteira, total = somaCents(k.itens) || 1, est = {};
-    k.itens.forEach(x => { (est[x.g] = est[x.g] || []).push(x); });
+    k.itens.forEach(x => { const g = grupoInv(x); (est[g] = est[g] || []).push(x); });
     const det = el("details", "carteira", el("summary", "text-sm font-medium", `Carteira em ${fmtDate(k.data)} (${k.itens.length} ativos)`));
     Object.keys(est).sort((a, b) => somaCents(est[b]) - somaCents(est[a])).forEach(g => {
       const v = somaCents(est[g]);
@@ -9566,6 +9566,13 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
   const palavrasInv = (t) => impNorm(t).split(" ").filter(w => w && !INV_RUIDO.has(w));
   const TIPOS_RF = ["cdb", "rdb", "lci", "lca", "lcd", "lig", "cri", "cra", "debenture", "tpf"];
   const tipoRF = (ws) => TIPOS_RF.find(t => ws.some(w => w.startsWith(t))) || "";
+  // MVP 104: o Inter põe FI-Infra e ETF em "Outros" ou em Renda Variável; aqui cada um tem o seu grupo.
+  // Só muda a exibição: o relatório continua guardado com o grupo do banco. Código fora da lista fica no grupo do banco.
+  const GRUPO_POR_CODIGO = {};
+  [["FI-Infra", "BDIF11 BIDB11 BODB11 CDII11 CPTI11 IFRA11 IFRI11 JMBI11 JURO11 KDIF11 NUIF11 OGIN11 RBIF11 SNID11 XPID11"],
+    ["ETF", "ACWI11 B5P211 BOVA11 BOVB11 BOVV11 BRAX11 DIVO11 ECOO11 FIND11 FIXA11 GOLD11 HASH11 IB5M11 IMAB11 IRFM11 IVVB11 LFTS11 MATB11 NASD11 PIBB11 SMAL11 SPXI11 WRLD11 XFIX11 XINA11"]]
+    .forEach(([g, cods]) => cods.split(" ").forEach(k => { GRUPO_POR_CODIGO[k] = g; }));
+  const grupoInv = (x) => GRUPO_POR_CODIGO[chaveAtivo(x.n)] || x.g;
   function invAtivos() {
     const m = new Map();
     invContas().forEach(c => {
@@ -9573,7 +9580,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       rs.forEach(r => r.itens.forEach(x => { const k = chaveAtivo(x.n); m.set(k, Object.assign(m.get(k) || { hist: [] }, { k, n: x.n, g: x.g, conta: c, cents: 0 })); m.get(k).hist.push(Object.assign({ data: r.data }, x)); }));
       if (novo) novo.itens.forEach(x => { const k = chaveAtivo(x.n); m.set(k, Object.assign(m.get(k) || { hist: [] }, x, { k, conta: c, data: novo.data })); });
     });
-    m.forEach(a => { a.ws = palavrasInv(a.n); a.bolsa = RE_TICKER.test(a.k); });
+    m.forEach(a => { a.ws = palavrasInv(a.n); a.bolsa = RE_TICKER.test(a.k); a.g = grupoInv(a); });
     return m;
   }
   // Devolve {k, provavel}. A ordem importa: escolha à mão, código da bolsa, valor do relatório, nome e, por último, valor parecido.
