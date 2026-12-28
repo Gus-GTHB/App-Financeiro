@@ -9645,7 +9645,9 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       // Salto de mais de 40% costuma ser desdobramento ou grupamento, que o preço não desconta: fica o relatório.
       if (!x || Math.abs(x.preco / x.ref - 1) > 0.4) return;
       const v = a.cents / 100, q = Math.round(v / x.ref), p = qProv.get(a.k);
-      if (a.bolsa) a.qtd = q && Math.abs(q * x.ref - v) <= Math.max(0.02, v * 1e-4) ? q : p && Math.abs(v / p / x.ref - 1) <= 0.03 ? p : 0;
+      const sobra = Math.abs(q * x.ref - v), prov = p ? v / p / x.ref - 1 : 1;
+      // Em fundos, o relatório pode já ter descontado o provento do mês (até uns 3% abaixo do preço): aí vale a quantidade do provento.
+      if (a.bolsa) a.qtd = q && sobra <= 0.02 ? q : prov <= 1e-4 && prov >= -0.03 ? p : q && sobra <= v * 1e-4 ? q : 0;
       a.px = x;
       a.hoje = a.qtd ? Math.round(a.qtd * x.preco * 100) : Math.round(a.cents * x.preco / x.ref);
     });
