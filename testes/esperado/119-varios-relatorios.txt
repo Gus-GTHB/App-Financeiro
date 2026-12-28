@@ -1,0 +1,17 @@
+   4 relatório(s) · Investimentos Inter Agosto de 2026 R$ 11.100,00 2 ativos · ganho de R$ 113,00 · 1 movimento(s) só no relatório Setembro de 2026 R$ 11.200,00 2 ativos · ganho de R$ 114,00 · 1 movimento(s) só no relatório Outubro de 2026 R$ 11.300,00 2 ativos · ganho de R$ 115,00 Novembro de 2026 R$ 11.403,00 2 ativos · ganho de R$ 119,00 Rendimento da liquidez diária em 3 mês(es) R$ 303,00 Entra como receita, uma por mês, só nos meses marcados acima. Valor bruto: o IR só sai no resgate. Em 1 mês(es) sem outros lançamentos no app, a liquidez diária não vira receita: entra só o histórico. Movimentos só do relatório aparecem na aba Investimentos com essa marca. Não viram receita nem despesa. Ficaram de fora, porque o app não reconheceu como relatório: extrato.pdf, quebrado.pdf. Confirmar
+ok   meses em ordem
+ok   o que não é relatório fica de fora, com o nome
+ok   mês sem lançamentos no app não vira receita
+ok   nada gravado antes de confirmar
+ok   só os meses marcados entram
+ok   a carteira atual é a do mais novo
+ok   rendimento só nos meses marcados e já usados
+ok   provento só do relatório não vira receita
+ok   o repetido conta uma vez e avisa
+ok   sem repetir
+ok   o saldo informado de setembro tem o ganho do mês
+ok   nenhum relatório: explica
+ok   com a corrente escolhida, acha a conta de investimentos
+ok   a ficha mostra os quatro meses
+ok   sem rolagem lateral
+erros: nenhum
