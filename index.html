@@ -1839,7 +1839,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       <div class="field" id="imp-foto-box">
         <label for="imp-foto" class="text-sm font-medium" id="imp-foto-label">Foto ou PDF do extrato</label>
         <input class="input" id="imp-foto" type="file" accept="application/pdf,.pdf" multiple>
-        <span class="text-xs muted" id="imp-foto-dica">Tire um print ou foto do extrato (pode ser mais de um) ou escolha o PDF do banco. O app lê as linhas e mostra tudo para você conferir antes de importar.</span>
+        <span class="text-xs muted" id="imp-foto-dica">Tire um print ou foto do extrato (pode ser mais de um) ou escolha o PDF do banco. Relatórios mensais de investimentos podem ir todos juntos. O app lê as linhas e mostra tudo para você conferir antes de importar.</span>
         <div class="row gap-2 items-center"><span class="text-sm" id="imp-foto-status" role="status"></span><button type="button" class="btn" data-variant="ghost" data-size="sm" id="imp-foto-parar" hidden>Parar</button></div>
       </div>
       <details id="imp-colar-box">
@@ -7731,8 +7731,8 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     $("#imp-foto-label").textContent = img ? "Foto ou PDF do extrato" : "PDF do extrato";
     $("#imp-foto").accept = img ? leitorImgs.mediaTypes.concat(["application/pdf", ".pdf"]).join(",") : "application/pdf,.pdf";
     $("#imp-foto-dica").textContent = img
-      ? "Tire um print ou foto do extrato (pode ser mais de um) ou escolha o PDF do banco. O app lê as linhas e mostra tudo para você conferir antes de importar."
-      : "Escolha o PDF do extrato. Ler fotos só funciona com o app aberto dentro do Claude.";
+      ? "Tire um print ou foto do extrato (pode ser mais de um) ou escolha o PDF do banco. Relatórios mensais de investimentos podem ir todos juntos. O app lê as linhas e mostra tudo para você conferir antes de importar."
+      : "Escolha o PDF do extrato. Relatórios mensais de investimentos podem ir todos juntos. Ler fotos só funciona com o app aberto dentro do Claude.";
   }
   atualizarFotoUI();
   let pdfjsP = null;
@@ -7846,6 +7846,25 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     session_expired: "Entre de novo no Claude e tente outra vez.",
     prompt_too_large: "O extrato é grande demais para ler de uma vez. Separe por mês.",
   };
+  // Vários PDFs de uma vez: só relatórios de investimentos. O que não for relatório fica de fora, com aviso.
+  async function lerVariosRelatorios(pdfs, dest, ctl, status, fim) {
+    const cInv = contaDoRelatorio(dest);
+    if (!cInv) throw { code: "pdf", message: "Para importar vários relatórios, escolha em \"Para onde\" a conta de investimentos." };
+    const porData = new Map(), fora = [];
+    for (let i = 0; i < pdfs.length; i++) {
+      if (ctl.signal.aborted) throw { code: "cancelled" };
+      status.textContent = `Lendo ${i + 1} de ${pdfs.length}…`;
+      let rel = null, doc = null;
+      try { doc = await abrirPdf(pdfs[i]); rel = lerRelatorio(await textoDoPdf(doc)); }
+      catch (e) { if (e && e.code === "cancelled") throw e; }
+      if (doc && doc.destroy) doc.destroy();
+      if (rel) porData.set(rel.data, rel); else fora.push(pdfs[i].name);
+    }
+    if (ctl.signal.aborted) throw { code: "cancelled" };
+    if (!porData.size) throw { code: "pdf", message: "Nenhum destes PDFs é um relatório de investimentos que o app conhece. Extrato em PDF vai um por vez." };
+    fim("");
+    mostrarRelatorios(cInv, [...porData.values()].sort((a, b) => a.data.localeCompare(b.data)), fora);
+  }
   $("#imp-foto").addEventListener("change", async (ev) => {
     const files = [...(ev.target.files || [])];
     if (!files.length) return;
@@ -7857,7 +7876,6 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
     if (!dest.contaId && !dest.cartaoId) { $("#err-imp-conta").textContent = "Escolha primeiro para onde vai o extrato (conta ou cartão)."; $("#imp-foto").value = ""; return; }
     const pdfs = files.filter(f => f.type === "application/pdf" || /\.pdf$/i.test(f.name)), imgs = files.filter(f => !pdfs.includes(f));
     if (pdfs.length && imgs.length) { fim("Escolha só PDFs ou só imagens de cada vez.", true); return; }
-    if (pdfs.length > 1) { fim("Escolha um PDF por vez.", true); return; }
     if (imgs.length && !leitorImgs) { fim(MSG_LEITURA.images_unavailable, true); return; }
     if (imgs.some(f => f.size > (leitorImgs ? leitorImgs.maxInputBytes : 2e7))) { fim(MSG_LEITURA.image_rejected, true); return; }
     $("#imp-foto").disabled = true;
@@ -7894,6 +7912,7 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
         status.textContent = "Abrindo o PDF…";
         try { await carregarPdfjs(); }
         catch (e) { throw { code: "pdf", message: leitorImgs ? "O leitor de PDF não carregou aqui. Tire prints das páginas e escolha as imagens." : "O leitor de PDF não carregou. Abra o app pelo link do Claude, ou deixe a pasta vendor ao lado deste arquivo." }; }
+        if (pdfs.length > 1) { await lerVariosRelatorios(pdfs, dest, ctl, status, fim); return; }
         let doc;
         try { doc = await abrirPdf(pdfs[0]); }
         catch (e) {
@@ -9490,6 +9509,58 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       return !x;
     });
   }
+  // A conta com o relatório dentro: saldo do mês, histórico e, se for o mais novo, a carteira atual.
+  function comRelatorio(c, rel) {
+    const anterior = vesperaISO(rel.data.slice(0, 7) + "-01"), valores = (c.valores || []).filter(v => v.data !== rel.data).concat({ data: rel.data, cents: rel.cents, ganho: rel.ganhoMes });
+    if (rel.ant > 0 && !valores.some(v => v.data === anterior)) valores.push({ data: anterior, cents: rel.ant });
+    const novo = Object.assign({}, c, { valores });
+    if (!rel.confere) return novo;
+    if (!(c.carteira && c.carteira.data > rel.data)) novo.carteira = { data: rel.data, ganhoAno: rel.ganhoAno, ganhoTotal: rel.ganhoTotal, desde: rel.desde, itens: rel.itens.map(x => ({ g: x.g, n: x.n, cents: x.cents, ganho: x.ganho })) };
+    novo.relatorios = (c.relatorios || []).filter(r => r.data !== rel.data).concat({ data: rel.data, cents: rel.cents, ganho: rel.ganhoMes, pct: rel.pct, itens: rel.todos, movs: rel.movs });
+    return novo;
+  }
+  // Liquidez diária do relatório: o que já há no app neste mês. vazio = mês sem nenhum lançamento (antes de usar o app).
+  function rendDoRelatorio(c, rel) {
+    const ym = rel.data.slice(0, 7), cat = catRend();
+    return { ym, meu: rendEditavel(rendsDoMes(c, ym)), vazio: !db.lancamentos.some(l => normDateMonth(l.data) === ym),
+      outra: cat && db.lancamentos.find(l => l.tipo === "receita" && l.contaId !== c.id && normDateMonth(l.data) === ym && recCatOf(l) === cat && Math.abs(Number(l.cents) - rel.liquidez) <= rel.liquidez * 0.3) };
+  }
+  // Vários relatórios: uma linha por mês e um só Confirmar.
+  function mostrarRelatorios(c, rels, fora) {
+    limparLeitura();
+    const box = $("#imp-result"), marca = (rot, valor, cls, nota) => {
+      const ck = el("input"); ck.type = "checkbox"; ck.checked = true;
+      return { ck, no: el("label", "rel-op", ck, el("span", "", el("span", "linha", el("span", "font-medium", rot), el("span", "num " + cls, fmtSigned(valor))), el("span", "text-xs muted", nota))) };
+    };
+    const meses = rels.map(rel => {
+      const ym = rel.data.slice(0, 7), jaTem = (c.relatorios || []).some(r => r.data === rel.data), atual = (c.valores || []).find(v => v.data === rel.data), so = faltamDoRelatorio(rel.movs).length;
+      return Object.assign(marca(monthLabel(ym)[0].toUpperCase() + monthLabel(ym).slice(1), rel.cents, "invest", [jaTem ? "Já importado, será atualizado" : "",
+        !jaTem && atual && Number(atual.cents) !== rel.cents ? `Troca o saldo de ${fmtBRL(Number(atual.cents))}` : "",
+        rel.confere ? `${rel.itens.length} ativos` : "a soma dos ativos não bateu, entra só o saldo", `ganho de ${fmtSigned(rel.ganhoMes)}`, so && rel.confere ? `${so} movimento(s) só no relatório` : ""].filter(Boolean).join(" · ")), { rel });
+    });
+    const lancaveis = rels.filter(r => r.liquidez > 0).map(rel => Object.assign(rendDoRelatorio(c, rel), { rel })).filter(x => !x.outra && !x.vazio && !(x.meu && Number(x.meu.cents) === x.rel.liquidez));
+    const comOutra = rels.filter(r => r.liquidez > 0 && rendDoRelatorio(c, r).outra).length, vazios = rels.filter(r => r.liquidez > 0 && rendDoRelatorio(c, r).vazio).length;
+    const trocas = lancaveis.filter(x => x.meu).length;
+    const rend = lancaveis.length ? marca(`Rendimento da liquidez diária em ${lancaveis.length} mês(es)`, somaCents(lancaveis.map(x => ({ cents: x.rel.liquidez }))), "income",
+      "Entra como receita, uma por mês, só nos meses marcados acima. Valor bruto: o IR só sai no resgate." + (trocas ? ` Em ${trocas} mês(es), troca o valor já lançado.` : "")) : null;
+    const go = btnPat("Confirmar", "", () => {
+      const antes = db.contas, sel = meses.filter(m => m.ck.checked), valores = {}, origens = {};
+      if (!sel.length) { toast("Marque pelo menos um mês.", "error"); return; }
+      const novo = sel.reduce((k, m) => comRelatorio(k, m.rel), contaOf(c.id));
+      db.contas = antes.map(k => (k.id === c.id ? novo : k));
+      if (rend && rend.ck.checked) lancaveis.filter(x => sel.some(m => m.rel === x.rel)).forEach(x => { valores[x.ym] = x.rel.liquidez; origens[x.ym] = { "liquidez diaria": x.rel.liquidez }; });
+      if (!(Object.keys(valores).length ? gravarRends(novo, valores, origens) : save())) { db.contas = antes; toast("Não foi possível salvar. Nada foi alterado.", "error"); return; }
+      renderAll();
+      go.remove(); meses.concat(rend || []).forEach(o => { o.ck.disabled = true; });
+      box.append(el("p", "text-sm m-0 income", `${sel.length} relatório(s) guardado(s) em ${c.nome}.`));
+    });
+    box.replaceChildren(el("div", "lanc-prev stack gap-2", el("b", "", `${rels.length} relatório(s) · ${c.nome}`), ...meses.map(m => m.no), rend ? rend.no : "",
+      vazios ? el("p", "text-xs muted m-0", `Em ${vazios} mês(es) sem outros lançamentos no app, a liquidez diária não vira receita: entra só o histórico.`) : "",
+      comOutra ? el("p", "text-xs muted m-0", `Em ${comOutra} mês(es), um rendimento parecido já está em outra conta e não será lançado de novo.`) : "",
+      el("p", "text-xs muted m-0", "Movimentos só do relatório aparecem na aba Investimentos com essa marca. Não viram receita nem despesa."),
+      fora.length ? el("p", "text-sm m-0 expense", `Ficaram de fora, porque o app não reconheceu como relatório: ${fora.join(", ")}.`) : ""), el("div", "", go));
+    box.scrollIntoView({ block: "nearest" });
+  }
   function mostrarRelatorio(c, rel) {
     limparLeitura();
     const ym = rel.data.slice(0, 7), box = $("#imp-result"), linha = (rot, v, cls) => el("div", "linha", el("span", "", rot), el("span", "num " + cls, fmtSigned(v)));
@@ -9502,26 +9573,17 @@ fieldset.lanc-box > legend { font-size: .8rem; font-weight: 600; padding: 0 .3re
       (atual && Number(atual.cents) !== rel.cents ? `Troca o saldo de ${fmtBRL(Number(atual.cents))} já informado nesta data. ` : "") +
       (!rel.confere ? "A soma dos ativos não bateu com o total, então a lista de ativos fica de fora." : velho ? "Entra no histórico de cada ativo; a carteira atual continua a do relatório mais novo." : `Com a lista de ${rel.itens.length} ativos por estratégia.`), true);
     // A liquidez diária é receita; fica nesta conta, porque o dinheiro continua aplicado.
-    const meu = rendEditavel(rendsDoMes(c, ym)), cat = catRend();
-    const outra = cat && db.lancamentos.find(l => l.tipo === "receita" && l.contaId !== c.id && normDateMonth(l.data) === ym && recCatOf(l) === cat && Math.abs(Number(l.cents) - rel.liquidez) <= rel.liquidez * 0.3);
+    const { meu, outra, vazio } = rendDoRelatorio(c, rel);
     const rend = rel.liquidez > 0 ? opcao("Rendimento da liquidez diária", rel.liquidez, "income",
       "Entra como receita. Valor bruto: o IR só sai no resgate." +
       (meu ? (Number(meu.cents) === rel.liquidez ? " Já lançado." : ` Troca os ${fmtBRL(Number(meu.cents))} já lançados neste mês.`) : "") +
-      (outra ? ` Desmarcado: já há ${fmtBRL(Number(outra.cents))} de rendimento neste mês em ${nomeLocal(outra.contaId)}.` : ""), !outra) : null;
+      (outra ? ` Desmarcado: já há ${fmtBRL(Number(outra.cents))} de rendimento neste mês em ${nomeLocal(outra.contaId)}.` : vazio ? " Desmarcado: o app não tem outros lançamentos neste mês." : ""), !outra && !vazio) : null;
     const prov = rel.movs.filter(m => m.provento), semProv = faltamDoRelatorio(prov), semMov = faltamDoRelatorio(rel.movs.filter(m => !m.provento));
     const falta = semProv.concat(semMov);
     const lista = falta.length ? el("details", "", el("summary", "text-sm", `Ver o que falta (${falta.length})`), ...falta.map(m => linha(`${fmtDate(m.data).slice(0, 5)} · ${m.desc}`, m.cents, ""))) : "";
     const go = btnPat("Confirmar", "", () => {
       const antes = db.contas, valores = {};
-      if (saldo.ck.checked) {
-        const anterior = vesperaISO(ym + "-01"), tem = (d) => (c.valores || []).some(v => v.data === d);
-        const vs = (c.valores || []).filter(v => v.data !== rel.data).concat({ data: rel.data, cents: rel.cents, ganho: rel.ganhoMes });
-        if (rel.ant > 0 && !tem(anterior)) vs.push({ data: anterior, cents: rel.ant });
-        const novo = Object.assign({}, contaOf(c.id), { valores: vs });
-        if (!velho && rel.confere) novo.carteira = { data: rel.data, ganhoAno: rel.ganhoAno, ganhoTotal: rel.ganhoTotal, desde: rel.desde, itens: rel.itens.map(x => ({ g: x.g, n: x.n, cents: x.cents, ganho: x.ganho })) };
-        if (rel.confere) novo.relatorios = (c.relatorios || []).filter(r => r.data !== rel.data).concat({ data: rel.data, cents: rel.cents, ganho: rel.ganhoMes, pct: rel.pct, itens: rel.todos, movs: rel.movs });
-        db.contas = antes.map(k => (k.id === c.id ? novo : k));
-      }
+      if (saldo.ck.checked) db.contas = antes.map(k => (k.id === c.id ? comRelatorio(k, rel) : k));
       if (rend && rend.ck.checked) valores[ym] = rel.liquidez;
       if (!saldo.ck.checked && !valores[ym]) { toast("Marque o que você quer guardar.", "error"); return; }
       const certo = valores[ym] ? gravarRends(c, valores, { [ym]: { "liquidez diaria": rel.liquidez } }) : save();
